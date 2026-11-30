@@ -311,6 +311,7 @@ export const FIELD_POLICY = {
   'leave.userId': PUBLIC,
   'leave.teamId': PUBLIC,
   'leave.halfDay': PUBLIC,
+  'leave.halfDayPart': PUBLIC,
   'leave.days': PUBLIC,
   'leave.kind': HR_ONLY,
   'leave.createdByName': PUBLIC,
@@ -535,6 +536,8 @@ export const FIELD_POLICY = {
   'chatMessage.authorName': PUBLIC,
   'chatMessage.body': PUBLIC,
   'chatMessage.mentions': PUBLIC,
+  // Chat files: the channel's members only (row scope in chat.service), like the message itself.
+  'chatMessage.attachments': PUBLIC,
   'chatMessage.createdAt': PUBLIC,
   'chatHistory.channel': PUBLIC,
   'chatHistory.messages': PUBLIC,

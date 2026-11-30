@@ -2,6 +2,8 @@
 // per team and an automatic channel per project. Members are SySpree staff only; clients never are. Access is membership, whatever the
 // role: Admin does not read other people's direct messages. Mentions are re-resolved for each
 // reader with their own permissions, so a link never shows what the reader could not open.
+import { randomUUID } from 'node:crypto';
+import { extname } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import type { ChatChannel, ChatMessage, Prisma } from '@opshub/db';
 import { present, scopesFor, type Presentable } from '@opshub/policy';
@@ -11,6 +13,8 @@ import { Errors } from '../common/errors';
 import type { AuthedViewer } from '../common/request';
 import { NotifyService } from '../notifications/notify.service';
 import { PrismaService } from '../prisma/prisma.service';
+import type { IncomingFile } from '../projects/projects.service';
+import { StorageService } from '../storage/storage.service';
 import { ScopeService } from '../policy/scopes';
 import { RealtimeService } from '../realtime/realtime.gateway';
 import { scrub } from './scrub';
@@ -28,6 +32,7 @@ export class ChatService {
     private readonly directory: DirectoryService,
     private readonly notify: NotifyService,
     private readonly realtime: RealtimeService,
+    private readonly storage: StorageService,
   ) {}
 
   // ---- Membership ----
@@ -115,7 +120,9 @@ export class ChatService {
       memberIds: c.kind === 'GROUP' ? members : null,
       unread,
       lastMessageAt: last?.createdAt ?? null,
-      lastMessagePreview: last ? `${names.get(last.authorId) ?? 'Someone'}: ${preview(last.body).slice(0, 80)}` : null,
+      lastMessagePreview: last
+        ? `${names.get(last.authorId) ?? 'Someone'}: ${last.body.trim() ? preview(last.body).slice(0, 80) : `📎 ${(await this.prisma.chatAttachment.findFirst({ where: { messageId: last.id }, select: { fileName: true } }))?.fileName ?? 'a file'}`}`
+        : null,
     });
   }
 
@@ -127,6 +134,38 @@ export class ChatService {
     const channel = await this.prisma.chatChannel.upsert({ where: { directKey }, update: {}, create: { kind: 'DIRECT', directKey } });
     await this.prisma.chatMember.createMany({ data: [{ channelId: channel.id, userId: v.userId }, { channelId: channel.id, userId }], skipDuplicates: true });
     return this.presentChannel(v, channel);
+  }
+
+  // ---- Files ----
+
+  /**
+   * A file sent in a channel, with an optional caption (scrubbed like any message). Stored privately;
+   * only the channel's members can download it, through downloadAttachment.
+   */
+  async sendFile(v: AuthedViewer, channelId: string, file: IncomingFile | undefined, caption: string | undefined) {
+    if (!file) throw Errors.validation('file: required');
+    const c = await this.require(v, channelId);
+    const key = `chat/${c.id}/${randomUUID()}${extname(file.originalname).slice(0, 12)}`;
+    await this.storage.put(key, file.buffer, file.mimetype || 'application/octet-stream');
+    const body = caption?.trim() ? scrub(caption.trim().slice(0, 4000)) : '';
+    const mentions = parseMentions(body);
+    const msg = await this.prisma.chatMessage.create({ data: { channelId: c.id, authorId: v.userId, body, mentions: mentions as unknown as Prisma.InputJsonValue } });
+    await this.prisma.chatAttachment.create({
+      data: { messageId: msg.id, channelId: c.id, storageKey: key, fileName: file.originalname.slice(0, 200), contentType: file.mimetype || 'application/octet-stream', size: file.size, uploadedById: v.userId },
+    });
+    await this.markRead(v, c.id);
+    for (const userId of await this.members(c)) {
+      await this.realtime.emitTo(userId, 'chat.message_new', async (viewer) => (await this.presentMessages(viewer, [msg]))[0]!);
+    }
+    return (await this.presentMessages(v, [msg]))[0]!;
+  }
+
+  /** The stored file, for a member of its channel only (404 for everyone else, Admin included). */
+  async attachmentFor(v: AuthedViewer, attachmentId: string) {
+    const a = await this.prisma.chatAttachment.findUnique({ where: { id: attachmentId } });
+    if (!a) throw Errors.notFound('Attachment');
+    await this.require(v, a.channelId);
+    return a;
   }
 
   // ---- Groups ----
@@ -222,7 +261,13 @@ export class ChatService {
 
   async presentMessages(v: AuthedViewer, rows: ChatMessage[]): Promise<Presentable[]> {
     const mentions = rows.flatMap((r) => r.mentions as unknown as Mention[]);
-    const [resolved, names] = await Promise.all([this.resolveMentions(v, mentions), this.directory.names(rows.map((r) => r.authorId))]);
+    const [resolved, names, attachments] = await Promise.all([
+      this.resolveMentions(v, mentions),
+      this.directory.names(rows.map((r) => r.authorId)),
+      rows.length ? this.prisma.chatAttachment.findMany({ where: { messageId: { in: rows.map((r) => r.id) } }, orderBy: { createdAt: 'asc' } }) : [],
+    ]);
+    const files = new Map<string, typeof attachments>();
+    for (const a of attachments) files.set(a.messageId, [...(files.get(a.messageId) ?? []), a]);
     return rows.map((r) =>
       present(ChatMessageDto, {
         id: r.id,
@@ -232,6 +277,7 @@ export class ChatService {
         // The author's labels are replaced by the reader's; "no access" where they have none.
         body: r.body.replace(MENTION_TOKEN, (_m, sigil: string, _label: string, type: string, id: string) => `${sigil}[${resolved.get(`${type}:${id}`)?.label ?? 'no access'}](${type}:${id})`),
         mentions: (r.mentions as unknown as Mention[]).map((m) => ({ ...m, ...(resolved.get(`${m.type}:${m.id}`) ?? { label: null, href: null }) })),
+        attachments: (files.get(r.id) ?? []).map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, size: a.size })),
         createdAt: r.createdAt,
       }),
     );

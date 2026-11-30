@@ -6,6 +6,14 @@ import type { RenewalView } from './api-types-billing';
 import type { TaskView } from './api-types-work';
 import type { ThreadSummaryView } from './api-types-inbox';
 
+/** A file sent in a chat; download from /chat/attachments/:id (members only). */
+export interface ChatAttachmentView {
+  id: string;
+  fileName: string;
+  contentType: string;
+  size: number;
+}
+
 export interface ChatChannelView {
   id: string;
   kind: ChatKind;
@@ -38,6 +46,8 @@ export interface ChatMessageView {
   /** Mention tokens keep their place; their labels are the reader's (or "no access"). */
   body: string;
   mentions: ChatMentionView[];
+  /** Files sent with the message. */
+  attachments: ChatAttachmentView[];
   createdAt: string;
 }
 

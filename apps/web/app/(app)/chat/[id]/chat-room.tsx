@@ -66,7 +66,37 @@ export function MessageBody({ m, mine = false }: { m: ChatMessageView; mine?: bo
     at = match.index + token.length;
   }
   parts.push(m.body.slice(at));
+  if (!m.body.trim()) return null;
   return <p className="whitespace-pre-wrap break-words text-[15px]">{parts.map((p, i) => <Fragment key={i}>{p}</Fragment>)}</p>;
+}
+
+const fileSize = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+
+/** Files sent with a message: always downloads (members only; the API checks). */
+function Files({ m, mine }: { m: ChatMessageView; mine: boolean }) {
+  if (!m.attachments?.length) return null;
+  return (
+    <ul className={`grid gap-1.5 ${m.body.trim() ? 'mt-2' : ''}`}>
+      {m.attachments.map((a) => (
+        <li key={a.id}>
+          <a
+            href={`/api/v1/chat/attachments/${a.id}`}
+            download={a.fileName}
+            className={`flex max-w-72 items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm ${mine ? 'bg-white/10 hover:bg-white/15' : 'border border-border bg-canvas hover:bg-surface'}`}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0">
+              <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" />
+              <path d="M14 3v5h5" />
+            </svg>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium">{a.fileName}</span>
+              <span className={`block text-[11px] ${mine ? 'text-on-primary/60' : 'text-muted'}`}>{fileSize(a.size)} · Download</span>
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /** The @word or #word being typed at the cursor, if any. */
@@ -82,6 +112,8 @@ export function ChatRoom({ initial, meId, timezone }: { initial: ChatHistoryView
   const [nextBefore, setNextBefore] = useState(initial.nextBefore);
   const [text, setText] = useState('');
   const [picked, setPicked] = useState<Array<{ shown: string; token: string }>>([]);
+  const [file, setFile] = useState<File | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const [options, setOptions] = useState<MentionOptionView[]>([]);
   const [active, setActive] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -128,26 +160,40 @@ export function ChatRoom({ initial, meId, timezone }: { initial: ChatHistoryView
 
   async function submit() {
     let body = text.trim();
-    if (!body) return;
+    if (!body && !file) return;
     for (const p of picked) body = body.replace(p.shown, p.token);
     // Clear the box straight away, so the next message can be typed while this one is sending.
-    const draft = { text, picked };
+    const draft = { text, picked, file };
     setText('');
     setPicked([]);
+    setFile(null);
     setBusy(true);
     setError(null);
     try {
-      const m = await send<ChatMessageView>('POST', `/chat/channels/${channelId}/messages`, { body });
+      const m = draft.file ? await sendFile(draft.file, body) : await send<ChatMessageView>('POST', `/chat/channels/${channelId}/messages`, { body });
       setMessages((list) => (list.some((x) => x.id === m.id) ? list : [...list, m]));
       setTimeout(() => end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }), 50);
     } catch (e) {
       // Not sent: put the text back (unless something new was typed meanwhile) and say why.
       setText((now) => (now ? now : draft.text));
       setPicked((now) => (now.length ? now : draft.picked));
+      setFile((now) => now ?? draft.file);
       setError(e instanceof Error ? e.message : 'Could not send');
     } finally {
       setBusy(false);
     }
+  }
+
+  async function sendFile(f: File, caption: string): Promise<ChatMessageView> {
+    const form = new FormData();
+    form.append('file', f);
+    if (caption) form.append('caption', caption);
+    const res = await fetch(`/api/v1/chat/channels/${channelId}/files`, { method: 'POST', body: form, credentials: 'same-origin' });
+    if (!res.ok) {
+      const err = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+      throw new Error(res.status === 413 ? 'That file is too big to send.' : (err?.error?.message ?? `Could not send the file (${res.status})`));
+    }
+    return (await res.json()) as ChatMessageView;
   }
 
   function onKey(e: KeyboardEvent<HTMLTextAreaElement>) {
@@ -238,6 +284,7 @@ export function ChatRoom({ initial, meId, timezone }: { initial: ChatHistoryView
                     >
                       <span className="sr-only">{mine ? 'You' : name}: </span>
                       <MessageBody m={m} mine={mine} />
+                      <Files m={m} mine={mine} />
                       <span className={`mt-0.5 block text-right text-[10.5px] ${mine ? 'text-on-primary/60' : 'text-muted'}`} title={formatDateTime(m.createdAt, timezone)}>
                         {timeOf(m.createdAt, timezone)}
                       </span>
@@ -280,9 +327,37 @@ export function ChatRoom({ initial, meId, timezone }: { initial: ChatHistoryView
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKey} />
+        {file ? (
+          <div className="mt-2 flex items-center gap-2 rounded-md border border-border bg-surface px-3 py-2 text-sm">
+            <span className="min-w-0 flex-1 truncate">
+              <span className="font-medium">{file.name}</span> <span className="text-muted">· {fileSize(file.size)}</span>
+            </span>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setFile(null)} aria-label={`Remove ${file.name}`}>
+              Remove
+            </Button>
+          </div>
+        ) : null}
         <div className="mt-2 flex items-center justify-between gap-3">
-          <p className="text-[12px] text-muted">Client emails, numbers and logins are hidden when you send.</p>
-          <Button onClick={submit} disabled={busy || !text.trim()}>
+          <div className="flex min-w-0 items-center gap-2">
+            <input
+              ref={picker}
+              type="file"
+              className="sr-only"
+              tabIndex={-1}
+              aria-hidden
+              onChange={(e) => {
+                setFile(e.target.files?.[0] ?? null);
+                e.target.value = '';
+              }}
+            />
+            <Button type="button" variant="ghost" size="icon" className="rounded-full" aria-label="Attach a file" title="Attach a file" onClick={() => picker.current?.click()}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="m21 12-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9" />
+              </svg>
+            </Button>
+            <p className="truncate text-[12px] text-muted">Client emails, numbers and logins are hidden when you send.</p>
+          </div>
+          <Button onClick={submit} disabled={busy || (!text.trim() && !file)}>
             Send
           </Button>
         </div>

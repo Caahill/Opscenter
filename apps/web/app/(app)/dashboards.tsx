@@ -151,7 +151,7 @@ function Leave({ title, list }: { title: string; list: LeaveView[] }) {
       {list.map((l) => (
         <li key={l.id} className="px-4 py-2">
           <p className="font-medium">{l.userName}</p>
-          <p className="font-mono text-[12px] text-muted">{formatLeave(l.startDate, l.endDate, l.halfDay)}</p>
+          <p className="font-mono text-[12px] text-muted">{formatLeave(l.startDate, l.endDate, l.halfDay, l.halfDayPart)}</p>
         </li>
       ))}
     </ListCard>

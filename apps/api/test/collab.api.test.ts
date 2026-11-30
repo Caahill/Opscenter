@@ -224,6 +224,35 @@ describe('group chats', () => {
     expect(masked.body.body).toContain('[phone hidden]');
   });
 
+  it('sends a file in a chat: members can download it, nobody else can', async () => {
+    const group = await req('post', emails.ana, '/api/v1/chat/groups', { name: `Files ${RUN}`, memberIds: [crew.ben] });
+    const sent = await ctx
+      .http()
+      .post(`/api/v1/chat/channels/${group.body.id}/files`)
+      .set('Cookie', await ctx.cookieFor(emails.ana))
+      .field('caption', 'Brief attached, call 98200 55555 if unclear')
+      .attach('file', Buffer.from(`brief ${RUN}`), 'diwali-brief.txt');
+    expect(sent.status, JSON.stringify(sent.body)).toBe(201);
+    expect(sent.body.attachments).toEqual([expect.objectContaining({ fileName: 'diwali-brief.txt', size: Buffer.byteLength(`brief ${RUN}`) })]);
+    expect(sent.body.body).toContain('[phone hidden]');
+    const fileId = sent.body.attachments[0].id as string;
+
+    const history = await req('get', emails.ben, `/api/v1/chat/channels/${group.body.id}/messages`);
+    expect(history.body.messages.at(-1).attachments[0].fileName).toBe('diwali-brief.txt');
+    const download = await req('get', emails.ben, `/api/v1/chat/attachments/${fileId}`);
+    expect(download.status).toBe(200);
+    expect(download.headers['content-disposition']).toContain('attachment');
+    expect(Buffer.from(download.body as Buffer).toString('utf8') || download.text).toContain(`brief ${RUN}`);
+
+    for (const email of [AS.ADMIN, emails.lead, emails.outsider]) {
+      expect((await req('get', email, `/api/v1/chat/attachments/${fileId}`)).status, email).toBe(404);
+      const upload = await ctx.http().post(`/api/v1/chat/channels/${group.body.id}/files`).set('Cookie', await ctx.cookieFor(email)).attach('file', Buffer.from('x'), 'x.txt');
+      expect(upload.status, email).toBe(404);
+    }
+    const empty = await ctx.http().post(`/api/v1/chat/channels/${group.body.id}/files`).set('Cookie', await ctx.cookieFor(emails.ana)).field('caption', 'no file');
+    expect(empty.status).toBe(400);
+  });
+
   it('rejects a group with nobody else, or with an unknown person, and cannot rename other chat kinds', async () => {
     expect((await req('post', emails.ana, '/api/v1/chat/groups', { name: 'Just me', memberIds: [crew.ana] })).status).toBe(400);
     expect((await req('post', emails.ana, '/api/v1/chat/groups', { name: 'Ghosts', memberIds: ['nobody-here'] })).status).toBe(400);

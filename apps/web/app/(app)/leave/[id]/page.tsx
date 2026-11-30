@@ -17,7 +17,7 @@ export default async function LeaveImpactPage({ params }: { params: Promise<{ id
     <>
       <PageHeader
         title={`${leave.userName} is on leave`}
-        description={`${formatLeave(leave.startDate, leave.endDate, leave.halfDay)}. ${
+        description={`${formatLeave(leave.startDate, leave.endDate, leave.halfDay, leave.halfDayPart)}. ${
           impact.tasks === undefined ? '' : tasks.length === 0 ? 'No open tasks are due during it.' : `${tasks.length} open ${tasks.length === 1 ? 'task is' : 'tasks are'} due during it.`
         }`}
         actions={
@@ -42,7 +42,7 @@ export default async function LeaveImpactPage({ params }: { params: Promise<{ id
           <Card>
             <Label>Leave</Label>
             <dl className="mt-2">
-              <Field label="Dates">{formatLeave(leave.startDate, leave.endDate, leave.halfDay)}</Field>
+              <Field label="Dates">{formatLeave(leave.startDate, leave.endDate, leave.halfDay, leave.halfDayPart)}</Field>
               <Field label="Working days">{leave.days}</Field>
               {'kind' in leave ? <Field label="Kind">{leave.kind ? LEAVE_KIND_LABELS[leave.kind] : ''}</Field> : null}
               {'reason' in leave ? (

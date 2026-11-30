@@ -24,8 +24,9 @@ export function formatWeek(week: string, days: string[]): string {
 }
 
 /** Leave dates: one day ("Thu 12 Nov, half day") or a range. */
-export function formatLeave(startDate: string, endDate: string, halfDay: boolean): string {
-  if (startDate.slice(0, 10) === endDate.slice(0, 10)) return `${formatDay(startDate)}${halfDay ? ', half day' : ''}`;
+export function formatLeave(startDate: string, endDate: string, halfDay: boolean, halfDayPart?: 'FIRST' | 'SECOND' | null): string {
+  const half = halfDayPart === 'FIRST' ? ', 1st half' : halfDayPart === 'SECOND' ? ', 2nd half' : ', half day';
+  if (startDate.slice(0, 10) === endDate.slice(0, 10)) return `${formatDay(startDate)}${halfDay ? half : ''}`;
   return `${formatDay(startDate)} to ${formatDay(endDate)}`;
 }
 

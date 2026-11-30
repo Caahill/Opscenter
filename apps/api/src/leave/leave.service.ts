@@ -28,7 +28,7 @@ import { ScopeService } from '../policy/scopes';
 import { OPEN_STATUSES } from '../projects/projects.queries';
 import { NotifyService } from '../notifications/notify.service';
 import { TasksQueries } from '../tasks/tasks.queries';
-import { LeaveImpactDto, presentHoliday, presentLeave, type LeaveRow } from '../people/dtos';
+import { LeaveImpactDto, OutTodayDto, presentHoliday, presentLeave, type LeaveRow } from '../people/dtos';
 
 const WITH_USER = { user: { select: { name: true, teamId: true } } } as const;
 
@@ -50,6 +50,29 @@ export class LeaveService {
   private async present(rows: LeaveRow[]) {
     const names = await this.directory.names(rows.map((r) => r.createdById));
     return rows.map((r) => presentLeave(r, names, this.crypto));
+  }
+
+  /**
+   * Who is away today: everyone sees their own team; people who may read more leave (TL, PM, HR,
+   * Admin) also see everyone in their leave scope. Names and half days only, never the kind or reason.
+   */
+  async outToday(v: AuthedViewer) {
+    const today = dayDate(todayIn(DEFAULT_TIMEZONE));
+    const me = await this.prisma.user.findUnique({ where: { id: v.userId }, select: { teamId: true } });
+    const scopes = scopesFor(v.roles, 'leave.read');
+    const visible: Prisma.LeaveWhereInput[] = [];
+    if (me?.teamId) visible.push({ user: { teamId: me.teamId } });
+    if (scopes.length) visible.push(await this.scopes.leaveWhere(v, scopes));
+    if (!visible.length) return [];
+    const rows = await this.prisma.leave.findMany({
+      where: { AND: [overlaps(today, today), { user: { active: true } }, { OR: visible }] },
+      include: WITH_USER,
+      orderBy: [{ user: { name: 'asc' } }],
+      take: 100,
+    });
+    return rows.map((r) =>
+      present(OutTodayDto, { userId: r.userId, userName: r.user.name, teamId: r.user.teamId, endDate: r.endDate, halfDay: r.halfDay, halfDayPart: r.halfDay ? (r.halfDayPart ?? null) : null }),
+    );
   }
 
   /** Current and upcoming leave by default; `from`/`to` pick any window. */
@@ -103,7 +126,7 @@ export class LeaveService {
     const id = randomUUID();
     const leave = await this.prisma.$transaction(async (tx) => {
       const row = await tx.leave.create({
-        data: { id, userId: user.id, startDate: start, endDate: end, halfDay: input.halfDay, kind: input.kind, reasonEnc: await this.sealReason(id, input.reason), createdById: v.userId },
+        data: { id, userId: user.id, startDate: start, endDate: end, halfDay: input.halfDay, halfDayPart: input.halfDay ? (input.halfDayPart ?? null) : null, kind: input.kind, reasonEnc: await this.sealReason(id, input.reason), createdById: v.userId },
         include: WITH_USER,
       });
       await this.audit.record(v.userId, 'LEAVE_RECORDED', 'Leave', id, { userId: user.id, startDate: input.startDate, endDate: input.endDate }, tx);
@@ -121,7 +144,8 @@ export class LeaveService {
     if (start > end) throw Errors.validation(LEAVE_RULES.order);
     if (halfDay && start.getTime() !== end.getTime()) throw Errors.validation(LEAVE_RULES.halfDay);
     await this.assertFree(before.userId, start, end, id);
-    const data: Prisma.LeaveUpdateInput = { startDate: start, endDate: end, halfDay, kind: input.kind };
+    const halfDayPart = halfDay ? (input.halfDayPart !== undefined ? input.halfDayPart : before.halfDayPart) : null;
+    const data: Prisma.LeaveUpdateInput = { startDate: start, endDate: end, halfDay, halfDayPart, kind: input.kind };
     if (input.reason !== undefined) data.reasonEnc = await this.sealReason(id, input.reason);
     const leave = await this.prisma.$transaction(async (tx) => {
       const row = await tx.leave.update({ where: { id }, data, include: WITH_USER });

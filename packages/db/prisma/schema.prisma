@@ -493,7 +493,9 @@ model Leave {
   startDate   DateTime // date only, UTC midnight
   endDate     DateTime // inclusive
   halfDay     Boolean  @default(false) // single-day leave only
-  kind        String // PLANNED, SICK, OTHER
+  /// Half days only: FIRST or SECOND half of the day; null when not given.
+  halfDayPart String?
+  kind        String // PLANNED, UNPLANNED, SICK, OTHER
   reasonEnc   Bytes? // HR and Admin only, PII key, AAD leave:<id>
   createdById String
   createdAt   DateTime @default(now())
@@ -588,15 +590,33 @@ model ChatMember {
 }
 
 model ChatMessage {
-  id        String      @id @default(cuid())
-  channelId String
-  channel   ChatChannel @relation(fields: [channelId], references: [id])
-  authorId  String
-  body      String // scrubbed with maskBody on write; mention tokens like @[Name](user:id)
-  mentions  Json        @default("[]") // [{ type, id }]
-  createdAt DateTime    @default(now())
+  id          String           @id @default(cuid())
+  channelId   String
+  channel     ChatChannel      @relation(fields: [channelId], references: [id])
+  authorId    String
+  body        String // scrubbed with maskBody on write; mention tokens like @[Name](user:id)
+  mentions    Json             @default("[]") // [{ type, id }]
+  createdAt   DateTime         @default(now())
+  attachments ChatAttachment[]
 
   @@index([channelId, createdAt])
+}
+
+/// A file sent in a chat. Readable by the channel's members only (chat.service), like its message.
+model ChatAttachment {
+  id           String      @id @default(cuid())
+  messageId    String
+  message      ChatMessage @relation(fields: [messageId], references: [id])
+  channelId    String
+  storageKey   String
+  fileName     String
+  contentType  String
+  size         Int
+  uploadedById String
+  createdAt    DateTime    @default(now())
+
+  @@index([messageId])
+  @@index([channelId])
 }
 
 model Mailbox {

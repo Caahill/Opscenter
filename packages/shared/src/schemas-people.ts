@@ -6,9 +6,14 @@ import { PRIORITIES } from './enums';
 const id = z.string().min(1).max(64);
 const day = z.string().date();
 
-export const LEAVE_KINDS = ['PLANNED', 'SICK', 'OTHER'] as const;
+export const LEAVE_KINDS = ['PLANNED', 'UNPLANNED', 'SICK', 'OTHER'] as const;
 export type LeaveKind = (typeof LEAVE_KINDS)[number];
-export const LEAVE_KIND_LABELS: Record<LeaveKind, string> = { PLANNED: 'Planned', SICK: 'Sick', OTHER: 'Other' };
+export const LEAVE_KIND_LABELS: Record<LeaveKind, string> = { PLANNED: 'Planned', UNPLANNED: 'Unplanned', SICK: 'Sick', OTHER: 'Other' };
+
+/** Which half of the day a half-day leave covers. */
+export const HALF_DAY_PARTS = ['FIRST', 'SECOND'] as const;
+export type HalfDayPart = (typeof HALF_DAY_PARTS)[number];
+export const HALF_DAY_PART_LABELS: Record<HalfDayPart, string> = { FIRST: '1st half', SECOND: '2nd half' };
 
 export const IsoWeekInput = z.string().refine(isIsoWeek, 'must be an ISO week like 2026-W46');
 
@@ -17,6 +22,8 @@ const leaveFields = {
   endDate: day,
   /** Half days are single-day leave. */
   halfDay: z.boolean().default(false),
+  /** Half days only. */
+  halfDayPart: z.enum(HALF_DAY_PARTS).nullable().optional(),
   kind: z.enum(LEAVE_KINDS),
   /** HR and Admin only; stored encrypted. */
   reason: z.string().trim().max(500).nullable().optional(),
@@ -39,6 +46,7 @@ export const UpdateLeaveInput = z
     startDate: day.optional(),
     endDate: day.optional(),
     halfDay: z.boolean().optional(),
+    halfDayPart: z.enum(HALF_DAY_PARTS).nullable().optional(),
     kind: z.enum(LEAVE_KINDS).optional(),
     reason: leaveFields.reason,
   })

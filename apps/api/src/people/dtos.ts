@@ -13,6 +13,7 @@ export const LeaveDto = defineDto('Leave', {
   startDate: 'leave.startDate',
   endDate: 'leave.endDate',
   halfDay: 'leave.halfDay',
+  halfDayPart: 'leave.halfDayPart',
   days: 'leave.days',
   kind: 'leave.kind',
   reason: 'leave.reason',
@@ -21,6 +22,16 @@ export const LeaveDto = defineDto('Leave', {
 });
 
 export type LeaveRow = Leave & { user: { name: string; teamId: string | null } };
+
+/** "Out today": who is away, never why (no kind, no reason). PRD 3.1, team visibility. */
+export const OutTodayDto = defineDto('OutToday', {
+  userId: 'leave.userId',
+  userName: 'leave.userName',
+  teamId: 'leave.teamId',
+  endDate: 'leave.endDate',
+  halfDay: 'leave.halfDay',
+  halfDayPart: 'leave.halfDayPart',
+});
 
 export function presentLeave(l: LeaveRow, names: Map<string, string>, crypto: CryptoService) {
   return present(
@@ -33,6 +44,7 @@ export function presentLeave(l: LeaveRow, names: Map<string, string>, crypto: Cr
       startDate: l.startDate,
       endDate: l.endDate,
       halfDay: l.halfDay,
+      halfDayPart: l.halfDay ? (l.halfDayPart ?? null) : null,
       days: leaveWorkingDays(l),
       kind: l.kind,
       // Decrypted only for viewers the field policy lets see it (HR and Admin).

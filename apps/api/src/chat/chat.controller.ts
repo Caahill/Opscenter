@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { present } from '@opshub/policy';
 import {
   ChatHistoryQuery,
@@ -20,12 +21,19 @@ import { Authenticated, CurrentViewer } from '../auth/access.decorators';
 import type { AuthedViewer } from '../common/request';
 import { ZodPipe } from '../common/zod.pipe';
 import { AckDto } from '../policy/dtos';
+import type { Response } from 'express';
+import { uploadLimits } from '../projects/projects.controller';
+import type { IncomingFile } from '../projects/projects.service';
+import { StorageService } from '../storage/storage.service';
 import { ChatService } from './chat.service';
 
 /** Every signed-in person chats; what they can open is decided by channel membership (chat.service). */
 @Controller('chat')
 export class ChatController {
-  constructor(private readonly chat: ChatService) {}
+  constructor(
+    private readonly chat: ChatService,
+    private readonly storage: StorageService,
+  ) {}
 
   @Get('channels')
   @Authenticated()
@@ -74,6 +82,28 @@ export class ChatController {
   @Authenticated()
   post(@CurrentViewer() v: AuthedViewer, @Param('id') id: string, @Body(new ZodPipe(ChatMessageInput)) body: ChatMessage) {
     return this.chat.post(v, id, body.body);
+  }
+
+  /** Send a file (multipart field "file", optional "caption") to a channel the person is in. */
+  @Post('channels/:id/files')
+  @Authenticated()
+  @UseInterceptors(FileInterceptor('file', { limits: uploadLimits() }))
+  sendFile(@CurrentViewer() v: AuthedViewer, @Param('id') id: string, @UploadedFile() file: IncomingFile | undefined, @Body() body: { caption?: unknown }) {
+    return this.chat.sendFile(v, id, file, typeof body?.caption === 'string' ? body.caption : undefined);
+  }
+
+  /** Channel members only. Streams locally or redirects to a 5-minute presigned link; always a download. */
+  @Get('attachments/:id')
+  @Authenticated()
+  async download(@CurrentViewer() v: AuthedViewer, @Param('id') id: string, @Res() res: Response) {
+    const a = await this.chat.attachmentFor(v, id);
+    const d = await this.storage.download(a.storageKey, a.fileName);
+    if (d.kind === 'redirect') return res.redirect(d.url);
+    res.setHeader('Content-Type', 'application/octet-stream');
+    res.setHeader('Content-Disposition', `attachment; filename="${a.fileName.replace(/["\\\r\n]/g, '_')}"`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Length', String(d.size));
+    d.stream.pipe(res);
   }
 
   @Post('channels/:id/read')

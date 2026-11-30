@@ -1,5 +1,5 @@
 'use client';
-import { LEAVE_KIND_LABELS, LEAVE_KINDS, type LeaveKind, type LeaveView, type UserView } from '@opshub/shared';
+import { HALF_DAY_PART_LABELS, HALF_DAY_PARTS, type HalfDayPart, LEAVE_KIND_LABELS, LEAVE_KINDS, type LeaveKind, type LeaveView, type UserView } from '@opshub/shared';
 import {
   Button,
   buttonVariants,
@@ -16,7 +16,29 @@ import {
 import { useState, type FormEvent } from 'react';
 import { send, useAction } from '@/lib/client';
 
-const empty = { userId: '', startDate: '', endDate: '', halfDay: false, kind: 'PLANNED' as LeaveKind, reason: '' };
+const empty = { userId: '', startDate: '', endDate: '', halfDay: false, halfDayPart: 'FIRST' as HalfDayPart, kind: 'PLANNED' as LeaveKind, reason: '' };
+
+/** 1st half / 2nd half switch, shown only for half days. */
+function HalfPicker({ value, onChange, compact = false }: { value: HalfDayPart; onChange: (v: HalfDayPart) => void; compact?: boolean }) {
+  return (
+    <div role="radiogroup" aria-label="Which half of the day" className="inline-flex rounded-md border border-border p-0.5">
+      {HALF_DAY_PARTS.map((p) => (
+        <Button
+          key={p}
+          type="button"
+          role="radio"
+          aria-checked={value === p}
+          variant={value === p ? 'default' : 'ghost'}
+          size="sm"
+          className={`shadow-none ${compact ? 'min-h-7 px-2 text-xs' : ''}`}
+          onClick={() => onChange(p)}
+        >
+          {HALF_DAY_PART_LABELS[p]}
+        </Button>
+      ))}
+    </div>
+  );
+}
 
 export function LeaveForm({ users }: { users: UserView[] }) {
   const { run, error, busy } = useAction();
@@ -32,6 +54,7 @@ export function LeaveForm({ users }: { users: UserView[] }) {
         startDate: form.startDate,
         endDate: form.halfDay ? form.startDate : form.endDate || form.startDate,
         halfDay: form.halfDay,
+        halfDayPart: form.halfDay ? form.halfDayPart : null,
         kind: form.kind,
         reason: form.reason || null,
       }),
@@ -62,11 +85,14 @@ export function LeaveForm({ users }: { users: UserView[] }) {
           <Input type="date" disabled={form.halfDay} value={form.halfDay ? form.startDate : form.endDate} min={form.startDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} />
         </label>
       </div>
-      <label className="flex min-h-9 items-center gap-2 text-[14px]">
-        <Checkbox checked={form.halfDay} onCheckedChange={(v) => setForm({ ...form, halfDay: v === true })} />
-        Half day
-      </label>
-      <NativeSelect aria-label="Kind" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as LeaveKind })}>
+      <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
+        <label className="flex items-center gap-2 text-[14px]">
+          <Checkbox checked={form.halfDay} onCheckedChange={(v) => setForm({ ...form, halfDay: v === true })} />
+          Half day
+        </label>
+        {form.halfDay ? <HalfPicker value={form.halfDayPart} onChange={(p) => setForm({ ...form, halfDayPart: p })} /> : null}
+      </div>
+      <NativeSelect aria-label="Type of leave" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as LeaveKind })}>
         {LEAVE_KINDS.map((k) => (
           <option key={k} value={k}>
             {LEAVE_KIND_LABELS[k]}
@@ -90,11 +116,11 @@ export function LeaveForm({ users }: { users: UserView[] }) {
 export function LeaveRowActions({ leave }: { leave: LeaveView }) {
   const { run, error, busy } = useAction();
   const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState({ startDate: leave.startDate.slice(0, 10), endDate: leave.endDate.slice(0, 10), halfDay: leave.halfDay });
+  const [form, setForm] = useState({ startDate: leave.startDate.slice(0, 10), endDate: leave.endDate.slice(0, 10), halfDay: leave.halfDay, halfDayPart: (leave.halfDayPart ?? 'FIRST') as HalfDayPart });
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    const ok = await run(() => send('PATCH', `/leave/${leave.id}`, { ...form, endDate: form.halfDay ? form.startDate : form.endDate }));
+    const ok = await run(() => send('PATCH', `/leave/${leave.id}`, { ...form, endDate: form.halfDay ? form.startDate : form.endDate, halfDayPart: form.halfDay ? form.halfDayPart : null }));
     if (ok) setEditing(false);
   }
 
@@ -114,13 +140,14 @@ export function LeaveRowActions({ leave }: { leave: LeaveView }) {
         onConfirm={() => run(() => send('DELETE', `/leave/${leave.id}`))}
       />
       {editing ? (
-        <form onSubmit={save} className="mt-2 grid w-full grid-cols-[1fr_1fr_auto_auto] items-center gap-2">
+        <form onSubmit={save} className="mt-2 flex w-full flex-wrap items-center gap-2">
           <Input type="date" aria-label="From" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
           <Input type="date" aria-label="To" disabled={form.halfDay} value={form.halfDay ? form.startDate : form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} />
           <label className="flex items-center gap-1 text-[13px]">
             <Checkbox checked={form.halfDay} onCheckedChange={(v) => setForm({ ...form, halfDay: v === true })} />
             Half
           </label>
+          {form.halfDay ? <HalfPicker compact value={form.halfDayPart} onChange={(p) => setForm({ ...form, halfDayPart: p })} /> : null}
           <Button type="submit" variant="tertiary" disabled={busy}>
             Save
           </Button>

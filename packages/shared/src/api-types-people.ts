@@ -1,7 +1,7 @@
 // Phase 1C response shapes. Optional properties may be omitted by the Policy Serializer.
 import type { Department } from './enums';
 import type { CapacityDay } from './capacity';
-import type { LeaveKind } from './schemas-people';
+import type { HalfDayPart, LeaveKind } from './schemas-people';
 import type { TaskView } from './api-types-work';
 
 export interface LeaveView {
@@ -12,6 +12,8 @@ export interface LeaveView {
   startDate: string;
   endDate: string;
   halfDay: boolean;
+  /** Half days only: FIRST or SECOND half; null when not given. */
+  halfDayPart: HalfDayPart | null;
   /** Working days, a half day counts 0.5. */
   days: number;
   /** HR and Admin only. */

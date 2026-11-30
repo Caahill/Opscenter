@@ -95,7 +95,7 @@ Six roles, enforced on the server. Client contact data and project value are Pro
 | Client email and WhatsApp threads | Full | Full, unmasked | Linked projects, masked | Linked tasks, masked | Billing threads, masked | None |
 | Send to client | Yes | Yes | Yes, from shared mailbox | Only if PM enables per project | Billing only | No |
 | Billing requests | View | Create | Flag as billable | Flag as billable | Process | None |
-| Leave records | View | View availability | View own team availability | Own only | None | Full |
+| Leave records | View | View availability | View own team availability | Own only, plus who in their team is out today (names only) | None | Full |
 | Capacity view | All | All | Own team | Own load | None | View |
 | Dashboard | Company overview | Own projects | Own team | Own tasks | Billing | Leave |
 | Users, roles, pipelines, integrations | Yes | No | No | No | No | No |
@@ -221,8 +221,9 @@ P0 ships in v1, P1 follows soon after, P2 is designed for but not built. Each re
 
 ### 3. Capacity and leave
 
-1. **P0 Leave records.** HR enters leave (full or half day, planned or sick) for any member. The reason is visible to HR and Admin only.
+1. **P0 Leave records.** HR enters leave (full or half day, planned, unplanned or sick) for any member; a half day records whether it is the 1st or 2nd half. The kind and reason are visible to HR and Admin only.
     - Accept when leave entered by HR reduces that member's available hours on every planner and capacity view within one minute.
+    - **Out today** (added after the team testing round, Nov 2026): everyone sees which people in their own team are away today, with half days marked. Names only: never the kind or reason. TLs, PMs, HR and Admin also see everyone within their existing leave scope.
 2. **P0 Leave impact alert.** When leave is entered, the member's Team Leader and the PMs of affected projects get a list of tasks due during the leave, with a one-click reassign.
 3. **P0 Capacity view.** For PMs and TLs: per member and per team, assigned estimate hours against available hours per week, with over-capacity shown in red. Assigning a task to an over-capacity member shows a warning.
 4. **P1 Holiday calendars.** Office holidays per location (India first) reduce capacity for everyone.

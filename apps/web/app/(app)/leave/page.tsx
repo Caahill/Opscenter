@@ -3,6 +3,7 @@ import { Card, Chip, EmptyState, Label, Masked, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { api, getMe } from '@/lib/api';
 import { formatDay, formatLeave } from '@/lib/format';
+import { OutToday } from '../out-today';
 import { BulkHolidayForm, HolidayForm, LeaveForm, LeaveRowActions, RemoveHoliday } from './leave-forms';
 
 /** PRD 3.1: HR records leave; everyone else sees availability within their scope. */
@@ -36,6 +37,8 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
         }
       />
 
+      <OutToday className="mb-4" />
+
       <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
         <Card className="p-0">
           <div className="border-b border-surface-alt px-5 py-3">
@@ -50,7 +53,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <p className="font-semibold">{l.userName}</p>
                     <p className="font-mono text-[13px] text-muted">
-                      {formatLeave(l.startDate, l.endDate, l.halfDay)} · {l.days} {l.days === 1 ? 'working day' : 'working days'}
+                      {formatLeave(l.startDate, l.endDate, l.halfDay, l.halfDayPart)} · {l.days} {l.days === 1 ? 'working day' : 'working days'}
                     </p>
                   </div>
                   {showReason ? (

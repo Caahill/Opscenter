@@ -22,6 +22,7 @@ export const ChatMessageDto = defineDto('ChatMessage', {
   authorName: 'chatMessage.authorName',
   body: 'chatMessage.body',
   mentions: 'chatMessage.mentions',
+  attachments: 'chatMessage.attachments',
   createdAt: 'chatMessage.createdAt',
 });
 

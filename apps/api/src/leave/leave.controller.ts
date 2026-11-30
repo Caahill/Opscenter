@@ -22,6 +22,13 @@ import { LeaveService } from './leave.service';
 export class LeaveController {
   constructor(private readonly leave: LeaveService) {}
 
+  /** Everyone: who in their team (or wider leave scope) is away today. Names only. */
+  @Get('leave/out-today')
+  @Authenticated()
+  outToday(@CurrentViewer() v: AuthedViewer) {
+    return this.leave.outToday(v);
+  }
+
   @Get('leave')
   @Requires('leave.read')
   list(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Query(new ZodPipe(ListLeaveQuery)) q: ListLeave) {

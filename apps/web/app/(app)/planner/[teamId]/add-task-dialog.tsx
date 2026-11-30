@@ -20,15 +20,20 @@ export function AddTaskDialog({
   projects,
   members,
   days,
+  defaultAssigneeId = '',
 }: {
-  teamId: string;
+  /** The planner's team; leave out elsewhere (the API takes the project's team). */
+  teamId?: string;
   projects: PlannerProjectOption[];
   members: Array<{ userId: string; name: string }>;
-  days: string[];
+  /** The planner's week; without it, "Plan for" is a plain date. */
+  days?: string[];
+  /** Pre-selected person, e.g. yourself on My tasks. */
+  defaultAssigneeId?: string;
 }) {
   const { run, error, busy, setError } = useAction();
   const [open, setOpen] = useState(false);
-  const blank = { projectId: projects[0]?.id ?? '', title: '', assigneeId: '', day: NO_DAY, dueDate: '', priority: 'NORMAL' as Priority, estimateH: '' };
+  const blank = { projectId: projects[0]?.id ?? '', title: '', assigneeId: defaultAssigneeId, day: NO_DAY, dueDate: '', priority: 'NORMAL' as Priority, estimateH: '' };
   const [form, setForm] = useState(blank);
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
 
@@ -40,7 +45,7 @@ export function AddTaskDialog({
         projectId: form.projectId,
         title: form.title.trim(),
         assigneeId: form.assigneeId || null,
-        teamId,
+        ...(teamId ? { teamId } : {}),
         priority: form.priority,
         plannedDate: form.day || null,
         dueDate,
@@ -72,7 +77,9 @@ export function AddTaskDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Add a task</DialogTitle>
-          <DialogDescription>It goes on the project you pick and appears in this plan on the day you choose.</DialogDescription>
+          <DialogDescription>
+            {days ? 'It goes on the project you pick and appears in this plan on the day you choose.' : 'It goes on the project you pick and shows up in the person’s My tasks.'}
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={save} className="grid gap-4" aria-label="Add a task">
           <div className="grid gap-2">
@@ -110,14 +117,18 @@ export function AddTaskDialog({
             </div>
             <div className="grid gap-2">
               <FieldLabel htmlFor="add-task-day">Plan for</FieldLabel>
-              <NativeSelect id="add-task-day" value={form.day} onChange={(e) => set({ day: e.target.value })}>
-                <option value={NO_DAY}>No day yet (backlog)</option>
-                {days.map((d) => (
-                  <option key={d} value={d}>
-                    {formatDay(d)}
-                  </option>
-                ))}
-              </NativeSelect>
+              {days ? (
+                <NativeSelect id="add-task-day" value={form.day} onChange={(e) => set({ day: e.target.value })}>
+                  <option value={NO_DAY}>No day yet (backlog)</option>
+                  {days.map((d) => (
+                    <option key={d} value={d}>
+                      {formatDay(d)}
+                    </option>
+                  ))}
+                </NativeSelect>
+              ) : (
+                <Input id="add-task-day" type="date" value={form.day} onChange={(e) => set({ day: e.target.value })} />
+              )}
             </div>
             <div className="grid gap-2">
               <FieldLabel htmlFor="add-task-due">Due date</FieldLabel>

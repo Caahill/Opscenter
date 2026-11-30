@@ -108,6 +108,50 @@ describe('PRD 3.1 leave records', () => {
     expect(seoLead.body).toEqual([]);
   });
 
+  it('records Unplanned leave and which half of the day a half day covers', async () => {
+    const half = await req('post', AS.HR, '/api/v1/leave', { userId: crew.ben, startDate: '2031-05-06', endDate: '2031-05-06', halfDay: true, halfDayPart: 'SECOND', kind: 'UNPLANNED' });
+    expect(half.status, JSON.stringify(half.body)).toBe(201);
+    expect(half.body).toMatchObject({ halfDay: true, halfDayPart: 'SECOND', kind: 'UNPLANNED', days: 0.5 });
+    // Switching to a full day drops the half; the part is not kept on full days.
+    const full = await req('patch', AS.HR, `/api/v1/leave/${half.body.id}`, { halfDay: false });
+    expect(full.status).toBe(200);
+    expect(full.body).toMatchObject({ halfDay: false, halfDayPart: null });
+    // A Team Member sees the half-day part on their own leave, but never the kind.
+    await req('patch', AS.HR, `/api/v1/leave/${half.body.id}`, { halfDay: true, halfDayPart: 'FIRST' });
+    const own = (await req('get', emails.ben, '/api/v1/leave?from=2031-05-01')).body.find((l: { id: string }) => l.id === half.body.id);
+    expect(own).toMatchObject({ halfDayPart: 'FIRST' });
+    expect(own).not.toHaveProperty('kind');
+    expect((await req('post', AS.HR, '/api/v1/leave', { userId: crew.ana, startDate: '2031-05-06', endDate: '2031-05-06', kind: 'HOLIDAY_TRIP' })).status).toBe(400);
+    await req('delete', AS.HR, `/api/v1/leave/${half.body.id}`);
+  });
+
+  it('"Out today": teammates see who is away (names only); other teams do not', async () => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    const made = await req('post', AS.HR, '/api/v1/leave', { userId: crew.ana, startDate: today, endDate: today, kind: 'SICK', reason: `Fever ${RUN}` });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    try {
+      // Ben is in Ana's team: he sees her name, never the kind or reason.
+      const asBen = await req('get', emails.ben, '/api/v1/leave/out-today');
+      expect(asBen.status).toBe(200);
+      const ana = asBen.body.find((o: { userId: string }) => o.userId === crew.ana);
+      expect(ana).toMatchObject({ userName: `Ana ${RUN}`, halfDay: false });
+      expect(ana).not.toHaveProperty('kind');
+      expect(ana).not.toHaveProperty('reason');
+      expect(JSON.stringify(asBen.body)).not.toContain('Fever');
+      // Otto has no team and only his own leave scope: Ana is not listed.
+      const asOtto = await req('get', emails.outsider, '/api/v1/leave/out-today');
+      expect(asOtto.body.some((o: { userId: string }) => o.userId === crew.ana)).toBe(false);
+      // The SEO demo lead leads another team: not listed for them either.
+      const otherLead = await req('get', AS.TEAM_LEADER, '/api/v1/leave/out-today');
+      expect(otherLead.body.some((o: { userId: string }) => o.userId === crew.ana)).toBe(false);
+      // HR sees everyone who is out.
+      const asHr = await req('get', AS.HR, '/api/v1/leave/out-today');
+      expect(asHr.body.some((o: { userId: string }) => o.userId === crew.ana)).toBe(true);
+    } finally {
+      await req('delete', AS.HR, `/api/v1/leave/${made.body.id}`);
+    }
+  });
+
   it('edits and deletes leave, checking the merged dates', async () => {
     const created = await req('post', AS.HR, '/api/v1/leave', { userId: crew.ben, startDate: '2031-04-07', endDate: '2031-04-07', halfDay: true, kind: 'PLANNED' });
     expect(created.status).toBe(201);
