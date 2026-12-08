@@ -137,9 +137,9 @@ describe('dry run from a ClickUp CSV export (invented data)', () => {
     'SEO,SEO,t2,Fix titles,t1,to do,Asha Example,2026-03-02 10:00:00.000000,,,no',
     'Development,Web Development,t3,beta-example.com,,in progress/ development,Ravi Example,2026-03-03 10:00:00.000000,"line one\nline two, with ""quotes""",,no',
     'Development,Web Development,t4,gamma-example.com,,complete,,2026-03-04 10:00:00.000000,,,yes',
-    'SEO,Search Console Issues,t5,delta-example.com,,to do,,2026-03-05 10:00:00.000000,,,no',
+    'SEO,Link Building Requests,t5,delta-example.com,,to do,,2026-03-05 10:00:00.000000,,,no',
     'PRE SALES,"SERP ,Backlinks, GA Request",t6,epsilon-example.com,,complete,,2026-03-06 10:00:00.000000,,,no',
-    'Google Ads,List,t7,zeta-example.com,,stratergy call ,,2026-03-07 10:00:00.000000,,,no',
+    'Google Ads,List,t7,zeta-example.com,,awaiting invoice ,,2026-03-07 10:00:00.000000,,,no',
   ].join('\n');
 
   it('reads quoted fields with commas, quotes and line breaks', () => {
@@ -154,7 +154,7 @@ describe('dry run from a ClickUp CSV export (invented data)', () => {
     const read = tasksFromExport(parseCsv(csvText), mapping);
     expect(read.rows).toBe(7);
     expect(read.archivedSkipped).toBe(1);
-    expect([...read.unmatched.entries()]).toEqual([['SEO / Search Console Issues', 1]]);
+    expect([...read.unmatched.entries()]).toEqual([['SEO / Link Building Requests', 1]]);
     // "SERP ,Backlinks, GA Request" matches the mapped "SERP, Backlinks, GA Request"; Google Ads' "List" matches its folder.
     expect(read.tasksByList.get('193331004')?.map((t) => t.id)).toEqual(['t6']);
     expect(read.tasksByList.get('9802117')?.map((t) => t.id)).toEqual(['t7']);
@@ -169,7 +169,7 @@ describe('dry run from a ClickUp CSV export (invented data)', () => {
     expect(plan.projects.find((p) => p.taskId === 't3')?.stage).toBe('Development');
     expect(plan.projects.find((p) => p.taskId === 't1')?.stage).toBe('On-page creation');
     expect(plan.subtasks).toBe(1);
-    expect(plan.gaps.map((g) => g.clickupStatus.trim())).toEqual(['stratergy call']);
+    expect(plan.gaps.map((g) => g.clickupStatus.trim())).toEqual(['awaiting invoice']);
   });
 
   it('scans comments as well as descriptions, and writes masked previews plus people and unmatched lists', () => {
@@ -182,6 +182,6 @@ describe('dry run from a ClickUp CSV export (invented data)', () => {
     expect(pii).not.toContain('98200');
     expect(pii).not.toContain('hello@alpha-example.com');
     expect(readFileSync(join(out, 'people.csv'), 'utf8')).toContain('"Asha Example",2');
-    expect(readFileSync(join(out, 'unmatched-lists.csv'), 'utf8')).toContain('"SEO / Search Console Issues",1');
+    expect(readFileSync(join(out, 'unmatched-lists.csv'), 'utf8')).toContain('"SEO / Link Building Requests",1');
   });
 });
