@@ -3,9 +3,10 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { dryRun } from '../src/cli';
+import { dryRun, dryRunFromExport } from '../src/cli';
+import { parseCsv, tasksFromExport } from '../src/export-file';
 import { ClickUpClient, type ClickUpTask, type Fetcher } from '../src/clickup';
-import { loadMapping, resolveStatus } from '../src/mapping';
+import { loadMapping, resolveStatus, statusKey } from '../src/mapping';
 import { clientKey, domainFromName } from '../src/normalize';
 import { buildPlan } from '../src/plan';
 
@@ -126,5 +127,61 @@ describe('dry run against a fake ClickUp', () => {
     const ids = mapping.lists.map((l) => l.id).filter((id) => id !== '7777694');
     const client = new ClickUpClient('token', fakeClickUp(ids, {}));
     await expect(dryRun(client, mapping, mkdtempSync(join(tmpdir(), 'opshub-import-')), () => {})).rejects.toThrow(/7777694 Web Development/);
+  });
+});
+
+describe('dry run from a ClickUp CSV export (invented data)', () => {
+  const csvText = [
+    'Folder,List,Task ID,Task Name,Subtask of,Status,Assignees,Created,Description,Comments,Archived',
+    'SEO,SEO,t1,https://alpha-example.com/,,On Page Creation ,"Asha Example,Ravi Example",2026-03-01 10:00:00.000000,"Owner phone +91 98200 12345","ops@example.com: Dear Client, mail us at hello@alpha-example.com",no',
+    'SEO,SEO,t2,Fix titles,t1,to do,Asha Example,2026-03-02 10:00:00.000000,,,no',
+    'Development,Web Development,t3,beta-example.com,,in progress/ development,Ravi Example,2026-03-03 10:00:00.000000,"line one\nline two, with ""quotes""",,no',
+    'Development,Web Development,t4,gamma-example.com,,complete,,2026-03-04 10:00:00.000000,,,yes',
+    'SEO,Search Console Issues,t5,delta-example.com,,to do,,2026-03-05 10:00:00.000000,,,no',
+    'PRE SALES,"SERP ,Backlinks, GA Request",t6,epsilon-example.com,,complete,,2026-03-06 10:00:00.000000,,,no',
+    'Google Ads,List,t7,zeta-example.com,,stratergy call ,,2026-03-07 10:00:00.000000,,,no',
+  ].join('\n');
+
+  it('reads quoted fields with commas, quotes and line breaks', () => {
+    const rows = parseCsv('a,b\n"x, y","he said ""hi""\nnext line"\n');
+    expect(rows).toEqual([
+      ['a', 'b'],
+      ['x, y', 'he said "hi"\nnext line'],
+    ]);
+  });
+
+  it('finds lists by name or by folder, skips archived rows and reports lists it does not know', () => {
+    const read = tasksFromExport(parseCsv(csvText), mapping);
+    expect(read.rows).toBe(7);
+    expect(read.archivedSkipped).toBe(1);
+    expect([...read.unmatched.entries()]).toEqual([['SEO / Search Console Issues', 1]]);
+    // "SERP ,Backlinks, GA Request" matches the mapped "SERP, Backlinks, GA Request"; Google Ads' "List" matches its folder.
+    expect(read.tasksByList.get('193331004')?.map((t) => t.id)).toEqual(['t6']);
+    expect(read.tasksByList.get('9802117')?.map((t) => t.id)).toEqual(['t7']);
+    expect(read.people.get('Asha Example')).toBe(2);
+    expect(read.tasksByList.get('7777694')?.[0]?.text_content).toBe('line one\nline two, with "quotes"');
+  });
+
+  it('matches statuses whatever their spacing, and still reports real unknowns', () => {
+    expect(statusKey('in progress/ development')).toBe(statusKey('in progress / development'));
+    const read = tasksFromExport(parseCsv(csvText), mapping);
+    const plan = buildPlan(mapping, read.tasksByList);
+    expect(plan.projects.find((p) => p.taskId === 't3')?.stage).toBe('Development');
+    expect(plan.projects.find((p) => p.taskId === 't1')?.stage).toBe('On-page creation');
+    expect(plan.subtasks).toBe(1);
+    expect(plan.gaps.map((g) => g.clickupStatus.trim())).toEqual(['stratergy call']);
+  });
+
+  it('scans comments as well as descriptions, and writes masked previews plus people and unmatched lists', () => {
+    const out = mkdtempSync(join(tmpdir(), 'opshub-import-csv-'));
+    const { plan } = dryRunFromExport(csvText, mapping, out, () => {});
+    const kinds = plan.extractions.filter((e) => e.taskId === 't1').map((e) => e.kind).sort();
+    // The comment author (ops@example.com) is staff and is not counted; the client's address is.
+    expect(kinds).toEqual(['email', 'phone']);
+    const pii = readFileSync(join(out, 'pii-extractions.csv'), 'utf8');
+    expect(pii).not.toContain('98200');
+    expect(pii).not.toContain('hello@alpha-example.com');
+    expect(readFileSync(join(out, 'people.csv'), 'utf8')).toContain('"Asha Example",2');
+    expect(readFileSync(join(out, 'unmatched-lists.csv'), 'utf8')).toContain('"SEO / Search Console Issues",1');
   });
 });
