@@ -52,9 +52,13 @@ export interface ExportRead {
   rows: number;
 }
 
-/** ClickUp export dates look like "2025-03-07 15:46:46.745000"; the API gives epoch milliseconds. */
+/**
+ * ClickUp export dates look like "2025-03-07 15:46:46.745000"; the API gives epoch milliseconds.
+ * Read as UTC so the result never depends on the time zone of the machine running the import.
+ */
 function epochMs(value: string): string | undefined {
-  const t = Date.parse(value.trim().replace(' ', 'T'));
+  const v = value.trim().replace(' ', 'T').replace(/(\.\d{3})\d+/, '$1').replace(/^(\d{4}-\d\d-\d\d)$/, '$1T00:00:00');
+  const t = Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(v) ? v : `${v}Z`);
   return Number.isNaN(t) ? undefined : String(t);
 }
 

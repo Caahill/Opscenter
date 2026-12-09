@@ -10,7 +10,8 @@
     "lint": "eslint src test",
     "test": "vitest run",
     "test:masking": "vitest run -c vitest.masking.config.mts",
-    "seed:demo": "tsx src/seed/run-demo.ts"
+    "seed:demo": "tsx src/seed/run-demo.ts",
+    "import:clickup:write": "tsx src/import/run-clickup-import.ts"
   },
   "dependencies": {
     "@aws-sdk/client-kms": "3.1156.0",

@@ -9,6 +9,7 @@ import { ClickUpClient, type ClickUpTask, type Fetcher } from '../src/clickup';
 import { loadMapping, resolveStatus, statusKey } from '../src/mapping';
 import { clientKey, domainFromName } from '../src/normalize';
 import { buildPlan } from '../src/plan';
+import { importRecords } from '../src/source';
 
 const mapping = loadMapping(resolve(__dirname, '../mapping.yaml'));
 const task = (id: string, name: string, status: string, extra: Partial<ClickUpTask> = {}): ClickUpTask => ({ id, name, status: { status }, ...extra });
@@ -170,6 +171,19 @@ describe('dry run from a ClickUp CSV export (invented data)', () => {
     expect(plan.projects.find((p) => p.taskId === 't1')?.stage).toBe('On-page creation');
     expect(plan.subtasks).toBe(1);
     expect(plan.gaps.map((g) => g.clickupStatus.trim())).toEqual(['awaiting invoice']);
+  });
+
+  it('turns the plan into records for the write step: subtasks keep their parent, statuses resolve per department', () => {
+    const read = tasksFromExport(parseCsv(csvText), mapping);
+    const plan = buildPlan(mapping, read.tasksByList);
+    const rec = importRecords(mapping, read.tasksByList, plan);
+    expect(rec.projects.map((p) => p.taskId)).toEqual(plan.projects.map((p) => p.taskId));
+    expect(rec.projects.find((p) => p.taskId === 't6')?.taskType).toBe('PRESALES_REQUEST');
+    expect(rec.projects.find((p) => p.taskId === 't1')?.taskType).toBe('DELIVERABLE');
+    const sub = rec.tasks.find((t) => t.id === 't2');
+    expect(sub).toMatchObject({ parentId: 't1', statusType: 'NOT_STARTED', assignees: ['Asha Example'] });
+    expect(sub?.createdAt?.toISOString()).toBe('2026-03-02T10:00:00.000Z');
+    expect(rec.clients.find((c) => c.key === 'alpha-example.com')).toMatchObject({ kind: 'domain' });
   });
 
   it('scans comments as well as descriptions, and writes masked previews plus people and unmatched lists', () => {

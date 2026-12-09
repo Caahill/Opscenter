@@ -697,3 +697,16 @@ model ActivityLog {
   to        Json?
   at        DateTime @default(now())
 }
+
+model ImportLink {
+  // One-time migration bookkeeping (TechSpec 7.4): which Ops Hub row a source record became, so
+  // re-running the import updates nothing twice. Never exposed through the API.
+  id         String   @id @default(cuid())
+  source     String // "clickup"
+  externalId String // e.g. "task:86c1abc", "client:shcw.com.au", "cred:86c1abc"
+  entity     String // Client, Project, Task, Credential
+  entityId   String
+  createdAt  DateTime @default(now())
+
+  @@unique([source, externalId])
+}
