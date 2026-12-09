@@ -1,6 +1,8 @@
 // Prints random 32-byte base64 keys for local development, and a web push (VAPID) key pair.
 // Paste them into .env. With --write, fills any empty key in .env (creating it from .env.example).
-// With --railway, also prints a STAGING_PASSWORD, for the staging (demo) site. Nothing is saved.
+// With --railway, also prints PII_KEYRING and VAULT_KEYRING (KMS_MODE=env, production) and a
+// STAGING_PASSWORD (staging demo site), to paste into Railway variables. Nothing is saved: keep an
+// offline copy of the production keyrings and HASH_PEPPER in the Admin password manager (escrow).
 import { createECDH, randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 
@@ -18,7 +20,12 @@ if (!process.argv.includes('--write')) {
   for (const name of NAMES) console.log(`${name}=${key()}`);
   for (const [name, value] of Object.entries(vapid())) console.log(`${name}=${value}`);
   // 24 random bytes as base64url: 32 characters, easy to paste, impossible to guess.
-  if (process.argv.includes('--railway')) console.log(`STAGING_PASSWORD=${randomBytes(24).toString('base64url')}`);
+  if (process.argv.includes('--railway')) {
+    // KMS_MODE=env keyrings start at v1; rotation puts v2 in front (Hosting guide, "Env key mode").
+    console.log(`PII_KEYRING=v1:${key()}`);
+    console.log(`VAULT_KEYRING=v1:${key()}`);
+    console.log(`STAGING_PASSWORD=${randomBytes(24).toString('base64url')}`);
+  }
   process.exit(0);
 }
 

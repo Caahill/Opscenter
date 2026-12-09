@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { checkKeyrings } from '../crypto/keyring';
 
 const base64Key = z
   .string()
@@ -25,9 +26,16 @@ const EnvSchema = z
     DATABASE_URL: z.string().min(1),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 
-    KMS_MODE: z.enum(['local', 'aws']).default('local'),
+    /**
+     * local: LOCAL_PII_KEY / LOCAL_VAULT_KEY (development and the staging demo only). env: master
+     * keys in PII_KEYRING / VAULT_KEYRING (production on Railway). aws: AWS KMS.
+     */
+    KMS_MODE: z.enum(['local', 'env', 'aws']).default('local'),
     LOCAL_PII_KEY: base64Key.optional(),
     LOCAL_VAULT_KEY: base64Key.optional(),
+    /** KMS_MODE=env: `v2:<base64 32 bytes>,v1:<base64 32 bytes>`; the first entry encrypts. */
+    PII_KEYRING: blankAsUnset(z.string()),
+    VAULT_KEYRING: blankAsUnset(z.string()),
     HASH_PEPPER: z.string().min(16, 'must be at least 16 characters (pnpm keys:generate)'),
     KMS_PII_KEY_ID: z.string().optional(),
     KMS_VAULT_KEY_ID: z.string().optional(),
@@ -110,6 +118,10 @@ const EnvSchema = z
       need('LOCAL_VAULT_KEY', 'KMS_MODE=local');
       if (env.LOCAL_PII_KEY && env.LOCAL_PII_KEY === env.LOCAL_VAULT_KEY) {
         ctx.addIssue({ code: 'custom', path: ['LOCAL_VAULT_KEY'], message: 'must differ from LOCAL_PII_KEY' });
+      }
+    } else if (env.KMS_MODE === 'env') {
+      for (const { variable, message } of checkKeyrings(env.PII_KEYRING, env.VAULT_KEYRING, [env.LOCAL_PII_KEY, env.LOCAL_VAULT_KEY])) {
+        ctx.addIssue({ code: 'custom', path: [variable], message });
       }
     } else {
       need('KMS_PII_KEY_ID', 'KMS_MODE=aws');
