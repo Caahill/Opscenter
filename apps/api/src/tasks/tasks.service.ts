@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma, Task, TaskSource } from '@opshub/db';
-import { maskBody, scopesFor, type Scope } from '@opshub/policy';
+import { maskBody, present, scopesFor, type Scope } from '@opshub/policy';
 import {
   DEPARTMENT_LABELS,
   MEMBER_TASK_FIELDS,
   type CreateTaskInput,
   type ListTasksQuery,
   type MyTasksQuery,
+  type ReassignTaskInput,
   type UpdateTaskInput,
 } from '@opshub/shared';
 import { ActivityService } from '../common/activity.service';
@@ -20,7 +21,7 @@ import { NotifyService } from '../notifications/notify.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ScopeService } from '../policy/scopes';
 import { OPEN_STATUSES } from '../projects/projects.queries';
-import { presentActivity, presentAttachment, presentChecklistItem, presentComment, presentTaskDetail } from '../work/dtos';
+import { presentActivity, presentAttachment, presentChecklistItem, presentComment, presentTaskDetail, TaskProjectOptionDto, TaskSummaryDto } from '../work/dtos';
 import { TASK_INCLUDE, TasksQueries } from './tasks.queries';
 
 const CLOSED = ['DONE', 'STOPPED'];
@@ -97,11 +98,13 @@ export class TasksService {
 
   /** PRD user story: my tasks for today and this week, by priority then due date. */
   async mine(v: AuthedViewer, q: MyTasksQuery) {
+    if (q.view) return this.queries.present(await this.myView(v, q.view));
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: v.userId } });
     const today = new Date(`${ymdInZone(new Date(), user.timezone)}T00:00:00.000Z`);
     const dow = today.getUTCDay(); // 0 Sunday
     const end = q.range === 'today' ? today : new Date(today.getTime() + ((7 - dow) % 7) * 86_400_000);
     const rows = await this.queries.rows(v, ['ASSIGNED'], {
+      assigneeId: v.userId,
       statusType: { in: [...OPEN_STATUSES] },
       OR: [
         { dueDate: { lte: end } },
@@ -110,6 +113,163 @@ export class TasksService {
       ],
     });
     return this.queries.present(rows);
+  }
+
+  // ---- Loop-style My tasks (PRD 1.5 team queue) ----
+
+  /** Filters for each My tasks tab. Scope always comes from the viewer's grants, in SQL. */
+  private async viewWhere(v: AuthedViewer, view: NonNullable<MyTasksQuery['view']>): Promise<{ scopes: Scope[]; where: Prisma.TaskWhereInput }> {
+    const recent = new Date(Date.now() - 30 * 86_400_000);
+    const open = { statusType: { in: [...OPEN_STATUSES] } };
+    switch (view) {
+      case 'todo':
+        return { scopes: ['ASSIGNED'], where: { assigneeId: v.userId, ...open } };
+      case 'done':
+        return { scopes: ['ASSIGNED'], where: { assigneeId: v.userId, statusType: { in: ['DONE', 'STOPPED'] }, completedAt: { gte: recent } } };
+      case 'assigned':
+        return {
+          scopes: ['ASSIGNED'],
+          where: {
+            createdById: v.userId,
+            OR: [{ assigneeId: { not: v.userId } }, { assigneeId: null, queuedAt: { not: null } }],
+            AND: [{ OR: [open, { completedAt: { gte: recent } }] }],
+          },
+        };
+      case 'queue': {
+        // Only teams the viewer may take from (task.claim): their own team, or the teams they lead.
+        const scopes = scopesFor(v.roles, 'task.claim');
+        return { scopes, where: { assigneeId: null, queuedAt: { not: null }, ...open, ...(await this.queueTeams(v, scopes)) } };
+      }
+    }
+  }
+
+  private async myView(v: AuthedViewer, view: NonNullable<MyTasksQuery['view']>) {
+    const { scopes, where } = await this.viewWhere(v, view);
+    if (scopes.length === 0) return [];
+    const recentFirst = view === 'done' || view === 'assigned' || view === 'queue';
+    const orderBy: Prisma.TaskOrderByWithRelationInput[] = recentFirst
+      ? [{ completedAt: { sort: 'desc', nulls: 'first' } }, { queuedAt: { sort: 'asc', nulls: 'last' } }, { createdAt: 'desc' }]
+      : [{ dueDate: { sort: 'asc', nulls: 'last' } }, { priority: 'asc' }, { createdAt: 'desc' }];
+    return this.queries.ordered(v, scopes, where, orderBy, 300);
+  }
+
+  /** The band on My tasks: overdue and due this week (in the viewer's time zone), and tab counts. */
+  async summary(v: AuthedViewer) {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: v.userId } });
+    const today = new Date(`${ymdInZone(new Date(), user.timezone)}T00:00:00.000Z`);
+    const sunday = new Date(today.getTime() + ((7 - today.getUTCDay()) % 7) * 86_400_000);
+    const count = async (view: NonNullable<MyTasksQuery['view']>, extra: Prisma.TaskWhereInput = {}) => {
+      const { scopes, where } = await this.viewWhere(v, view);
+      if (scopes.length === 0) return 0;
+      return this.prisma.task.count({ where: { AND: [await this.scopes.taskWhere(v, scopes), where, extra] } });
+    };
+    const [overdue, dueThisWeek, todo, queue, assigned] = await Promise.all([
+      count('todo', { dueDate: { lt: today } }),
+      count('todo', { dueDate: { gte: today, lte: sunday } }),
+      count('todo'),
+      count('queue'),
+      count('assigned', { statusType: { in: [...OPEN_STATUSES] } }),
+    ]);
+    return present(TaskSummaryDto, { overdue, dueThisWeek, todo, queue, assigned });
+  }
+
+  /** The queue belongs to the task's own team, not to whoever runs the project. */
+  private async queueTeams(v: AuthedViewer, scopes: Scope[]): Promise<Prisma.TaskWhereInput> {
+    return scopes.includes('ALL') ? {} : { teamId: { in: await this.scopes.teamIds(v) } };
+  }
+
+  /** Loop "Take it": the first person wins; anyone after is told who has it. */
+  async take(v: AuthedViewer, scopes: Scope[], id: string) {
+    const task = await this.prisma.task.findFirst({
+      where: { AND: [{ id, queuedAt: { not: null } }, await this.queueTeams(v, scopes), await this.scopes.taskWhere(v, scopes)] },
+    });
+    if (!task) throw Errors.notFound('Task');
+    if (CLOSED.includes(task.statusType)) throw Errors.invalidState('This task is already closed');
+    const won = await this.prisma.task.updateMany({ where: { id, assigneeId: null }, data: { assigneeId: v.userId } });
+    if (won.count === 0) {
+      const holder = await this.prisma.task.findUniqueOrThrow({ where: { id }, include: { assignee: { select: { name: true } } } });
+      throw Errors.conflict(`${holder.assignee?.name ?? 'Someone'} has already taken this task`);
+    }
+    await this.activity.log({ kind: 'TASK_TAKEN', actorId: v.userId, projectId: task.projectId, taskId: id, from: { assigneeId: null }, to: { assigneeId: v.userId } });
+    const actor = await this.directory.names([v.userId]);
+    await this.notify.notify([task.createdById === v.userId ? null : task.createdById], {
+      kind: 'TASK_TAKEN',
+      title: `${actor.get(v.userId) ?? 'Someone'} took "${task.title}"`,
+      link: `/tasks/${id}`,
+      dedupeKey: `taken:${id}`,
+    }, v.userId);
+    return this.detail(v, scopesFor(v.roles, 'task.read'), id);
+  }
+
+  /** Took the wrong one: back to the team queue. Only the person who has it. */
+  async giveBack(v: AuthedViewer, id: string) {
+    const task = await this.prisma.task.findFirst({ where: { id, assigneeId: v.userId, queuedAt: { not: null } } });
+    if (!task) throw Errors.notFound('Task');
+    if (CLOSED.includes(task.statusType)) throw Errors.invalidState('This task is already closed');
+    await this.prisma.task.update({ where: { id }, data: { assigneeId: null, queuedAt: new Date() } });
+    await this.activity.log({ kind: 'TASK_GIVEN_BACK', actorId: v.userId, projectId: task.projectId, taskId: id, from: { assigneeId: v.userId }, to: { assigneeId: null } });
+    await this.notifyQueue(v.userId, id);
+    // It is no longer theirs, but it is in their team's queue, which task.claim lets them see.
+    return this.detail(v, scopesFor(v.roles, 'task.claim'), id);
+  }
+
+  /**
+   * Loop: only the person who gave a task changes who it is for (a person or a team queue).
+   * Admin, PMs and Team Leaders can already do this through PATCH within their scope.
+   */
+  async reassign(v: AuthedViewer, id: string, input: ReassignTaskInput) {
+    const task = await this.prisma.task.findFirst({ where: { id, createdById: v.userId } });
+    if (!task) throw Errors.notFound('Task');
+    if (CLOSED.includes(task.statusType)) throw Errors.invalidState('This task is already closed');
+    if (input.assigneeId) {
+      const user = await this.prisma.user.findUnique({ where: { id: input.assigneeId } });
+      if (!user?.active) throw Errors.validation('assigneeId: must be an active user');
+      await this.prisma.task.update({ where: { id }, data: { assigneeId: user.id, teamId: user.teamId ?? task.teamId, queuedAt: null } });
+    } else {
+      const team = await this.prisma.team.findUnique({ where: { id: input.teamId! } });
+      if (!team) throw Errors.validation('teamId: unknown team');
+      await this.prisma.task.update({ where: { id }, data: { assigneeId: null, teamId: team.id, queuedAt: new Date() } });
+    }
+    await this.activity.log({
+      kind: 'TASK_UPDATED',
+      actorId: v.userId,
+      projectId: task.projectId,
+      taskId: id,
+      from: { assigneeId: task.assigneeId, teamId: task.teamId },
+      to: { assigneeId: input.assigneeId ?? null, teamId: input.teamId ?? null },
+    });
+    if (input.assigneeId && input.assigneeId !== task.assigneeId) await this.notifyAssigned(v.userId, id);
+    if (input.teamId) await this.notifyQueue(v.userId, id);
+    return this.detail(v, scopesFor(v.roles, 'task.read'), id);
+  }
+
+  async projectOptions() {
+    const rows = await this.prisma.project.findMany({
+      where: { statusType: { notIn: ['DONE', 'STOPPED'] } },
+      select: { id: true, department: true, client: { select: { companyName: true } }, package: { select: { name: true } }, stage: { select: { name: true } } },
+      orderBy: [{ client: { companyName: 'asc' } }, { department: 'asc' }],
+      take: 3000,
+    });
+    return rows.map((p) =>
+      present(TaskProjectOptionDto, { id: p.id, department: p.department, label: `${p.client.companyName} · ${DEPARTMENT_LABELS[p.department]} · ${p.package?.name ?? p.stage.name}` }),
+    );
+  }
+
+  /** Everyone in the task's team (members and the leader) hears about a new queue task. */
+  private async notifyQueue(actorId: string, taskId: string) {
+    const t = await this.prisma.task.findUniqueOrThrow({ where: { id: taskId }, include: TASK_INCLUDE });
+    if (!t.teamId) return;
+    const team = await this.prisma.team.findUnique({ where: { id: t.teamId }, select: { name: true, leaderId: true } });
+    const members = await this.prisma.user.findMany({ where: { teamId: t.teamId, active: true }, select: { id: true } });
+    const ids = [...new Set([...members.map((m) => m.id), team?.leaderId].filter((x): x is string => Boolean(x) && x !== actorId))];
+    const actor = await this.directory.names([actorId]);
+    await this.notify.notify(ids, {
+      kind: 'TEAM_QUEUE',
+      title: `New task for the ${team ? (/team$/i.test(team.name.trim()) ? team.name : `${team.name} team`) : 'team'}: "${t.title}"`,
+      body: `${t.project.client.companyName} · ${DEPARTMENT_LABELS[t.project.department]}, from ${actor.get(actorId) ?? 'a colleague'}. Nobody has taken it yet.`,
+      link: '/my-tasks?tab=queue',
+      dedupeKey: `queue:${t.id}`,
+    }, actorId);
   }
 
   async detail(v: AuthedViewer, scopes: Scope[], id: string) {
@@ -121,7 +281,7 @@ export class TasksService {
       this.prisma.taskComment.findMany({ where: { taskId: id }, orderBy: { createdAt: 'asc' }, take: 200 }),
       this.prisma.attachment.findMany({ where: { taskId: id }, orderBy: { createdAt: 'desc' } }),
       this.prisma.activityLog.findMany({ where: { taskId: id }, orderBy: { at: 'desc' }, take: 50 }),
-      this.queries.counts([id]),
+      this.queries.counts([id]).then(async (c) => ({ ...c, ...(await this.queries.names([t])) })),
       this.messages.sourceMessage(v, t.sourceCommId),
       t.billable ? this.billing.forTask(id) : null,
     ]);
@@ -148,23 +308,34 @@ export class TasksService {
 
   /** `origin` is set when the task comes from a triaged client message (PRD 2.4). */
   async create(v: AuthedViewer, scopes: Scope[], input: CreateTaskInput, origin?: { source: TaskSource; sourceCommId: string }) {
-    const project = await this.scopes.requireProject(v, scopes, input.projectId);
+    // Loop parity (PRD 1.5 team queue): with task.assign, anyone gives a top-level task on any open
+    // project to any active person or to a team queue. Subtasks keep the task.create rules.
+    const assignScopes = scopesFor(v.roles, 'task.assign');
+    const giving = !input.parentTaskId && assignScopes.length > 0;
+    const project = await this.scopes.requireProject(v, giving ? [...new Set([...scopes, ...assignScopes])] : scopes, input.projectId);
     if (project.statusType === 'STOPPED' || project.statusType === 'DONE') throw Errors.invalidState('This project is closed');
     const memberOnly = editableFields(scopes) !== 'all';
 
     let assigneeId = input.assigneeId ?? null;
+    if (input.queue) {
+      if (input.parentTaskId) throw Errors.validation('queue: subtasks cannot go to a team queue');
+      if (assigneeId) throw Errors.validation('queue: pick a team or a person, not both');
+      if (!input.teamId || !(await this.prisma.team.findUnique({ where: { id: input.teamId } }))) throw Errors.validation('teamId: pick the team to send it to');
+    }
     if (input.parentTaskId) {
       const parent = await this.prisma.task.findFirst({ where: { id: input.parentTaskId, projectId: project.id } });
       if (!parent) throw Errors.validation('parentTaskId: must be a task on the same project');
       if (memberOnly && parent.assigneeId !== v.userId) throw Errors.forbidden('You can add subtasks to your own tasks only');
-    } else if (memberOnly) {
+      if (memberOnly) {
+        if (assigneeId && assigneeId !== v.userId) throw Errors.forbidden('You can assign subtasks to yourself only');
+        assigneeId = v.userId;
+      }
+    } else if (memberOnly && !giving) {
       throw Errors.forbidden('Team Members can add subtasks only');
-    }
-    if (memberOnly) {
-      if (assigneeId && assigneeId !== v.userId) throw Errors.forbidden('You can assign subtasks to yourself only');
+    } else if (memberOnly && !assigneeId && !input.queue) {
       assigneeId = v.userId;
     }
-    if (assigneeId) await this.assertAssignable(v, scopes, assigneeId);
+    if (assigneeId) await this.assertAssignable(v, giving ? assignScopes : scopes, assigneeId);
     if (input.dependsOnId) await this.assertSameProject(input.dependsOnId, project.id);
 
     const assignee = assigneeId ? await this.prisma.user.findUnique({ where: { id: assigneeId } }) : null;
@@ -178,6 +349,7 @@ export class TasksService {
           description: input.description ? maskBody(input.description) : null,
           assigneeId,
           teamId: input.teamId ?? assignee?.teamId ?? project.teamId,
+          queuedAt: input.queue ? new Date() : null,
           priority: input.priority,
           dueDate: input.dueDate ?? null,
           plannedDate: input.plannedDate ?? null,
@@ -192,7 +364,8 @@ export class TasksService {
       await this.activity.log({ kind: 'TASK_CREATED', actorId: v.userId, projectId: project.id, taskId: t.id, to: { title: t.title, assigneeId } }, tx);
       return t;
     });
-    if (assigneeId) await this.notifyAssigned(v.userId, task.id);
+    if (assigneeId && assigneeId !== v.userId) await this.notifyAssigned(v.userId, task.id);
+    if (input.queue) await this.notifyQueue(v.userId, task.id);
     return this.detail(v, scopesFor(v.roles, 'task.read'), task.id);
   }
 

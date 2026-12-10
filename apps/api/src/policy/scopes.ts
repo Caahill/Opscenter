@@ -81,7 +81,8 @@ export class ScopeService {
         const teamIds = await this.teamIds(v);
         or.push({ teamId: { in: teamIds } }, { project: { teamId: { in: teamIds } } }, { assigneeId: v.userId });
       }
-      if (s === 'ASSIGNED') or.push({ assigneeId: v.userId });
+      // Your own tasks, and the ones you gave to someone else (Loop "I assigned", PRD 1.5 team queue).
+      if (s === 'ASSIGNED') or.push({ assigneeId: v.userId }, { createdById: v.userId });
       if (s === 'BILLING') or.push({ projectId: { in: await this.billingProjectIds() } });
     }
     return or.length ? { OR: or } : NOTHING;

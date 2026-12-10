@@ -103,3 +103,19 @@ export function groupTasks(
     .sort(([a, ga], [b, gb]) => (a === '' ? 1 : b === '' ? -1 : ga.label.localeCompare(gb.label)))
     .map(([, g]) => g);
 }
+
+export type DueTone = 'overdue' | 'soon' | 'later' | 'none';
+
+/**
+ * Loop due labels: "Overdue by 3 days", "Due today", "Due tomorrow", "Due in 2 days", then the date.
+ * Closed tasks and tasks without a date get no label. "Soon" means today up to 2 days ahead.
+ */
+export function dueLabel(dueDate: string | null | undefined, statusType: StatusType | undefined, today: string): { text: string; tone: DueTone } | null {
+  if (!dueDate || statusType === 'DONE' || statusType === 'STOPPED') return null;
+  const days = Math.round((Date.parse(`${dueDate.slice(0, 10)}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+  if (days < 0) return { text: `Overdue by ${-days} ${-days === 1 ? 'day' : 'days'}`, tone: 'overdue' };
+  if (days === 0) return { text: 'Due today', tone: 'soon' };
+  if (days === 1) return { text: 'Due tomorrow', tone: 'soon' };
+  if (days === 2) return { text: 'Due in 2 days', tone: 'soon' };
+  return { text: `Due in ${days} days`, tone: 'later' };
+}

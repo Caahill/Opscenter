@@ -168,6 +168,8 @@ export const CreateTaskInput = z.object({
   estimateH: z.number().min(0).max(400).nullable().optional(),
   billable: z.boolean().optional(),
   dependsOnId: id.nullable().optional(),
+  /** Give the task to the whole of `teamId` (team queue): nobody owns it until someone takes it. */
+  queue: z.boolean().optional(),
 });
 export type CreateTaskInput = z.infer<typeof CreateTaskInput>;
 
@@ -221,7 +223,21 @@ export const ListTasksQuery = z.object({
 });
 export type ListTasksQuery = z.infer<typeof ListTasksQuery>;
 
-export const MyTasksQuery = z.object({ range: z.enum(['today', 'week']).default('week') });
+/**
+ * My tasks. `range` is the original today / this week list. `view` is the Loop-style home:
+ * todo (mine, open), queue (my team's unclaimed tasks), assigned (tasks I gave to others, open or
+ * closed in the last 30 days) and done (mine, closed in the last 30 days).
+ */
+export const MyTasksQuery = z.object({
+  range: z.enum(['today', 'week']).default('week'),
+  view: z.enum(['todo', 'queue', 'assigned', 'done']).optional(),
+});
+
+/** Hand a task you gave to someone else, or to a team queue. Exactly one of the two. */
+export const ReassignTaskInput = z
+  .object({ assigneeId: id.nullable().optional(), teamId: id.nullable().optional() })
+  .refine((v) => Boolean(v.assigneeId) !== Boolean(v.teamId), { message: 'Pick a person or a team' });
+export type ReassignTaskInput = z.infer<typeof ReassignTaskInput>;
 export type MyTasksQuery = z.infer<typeof MyTasksQuery>;
 
 export const ChecklistItemInput = z.object({ text: text(200) });

@@ -150,7 +150,10 @@ describe('PRD 1.5 tasks and the Team Member', () => {
     expect(ok.body).toMatchObject({ statusType: 'ACTIVE', progressPct: 60, canEdit: ['statusType', 'progressPct'] });
     const no = await patch('TEAM_MEMBER', `/api/v1/tasks/${task.id}`, { title: 'Renamed' });
     expect(no.status).toBe(403);
-    expect((await post('TEAM_MEMBER', '/api/v1/tasks', { projectId: task.projectId, title: 'Top level' })).status).toBe(403);
+    // Loop parity (PRD 1.5 team queue): a Team Member may now add a top-level task; it is theirs unless given to someone.
+    const own = await post('TEAM_MEMBER', '/api/v1/tasks', { projectId: task.projectId, title: 'Top level' });
+    expect(own.status).toBe(201);
+    expect(own.body.assigneeName).toBe('Manoj Member');
     const sub = await post('TEAM_MEMBER', '/api/v1/tasks', { projectId: task.projectId, parentTaskId: task.id, title: 'My subtask' });
     expect(sub.status).toBe(201);
     expect(sub.body.assigneeName).toBe('Manoj Member');

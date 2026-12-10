@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TaskView } from './api-types-work';
-import { groupTasks } from './task-groups';
+import { todayIn } from './capacity';
+import { dueLabel, groupTasks } from './task-groups';
 
 // Wednesday 10 Dec 2026, 10:00 IST. The week ends Sunday 13 Dec.
 const now = new Date('2026-12-10T04:30:00.000Z');
@@ -85,5 +86,27 @@ describe('groupTasks', () => {
       ['Urgent', ['2']],
       ['Low', ['1']],
     ]);
+  });
+});
+
+describe('dueLabel', () => {
+  const today = '2026-12-10';
+  it('says how late or how soon, like Loop', () => {
+    expect(dueLabel('2026-12-07T00:00:00.000Z', 'ACTIVE', today)).toEqual({ text: 'Overdue by 3 days', tone: 'overdue' });
+    expect(dueLabel('2026-12-09T00:00:00.000Z', 'ACTIVE', today)).toEqual({ text: 'Overdue by 1 day', tone: 'overdue' });
+    expect(dueLabel('2026-12-10T00:00:00.000Z', 'NOT_STARTED', today)).toEqual({ text: 'Due today', tone: 'soon' });
+    expect(dueLabel('2026-12-11T00:00:00.000Z', 'ACTIVE', today)).toEqual({ text: 'Due tomorrow', tone: 'soon' });
+    expect(dueLabel('2026-12-12T00:00:00.000Z', 'ACTIVE', today)).toEqual({ text: 'Due in 2 days', tone: 'soon' });
+    expect(dueLabel('2026-12-20T00:00:00.000Z', 'ACTIVE', today)).toEqual({ text: 'Due in 10 days', tone: 'later' });
+  });
+
+  it('has no label for closed or undated tasks', () => {
+    expect(dueLabel('2026-12-01T00:00:00.000Z', 'DONE', today)).toBeNull();
+    expect(dueLabel(null, 'ACTIVE', today)).toBeNull();
+  });
+
+  it('works out today in the viewer time zone', () => {
+    expect(todayIn('Asia/Kolkata', new Date('2026-12-10T19:00:00.000Z'))).toBe('2026-12-11');
+    expect(todayIn('UTC', new Date('2026-12-10T19:00:00.000Z'))).toBe('2026-12-10');
   });
 });

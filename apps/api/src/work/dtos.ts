@@ -366,6 +366,24 @@ export const TaskDto = defineDto('Task', {
   subtaskCount: 'task.subtaskCount',
   checklistDone: 'task.checklistDone',
   checklistTotal: 'task.checklistTotal',
+  queuedAt: 'task.queuedAt',
+  teamName: 'task.teamName',
+  createdById: 'task.createdById',
+  createdByName: 'task.createdByName',
+});
+
+export const TaskSummaryDto = defineDto('TaskSummary', {
+  overdue: 'taskSummary.overdue',
+  dueThisWeek: 'taskSummary.dueThisWeek',
+  todo: 'taskSummary.todo',
+  queue: 'taskSummary.queue',
+  assigned: 'taskSummary.assigned',
+});
+
+export const TaskProjectOptionDto = defineDto('TaskProjectOption', {
+  id: 'taskProjectOption.id',
+  department: 'taskProjectOption.department',
+  label: 'taskProjectOption.label',
 });
 
 export type TaskRow = Task & {
@@ -377,6 +395,9 @@ export interface TaskCounts {
   subtasks: Map<string, number>;
   checklistDone: Map<string, number>;
   checklistTotal: Map<string, number>;
+  /** User and team names for "assigned by" and the team queue; left out where not needed. */
+  userNames?: Map<string, string>;
+  teamNames?: Map<string, string>;
 }
 
 function taskData(t: TaskRow, counts?: TaskCounts) {
@@ -409,6 +430,10 @@ function taskData(t: TaskRow, counts?: TaskCounts) {
     subtaskCount: counts?.subtasks.get(t.id) ?? 0,
     checklistDone: counts?.checklistDone.get(t.id) ?? 0,
     checklistTotal: counts?.checklistTotal.get(t.id) ?? 0,
+    queuedAt: t.queuedAt,
+    teamName: t.teamId ? (counts?.teamNames?.get(t.teamId) ?? null) : null,
+    createdById: t.createdById,
+    createdByName: t.createdById ? (counts?.userNames?.get(t.createdById) ?? null) : null,
   };
 }
 

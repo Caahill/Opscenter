@@ -21,6 +21,9 @@ export const ACTIONS = [
   'task.read',
   'task.create',
   'task.update',
+  // Loop parity (PRD 1.5 team queue): give a task to anyone or a team; take one from your team's queue.
+  'task.assign',
+  'task.claim',
   'pipeline.read',
   'pipeline.manage',
   'leave.read',
@@ -67,6 +70,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'task.read': 'ALL',
     'task.create': 'ALL',
     'task.update': 'ALL',
+    'task.assign': 'ALL',
     'pipeline.read': 'ALL',
     // "Leave records: view availability"; "Capacity view: all"; "Set priority and weekly plan: yes".
     'leave.read': 'ALL',
@@ -98,6 +102,9 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'task.read': 'OWN_TEAM',
     'task.create': 'OWN_TEAM',
     'task.update': 'OWN_TEAM',
+    // Anyone may give a task to anyone or to a team queue, as in Loop (PRD 1.5 team queue).
+    'task.assign': 'ALL',
+    'task.claim': 'OWN_TEAM',
     'pipeline.read': 'ALL',
     'leave.read': 'OWN_TEAM',
     'capacity.read': 'OWN_TEAM',
@@ -121,6 +128,8 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     // Subtasks of their own tasks only (enforced in the task service).
     'task.create': 'ASSIGNED',
     'task.update': 'ASSIGNED',
+    'task.assign': 'ALL',
+    'task.claim': 'OWN_TEAM',
     'pipeline.read': 'ALL',
     // Own leave and own load only.
     'leave.read': 'ASSIGNED',

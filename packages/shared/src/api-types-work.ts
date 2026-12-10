@@ -203,6 +203,12 @@ export interface TaskView {
   subtaskCount?: number;
   checklistDone?: number;
   checklistTotal?: number;
+  /** Team queue: when it was given to the team, and which team. */
+  queuedAt?: string | null;
+  teamName?: string | null;
+  /** Who gave the task (Loop "assigned by"). */
+  createdById?: string | null;
+  createdByName?: string | null;
 }
 
 export interface TaskDetailView extends TaskView {
@@ -244,4 +250,13 @@ export interface Client360View {
   /** The viewer's billing requests for this client (Phase 1E). */
   billingRequests?: import('./api-types-billing').BillingRequestView[];
   renewals: ProjectView[];
+}
+
+/** The band at the top of My tasks. */
+export interface TaskSummaryView {
+  overdue: number;
+  dueThisWeek: number;
+  todo: number;
+  queue: number;
+  assigned: number;
 }

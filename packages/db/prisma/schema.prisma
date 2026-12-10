@@ -389,6 +389,8 @@ model Task {
   createdById       String?
   createdAt         DateTime        @default(now())
   completedAt       DateTime?
+  /// Set when the task was given to a whole team (Loop "team queue"); assigneeId stays null until someone takes it.
+  queuedAt          DateTime?
   checklist         ChecklistItem[]
   comments          TaskComment[]
   attachments       Attachment[]
@@ -398,6 +400,8 @@ model Task {
   @@index([teamId, statusType])
   @@index([parentTaskId])
   @@index([projectId, cycleMonth])
+  @@index([teamId, queuedAt])
+  @@index([createdById, statusType])
 }
 
 model Communication {

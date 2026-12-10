@@ -1,59 +1,190 @@
-import type { MeView, ProjectView, TaskView, UserView } from '@opshub/shared';
-import { Card, Chip, EmptyState, PageHeader } from '@opshub/ui';
+// My tasks, the Loop way (PRD 1.5 team queue): a band with today's numbers, the team queue,
+// tabs for To do, Team queue, I assigned and Done, filter chips, and today's notifications.
+import {
+  dueLabel,
+  todayIn,
+  type MeView,
+  type NotificationListView,
+  type TaskSummaryView,
+  type TaskView,
+  type TeamView,
+  type UserView,
+} from '@opshub/shared';
+import { Card, CardTitle, EmptyState } from '@opshub/ui';
 import Link from 'next/link';
 import { api } from '@/lib/api';
-import { AddTaskDialog, type PlannerProjectOption } from '../planner/[teamId]/add-task-dialog';
-import { TaskRow } from './task-row';
+import { formatDateTime } from '@/lib/format';
+import { AssignTaskDialog, type ProjectOption } from './assign-task-dialog';
+import { TaskCard, type MyTab, type Option } from './task-card';
 
-export default async function MyTasksPage({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
-  const { range: raw } = await searchParams;
-  const range = raw === 'today' ? 'today' : 'week';
-  const [me, tasks] = await Promise.all([api<MeView>('/me'), api<TaskView[]>(`/me/tasks?range=${range}`)]);
-  // "+ Add task" for people who may create tasks (Team Leaders, PMs, Admin): their open projects and
-  // the people they can assign. Team Leaders assign within their own team.
-  const canCreate = me.permissions.includes('task.create') && me.permissions.includes('project.read') && !me.roles.every((r) => r === 'TEAM_MEMBER');
-  const [projects, users] = canCreate
-    ? await Promise.all([api<ProjectView[]>('/projects').catch(() => [] as ProjectView[]), api<UserView[]>('/users').catch(() => [] as UserView[])])
-    : [[] as ProjectView[], [] as UserView[]];
-  const projectOptions: PlannerProjectOption[] = projects
-    .filter((p) => p.statusType !== 'DONE' && p.statusType !== 'STOPPED')
-    .map((p) => ({ id: p.id, label: `${p.clientName ?? 'Client'} · ${p.packageName ?? p.stageName ?? 'Project'}` }))
-    .sort((a, b) => a.label.localeCompare(b.label));
-  const leadOnly = me.roles.includes('TEAM_LEADER') && !me.roles.some((r) => r === 'ADMIN' || r === 'PM');
-  const assignable = users
-    .filter((u) => u.active && (!leadOnly || u.teamId === me.teamId || u.id === me.id))
-    .map((u) => ({ userId: u.id, name: u.id === me.id ? `${u.name} (me)` : u.name }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+const TABS: Array<{ id: MyTab; label: string }> = [
+  { id: 'todo', label: 'To do' },
+  { id: 'queue', label: 'Team queue' },
+  { id: 'assigned', label: 'I assigned' },
+  { id: 'done', label: 'Done' },
+];
+type Filter = 'all' | 'overdue' | 'soon' | 'progress' | 'waiting';
+const FILTERS: Array<{ id: Filter; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'overdue', label: 'Overdue' },
+  { id: 'soon', label: 'Due soon' },
+  { id: 'progress', label: 'In progress' },
+  { id: 'waiting', label: 'Waiting' },
+];
+
+function matches(t: TaskView, f: Filter, today: string): boolean {
+  const due = dueLabel(t.dueDate, t.statusType, today);
+  if (f === 'overdue') return due?.tone === 'overdue';
+  if (f === 'soon') return due?.tone === 'soon';
+  if (f === 'progress') return t.statusType === 'ACTIVE';
+  if (f === 'waiting') return t.statusType === 'WAITING_ON_CLIENT' || t.statusType === 'ON_HOLD';
+  return true;
+}
+
+/** "SEO" -> "SEO team"; "Web team" stays as it is. */
+const teamLabel = (name: string) => (/team$/i.test(name.trim()) ? name : `${name} team`);
+
+function greeting(timeZone: string): string {
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone }).format(new Date()));
+  return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+}
+
+export default async function MyTasksPage({ searchParams }: { searchParams: Promise<{ tab?: string; filter?: string }> }) {
+  const q = await searchParams;
+  const tab: MyTab = TABS.some((t) => t.id === q.tab) ? (q.tab as MyTab) : 'todo';
+  const filter: Filter = FILTERS.some((f) => f.id === q.filter) ? (q.filter as Filter) : 'all';
+  const me = await api<MeView>('/me');
+  const canAssign = me.permissions.includes('task.assign');
+  const [summary, tasks, alerts, users, teams, projects] = await Promise.all([
+    api<TaskSummaryView>('/me/task-summary'),
+    api<TaskView[]>(`/me/tasks?view=${tab}`),
+    api<NotificationListView>('/notifications').catch(() => ({ unread: 0, items: [] }) as NotificationListView),
+    canAssign ? api<UserView[]>('/users').catch(() => [] as UserView[]) : Promise.resolve([] as UserView[]),
+    canAssign ? api<TeamView[]>('/teams').catch(() => [] as TeamView[]) : Promise.resolve([] as TeamView[]),
+    canAssign ? api<ProjectOption[]>('/task-projects').catch(() => [] as ProjectOption[]) : Promise.resolve([] as ProjectOption[]),
+  ]);
+
+  const today = todayIn(me.timezone);
+  const people: Option[] = users.filter((u) => u.active).map((u) => ({ id: u.id, name: u.name })).sort((a, b) => a.name.localeCompare(b.name));
+  const teamOptions: Option[] = teams.map((t) => ({ id: t.id, name: t.name })).sort((a, b) => a.name.localeCompare(b.name));
+  const counts = Object.fromEntries(FILTERS.map((f) => [f.id, tasks.filter((t) => matches(t, f.id, today)).length])) as Record<Filter, number>;
+  const shown = tab === 'todo' ? tasks.filter((t) => matches(t, filter, today)) : tasks;
+  const todays = alerts.items.filter((n) => todayIn(me.timezone, new Date(n.createdAt)) === today).slice(0, 6);
+  const dateLine = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: me.timezone }).format(new Date());
+  const tabHref = (id: MyTab) => (id === 'todo' ? '/my-tasks' : `/my-tasks?tab=${id}`);
+  const tabCount: Partial<Record<MyTab, number>> = { todo: summary.todo, queue: summary.queue, assigned: summary.assigned };
 
   return (
     <>
-      <PageHeader
-        title="My tasks"
-        description="Sorted by priority, then due date. Change status or progress right here."
-        actions={projectOptions.length ? <AddTaskDialog projects={projectOptions} members={assignable} defaultAssigneeId={me.id} /> : null}
-      />
-      <div className="mb-4 flex gap-2">
-        <Link href="/my-tasks?range=today">
-          <Chip tone={range === 'today' ? 'accent' : 'neutral'}>Today</Chip>
+      <section className="mb-6 rounded-2xl bg-primary px-6 py-6 text-on-primary" aria-label="Your day">
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <div>
+            <p className="text-[14px] opacity-80">
+              {dateLine}
+              {me.teamName ? ` · ${me.teamName}` : ''}
+            </p>
+            <h1 className="mt-1 text-[28px] font-semibold leading-tight">
+              {greeting(me.timezone)}, {me.name.split(' ')[0]}
+            </h1>
+          </div>
+          <dl className="flex gap-8">
+            <div>
+              <dt className="text-[13px] opacity-80">Overdue</dt>
+              <dd className={`text-[28px] font-semibold tabular-nums ${summary.overdue ? 'text-error' : ''}`}>{summary.overdue}</dd>
+            </div>
+            <div>
+              <dt className="text-[13px] opacity-80">Due this week</dt>
+              <dd className="text-[28px] font-semibold tabular-nums">{summary.dueThisWeek}</dd>
+            </div>
+            <div>
+              <dt className="text-[13px] opacity-80">Team queue</dt>
+              <dd className="text-[28px] font-semibold tabular-nums">{summary.queue}</dd>
+            </div>
+          </dl>
+          {canAssign ? <AssignTaskDialog people={people} teams={teamOptions} projects={projects} meId={me.id} /> : null}
+        </div>
+      </section>
+
+      {summary.queue > 0 && tab !== 'queue' ? (
+        <Link href="/my-tasks?tab=queue" className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-link/30 bg-pale-blue px-4 py-3 hover:border-link" data-testid="queue-banner">
+          <span>
+            <span className="font-semibold text-link">
+              {summary.queue} new {summary.queue === 1 ? 'task' : 'tasks'} for {me.teamName ? `the ${teamLabel(me.teamName)}` : 'your team'}
+            </span>
+            <span className="block text-[14px] text-muted">Nobody has taken {summary.queue === 1 ? 'it' : 'them'} yet. Whoever is free can take one.</span>
+          </span>
+          <span className="text-[14px] text-link">View ›</span>
         </Link>
-        <Link href="/my-tasks?range=week">
-          <Chip tone={range === 'week' ? 'accent' : 'neutral'}>This week</Chip>
-        </Link>
-      </div>
-      <Card className="p-0">
-        {tasks.length === 0 ? (
-          <EmptyState
-            title={`Nothing due ${range === 'today' ? 'today' : 'this week'}`}
-            hint="Tasks assigned to you show up here, most urgent first. Nice work if you’ve cleared them!"
-          />
-        ) : (
-          <ul className="divide-y divide-surface-alt">
-            {tasks.map((t) => (
-              <TaskRow key={t.id} task={t} timezone={me.timezone} />
+      ) : null}
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+        <div className="min-w-0">
+          <nav className="mb-4 flex flex-wrap gap-1 rounded-xl bg-surface-alt p-1" aria-label="My tasks tabs">
+            {TABS.map((t) => (
+              <Link key={t.id} href={tabHref(t.id)} aria-current={tab === t.id ? 'page' : undefined}
+                className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-[14px] ${tab === t.id ? 'bg-canvas font-semibold shadow-sm' : 'text-muted hover:text-ink'}`}>
+                {t.label}
+                {tabCount[t.id] ? <span className={`rounded-full px-1.5 text-[12px] ${t.id === 'queue' ? 'bg-error text-on-primary' : 'bg-surface text-muted'}`}>{tabCount[t.id]}</span> : null}
+              </Link>
             ))}
-          </ul>
-        )}
-      </Card>
+          </nav>
+
+          {tab === 'todo' ? (
+            <div className="mb-4 flex flex-wrap gap-2" aria-label="Filter">
+              {FILTERS.map((f) => (
+                <Link key={f.id} href={f.id === 'all' ? '/my-tasks' : `/my-tasks?filter=${f.id}`} aria-current={filter === f.id ? 'true' : undefined}
+                  className={`rounded-full border px-3 py-1 text-[14px] ${filter === f.id ? 'border-primary bg-primary text-on-primary' : 'border-border hover:border-border-strong'}`}>
+                  {f.label} <span className="opacity-70">{counts[f.id]}</span>
+                </Link>
+              ))}
+            </div>
+          ) : null}
+
+          {shown.length === 0 ? (
+            <Card>
+              <EmptyState
+                title={
+                  tab === 'queue' ? 'Nothing waiting in your team queue' : tab === 'assigned' ? 'You have not given anyone a task lately' : tab === 'done' ? 'Nothing finished in the last 30 days' : filter === 'all' ? 'Nothing on your list' : 'No tasks match this filter'
+                }
+                hint={tab === 'todo' && filter === 'all' ? 'Tasks given to you, and ones you take from the team queue, show up here, most urgent first.' : undefined}
+              />
+            </Card>
+          ) : (
+            <ul className="grid gap-4 md:grid-cols-2">
+              {shown.map((t) => (
+                <TaskCard key={t.id} task={t} tab={tab} today={today} meId={me.id} people={people} teams={teamOptions} />
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <aside className="flex flex-col gap-4">
+          <Card>
+            <CardTitle className="mb-2 text-[16px]">Today</CardTitle>
+            {todays.length === 0 ? (
+              <p className="text-[14px] text-muted">No notifications today.</p>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {todays.map((n) => (
+                  <li key={n.id} className="text-[14px]">
+                    {n.link ? (
+                      <Link href={n.link} className={`hover:text-link ${n.readAt ? '' : 'font-semibold'}`}>
+                        {n.title}
+                      </Link>
+                    ) : (
+                      <span className={n.readAt ? '' : 'font-semibold'}>{n.title}</span>
+                    )}
+                    <span className="block text-[12px] text-muted">{formatDateTime(n.createdAt, me.timezone)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Link href="/notifications" className="mt-3 block text-[14px] text-link hover:underline">
+              All notifications
+            </Link>
+          </Card>
+        </aside>
+      </div>
     </>
   );
 }

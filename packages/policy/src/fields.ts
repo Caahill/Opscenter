@@ -239,6 +239,11 @@ export const FIELD_POLICY = {
   'task.subtaskCount': CLIENT_DIRECTORY,
   'task.checklistDone': CLIENT_DIRECTORY,
   'task.checklistTotal': CLIENT_DIRECTORY,
+  // Team queue and "assigned by" (PRD 1.5 team queue): staff and team names, no client data.
+  'task.queuedAt': CLIENT_DIRECTORY,
+  'task.teamName': CLIENT_DIRECTORY,
+  'task.createdById': CLIENT_DIRECTORY,
+  'task.createdByName': CLIENT_DIRECTORY,
   'task.checklist': CLIENT_DIRECTORY,
   'task.subtasks': CLIENT_DIRECTORY,
   'task.comments': CLIENT_DIRECTORY,
@@ -372,6 +377,16 @@ export const FIELD_POLICY = {
   'plannerMoves.warnings': PUBLIC,
 
   // Own notifications only; text is written masked and holds no client contact data.
+  // Project picker for giving a task (task.assign): client and department labels, nothing restricted.
+  'taskProjectOption.id': CLIENT_DIRECTORY,
+  'taskProjectOption.department': CLIENT_DIRECTORY,
+  'taskProjectOption.label': CLIENT_DIRECTORY,
+  // My tasks band: counts of the viewer's own tasks only.
+  'taskSummary.overdue': PUBLIC,
+  'taskSummary.dueThisWeek': PUBLIC,
+  'taskSummary.todo': PUBLIC,
+  'taskSummary.queue': PUBLIC,
+  'taskSummary.assigned': PUBLIC,
   'notifications.unread': PUBLIC,
   'notifications.items': PUBLIC,
   'notification.id': PUBLIC,
