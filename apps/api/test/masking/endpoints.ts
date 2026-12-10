@@ -53,6 +53,8 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
   { route: '/api/v1/projects/:id', url: async (c) => `/api/v1/projects/${await demoProject(c, 'SEO')}` },
   { route: '/api/v1/projects/:id', url: async (c) => `/api/v1/projects/${await demoProject(c, 'AMC')}` },
   { route: '/api/v1/tasks' },
+  { route: '/api/v1/tasks', url: async () => '/api/v1/tasks?topLevel=true&search=demo&sort=recent' },
+  { route: '/api/v1/tasks', url: async (c) => `/api/v1/tasks?clientId=${await demoClient(c)}&open=true` },
   { route: '/api/v1/tasks/:id', url: async (c) => `/api/v1/tasks/${await memberTask(c)}` },
   { route: '/api/v1/me/tasks' },
   { route: '/api/v1/boards/:department', url: async () => '/api/v1/boards/SEO' },

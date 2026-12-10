@@ -205,6 +205,19 @@ export const ListTasksQuery = z.object({
     .enum(['true', 'false'])
     .optional()
     .transform((v) => (v === undefined ? undefined : v === 'true')),
+  /** Tasks hub filters (PRD 1.5 task hub). */
+  clientId: id.optional(),
+  priority: z.enum(PRIORITIES).optional(),
+  /** Matches the task title or the client's company name. */
+  search: z.string().trim().min(1).max(100).optional(),
+  /** Leave out subtasks; they show as a count on their parent. */
+  topLevel: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true'),
+  /** priority: priority then due date (default). due: due date first. recent: newest first. */
+  sort: z.enum(['priority', 'due', 'recent']).default('priority'),
+  limit: z.coerce.number().int().min(1).max(500).default(500),
 });
 export type ListTasksQuery = z.infer<typeof ListTasksQuery>;
 

@@ -11,6 +11,14 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M12.5 7.5H20M12.5 15.5H20" />
     </>
   ),
+  list: (
+    <>
+      <path d="M9 6.5h11M9 12h11M9 17.5h11" />
+      <circle cx="5" cy="6.5" r="1" />
+      <circle cx="5" cy="12" r="1" />
+      <circle cx="5" cy="17.5" r="1" />
+    </>
+  ),
   chat: <path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z" />,
   boards: (
     <>

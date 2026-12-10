@@ -63,15 +63,36 @@ export class TasksService {
   }
 
   async list(v: AuthedViewer, scopes: Scope[], q: ListTasksQuery) {
-    return this.queries.list(v, scopes, {
+    const project: Prisma.ProjectWhereInput = {
+      ...(q.department ? { department: q.department } : {}),
+      ...(q.clientId ? { clientId: q.clientId } : {}),
+    };
+    const where: Prisma.TaskWhereInput = {
       projectId: q.projectId,
       assigneeId: q.assigneeId,
-      ...(q.department ? { project: { department: q.department } } : {}),
+      priority: q.priority,
+      ...(q.topLevel ? { parentTaskId: null } : {}),
+      ...(Object.keys(project).length ? { project } : {}),
+      ...(q.search
+        ? {
+            OR: [
+              { title: { contains: q.search, mode: 'insensitive' } },
+              { project: { client: { companyName: { contains: q.search, mode: 'insensitive' } } } },
+            ],
+          }
+        : {}),
       ...(q.dueFrom || q.dueTo
         ? { dueDate: { ...(q.dueFrom ? { gte: new Date(`${q.dueFrom}T00:00:00.000Z`) } : {}), ...(q.dueTo ? { lte: new Date(`${q.dueTo}T00:00:00.000Z`) } : {}) } }
         : {}),
       statusType: q.statusType ?? (q.open === undefined ? undefined : q.open ? { in: [...OPEN_STATUSES] } : { in: ['DONE', 'STOPPED'] }),
-    });
+    };
+    // Ordered in SQL so the limit keeps the right rows (the import brings thousands of tasks).
+    const due: Prisma.TaskOrderByWithRelationInput = { dueDate: { sort: 'asc', nulls: 'last' } };
+    const orderBy: Prisma.TaskOrderByWithRelationInput[] =
+      q.sort === 'due' ? [due, { priority: 'asc' }, { id: 'asc' }]
+      : q.sort === 'recent' ? [{ createdAt: 'desc' }, { id: 'asc' }]
+      : [{ priority: 'asc' }, due, { id: 'asc' }];
+    return this.queries.present(await this.queries.ordered(v, scopes, where, orderBy, q.limit));
   }
 
   /** PRD user story: my tasks for today and this week, by priority then due date. */

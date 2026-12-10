@@ -195,6 +195,7 @@ P0 ships in v1, P1 follows soon after, P2 is designed for but not built. Each re
     - Accept when starting a project from a package creates its setup tasks, and each monthly cycle creates that month's tasks on the cycle date.
 5. **P0 Task management.** Tasks with type, assignee, priority, due date, estimate hours, progress %, status, checklist, subtasks, attachments, comments, dependencies and a billable flag.
     - Accept when a Team Member can update status and progress from their My Tasks view in two clicks or fewer.
+    - **Task hub** (added Dec 2026, replaces the ClickUp list view): a Tasks page listing every task the viewer may see across departments, grouped by status, filtered by search, department, assignee, priority and open or closed, and sorted by priority, due date or newest. Status edits inline for everyone; owner, priority and due date edit inline for Team Leaders, PMs and Admin. Accounts and HR have no task access, as before.
 6. **P0 Team Leader weekly planner.** A week view per team showing each member's assigned hours against available hours (after leave). TL drags tasks between members and days, and sets priority.
     - Accept when a TL can rebalance a member on leave without leaving the planner.
 7. **P1 Recurring and dependent tasks.** Tasks that repeat (fortnightly ranking report) and tasks that unlock when a predecessor is done (blog keywords 70 days after baseline).

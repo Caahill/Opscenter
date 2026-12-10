@@ -46,6 +46,7 @@ const GROUPS: NavGroup[] = [
   {
     title: 'Work',
     items: [
+      { href: '/tasks', label: 'Tasks', icon: 'list', needs: 'task.read' },
       { href: '/boards', label: 'Boards', icon: 'boards', needs: 'project.read' },
       { href: '/planner', label: 'Planner', icon: 'planner', needs: 'planner.read' },
       { href: '/capacity', label: 'Capacity', icon: 'capacity', needs: 'capacity.read' },

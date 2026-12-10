@@ -52,6 +52,16 @@ export class TasksQueries {
     return rows.sort(byPriorityThenDue);
   }
 
+  /** Scoped rows in SQL order, for lists that may be cut by `take`. */
+  async ordered(v: AuthedViewer, scopes: Scope[], where: Prisma.TaskWhereInput, orderBy: Prisma.TaskOrderByWithRelationInput[], take: number): Promise<TaskRow[]> {
+    return this.prisma.task.findMany({
+      where: { AND: [await this.scopes.taskWhere(v, scopes), where] },
+      include: TASK_INCLUDE,
+      orderBy,
+      take,
+    });
+  }
+
   async present(rows: TaskRow[]): Promise<Presentable[]> {
     const counts = await this.counts(rows.map((r) => r.id));
     return rows.map((r) => presentTask(r, counts));
