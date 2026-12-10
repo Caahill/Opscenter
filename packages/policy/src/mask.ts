@@ -11,9 +11,11 @@ const EMAIL_RE = /[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]
 // scheme://user:pass@host -> scheme://[credential hidden]@host
 const URL_CREDENTIALS_RE = /\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@:]+:[^\s/@]+@/gi;
 
-// A credential keyword, up to two more words, then a separator or "is".
+// A credential keyword, up to two more words, then a separator or "is". The keyword may sit inside
+// a config-style name (DB_PASSWORD, smtp-pass, dbPassword, API_KEY_PROD): underscores and hyphens
+// count as word breaks here, and the long "password" words match anywhere in a name.
 const CREDENTIAL_LINE_RE =
-  /\b(?:password|passwd|passcode|pass|pwd|pw|user\s?name|username|user\s?id|login|log\s?in)\b(?:\s+[\w/]+){0,2}\s*(?:[:=]|-\s|\bis\b)/i;
+  /(?:password|passwd|passcode|(?<![a-z])(?:pass|pwd|pw|secret|token|api[\s_-]?key|access[\s_-]?key|user\s?name|username|user\s?id|login|log\s?in))(?:[_-][a-z0-9]+)*(?![a-z0-9])(?:\s+[\w/]+){0,2}\s*(?:[:=]|-\s|\bis\b)/i;
 const KEYWORD_ONLY_RE = /(?:[:=]|-|\bis)\s*$/i;
 
 // Dates and times look like digit runs; shield them from the phone scan.
