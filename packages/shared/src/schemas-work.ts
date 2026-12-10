@@ -361,3 +361,7 @@ export type PlanHandoffInput = z.infer<typeof PlanHandoffInput>;
 
 export const PlanWeekQuery = z.object({ week: Day, teamId: id.optional() });
 export type PlanWeekQuery = z.infer<typeof PlanWeekQuery>;
+
+// ---- Team dashboard (PRD 1.5 team dashboard) ----
+export const TeamDashQuery = z.object({ week: Day, teamId: id.optional(), userId: id.optional(), clientId: id.optional() });
+export type TeamDashQuery = z.infer<typeof TeamDashQuery>;

@@ -20,7 +20,7 @@ import { WorkLogService } from './worklog.service';
 const MarkLeaveInput = z.object({ date: z.string().date(), half: z.boolean().default(false) });
 const Day = z.string().date();
 
-function sendXlsx(res: Response, file: { bytes: Uint8Array; name: string }) {
+export function sendXlsx(res: Response, file: { bytes: Uint8Array; name: string }) {
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   // Plain ASCII fallback for old clients; the UTF-8 name keeps names like "Rāhul" intact.
   const ascii = file.name.replace(/[^\x20-\x7e]|["\\]/g, '_');

@@ -65,6 +65,8 @@ import { UsersController } from './users/users.controller';
 import { UsersService } from './users/users.service';
 import { PlanController } from './plan/plan.controller';
 import { PlanService } from './plan/plan.service';
+import { TeamDashController } from './worklog/team-dash.controller';
+import { TeamDashService } from './worklog/team-dash.service';
 import { WorkLogController } from './worklog/worklog.controller';
 import { WorkLogService } from './worklog/worklog.service';
 
@@ -99,6 +101,7 @@ export class AppModule {
         DashboardsController,
         WorkLogController,
         PlanController,
+        TeamDashController,
         ...(dev ? [DevAuthController, PolicyPreviewController, InboxSimulateController, DevMailController] : []),
         ...(extra.controllers ?? []),
       ],
@@ -141,6 +144,7 @@ export class AppModule {
         DashboardsService,
         WorkLogService,
         PlanService,
+        TeamDashService,
         BillingService,
         RenewalsService,
         RouteCatalog,

@@ -52,7 +52,7 @@ export class WorkLogService {
     private readonly leave: LeaveService,
   ) {}
 
-  private present(l: LogRow) {
+  present(l: LogRow) {
     return present(WorkLogDto, {
       id: l.id,
       userId: l.userId,
@@ -225,7 +225,7 @@ export class WorkLogService {
     await this.prisma.workLog.delete({ where: { id } });
   }
 
-  private rows(where: Prisma.WorkLogWhereInput) {
+  rows(where: Prisma.WorkLogWhereInput) {
     return this.prisma.workLog.findMany({ where, include: LOG_INCLUDE, orderBy: [{ date: 'asc' }, { createdAt: 'asc' }] });
   }
 
@@ -235,7 +235,7 @@ export class WorkLogService {
   }
 
   /** Leave days (full or half) and office holidays for these people in the range. */
-  private async dayFacts(users: Array<{ id: string; location: string }>, from: string, to: string): Promise<Map<string, DayFacts>> {
+  async dayFacts(users: Array<{ id: string; location: string }>, from: string, to: string): Promise<Map<string, DayFacts>> {
     const start = dayDate(from);
     const end = dayDate(to);
     const [leaves, holidays] = await Promise.all([
@@ -255,7 +255,7 @@ export class WorkLogService {
     return out;
   }
 
-  private dayState(day: string, today: string, minutes: number, facts: DayFacts | undefined) {
+  dayState(day: string, today: string, minutes: number, facts: DayFacts | undefined) {
     const off = facts?.leave.get(day);
     if (day > today) return { state: 'future' as const, target: 0 };
     if (facts?.holidays.has(day)) return { state: 'holiday' as const, target: 0 };
@@ -310,7 +310,7 @@ export class WorkLogService {
   }
 
   /** People whose MIS the viewer may see, in SQL. */
-  private async peopleWhere(v: AuthedViewer, scopes: Scope[], q: MisRangeQuery): Promise<Prisma.UserWhereInput> {
+  async peopleWhere(v: AuthedViewer, scopes: Scope[], q: Pick<MisRangeQuery, 'teamId' | 'userId'>): Promise<Prisma.UserWhereInput> {
     const and: Prisma.UserWhereInput[] = [{ active: true }];
     if (!scopes.includes('ALL')) {
       if (!scopes.includes('OWN_TEAM')) throw Errors.forbidden();

@@ -40,6 +40,8 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
   // Weekly Plan (PRD 1.5 weekly plan).
   { route: '/api/v1/me/plan', url: async () => '/api/v1/me/plan?week=2026-12-07' },
   { route: '/api/v1/plans', url: async () => '/api/v1/plans?week=2026-12-07' },
+  // Team dashboard (PRD 1.5 team dashboard).
+  { route: '/api/v1/team-dashboard', url: async () => '/api/v1/team-dashboard?week=2026-12-07' },
   { route: '/api/v1/me/worklog', url: async () => '/api/v1/me/worklog?from=2026-11-01&to=2026-12-31' },
   { route: '/api/v1/me/mis/days', url: async () => '/api/v1/me/mis/days?from=2026-11-30&to=2026-12-06' },
   { route: '/api/v1/mis/team', url: async () => '/api/v1/mis/team?from=2026-11-01&to=2026-12-31' },
@@ -129,6 +131,7 @@ export const MASKING_EXEMPT: Record<string, string> = {
   '/api/v1/auth/dev/users': 'seed staff list, dev only',
   '/api/v1/me/mis/export': 'Excel download of your own log; same fields as /me/worklog (worklog.api.test)',
   '/api/v1/mis/export': 'Excel download; same people and fields as /mis/team (worklog.api.test)',
+  '/api/v1/team-dashboard/export': 'Excel download; same people and data as /team-dashboard (team-dash.api.test)',
   '/api/v1/attachments/:id': 'file download; access checked per task or project (tasks.api.test)',
   '/api/v1/chat/attachments/:id': 'file download; channel members only (collab.api.test)',
   '/api/v1/inbox/messages/:id/attachments/:index': 'file download; access checked per message (inbox.api.test)',

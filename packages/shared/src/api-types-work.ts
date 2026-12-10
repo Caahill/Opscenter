@@ -356,3 +356,67 @@ export interface TeamPlanPersonView {
   teamName: string | null;
   items: PlanItemView[];
 }
+
+// ---- Team dashboard (PRD 1.5 team dashboard, Loop parity) ----
+/** Work logged in the week, plus assigned tasks as they stand now. */
+export interface DashCountsView {
+  minutes: number;
+  entries: number;
+  open: number;
+  progress: number;
+  waiting: number;
+  /** Tasks finished in the week. */
+  finished: number;
+  overdue: number;
+}
+
+export interface DashTeamView {
+  teamId: string;
+  name: string;
+  /** Tasks waiting in the team queue for someone to take them. */
+  queued: number;
+  counts: DashCountsView;
+}
+
+export interface DashTaskView {
+  id: string;
+  title: string;
+  clientName: string | null;
+  statusType: string;
+  assigneeName: string | null;
+  /** Team queue the task waits in, when nobody has taken it yet. */
+  queueName: string | null;
+  givenByName: string | null;
+  dueDate: string | null;
+  overdue: boolean;
+  createdAt: string;
+  completedAt: string | null;
+  /** What happened to it in the week, e.g. "10 Dec Manoj: moved to Done". */
+  updates: string[];
+}
+
+export interface DashPersonView {
+  userId: string;
+  name: string;
+  teamName: string | null;
+  counts: DashCountsView;
+  todayMinutes: number;
+  /** 480, or 240 on a half day; 0 when off today. */
+  todayGoal: number;
+  onLeave: boolean;
+  /** What they are working on (an open task) or the last thing they logged. */
+  now: { kind: 'task' | 'log'; title: string; clientName: string | null; date: string | null } | null;
+  tasks: DashTaskView[];
+  logs: WorkLogView[];
+}
+
+export interface TeamDashView {
+  weekOf: string;
+  lastDay: string;
+  today: string;
+  counts: DashCountsView;
+  teams: DashTeamView[];
+  people: DashPersonView[];
+  /** With a team picked: tasks that team gave to other teams this week. */
+  gaveOut: DashTaskView[];
+}

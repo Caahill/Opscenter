@@ -638,3 +638,59 @@ export const TeamPlanPersonDto = defineDto('TeamPlanPerson', {
   teamName: 'teamPlanPerson.teamName',
   items: 'teamPlanPerson.items',
 });
+
+// ---- Team dashboard (PRD 1.5 team dashboard) ----
+export const DashCountsDto = defineDto('DashCounts', {
+  minutes: 'dashCounts.minutes',
+  entries: 'dashCounts.entries',
+  open: 'dashCounts.open',
+  progress: 'dashCounts.progress',
+  waiting: 'dashCounts.waiting',
+  finished: 'dashCounts.finished',
+  overdue: 'dashCounts.overdue',
+});
+
+export const DashTeamDto = defineDto('DashTeam', {
+  teamId: 'dashTeam.teamId',
+  name: 'dashTeam.name',
+  queued: 'dashTeam.queued',
+  counts: 'dashTeam.counts',
+});
+
+export const DashTaskDto = defineDto('DashTask', {
+  id: 'dashTask.id',
+  title: 'dashTask.title',
+  clientName: 'dashTask.clientName',
+  statusType: 'dashTask.statusType',
+  assigneeName: 'dashTask.assigneeName',
+  queueName: 'dashTask.queueName',
+  givenByName: 'dashTask.givenByName',
+  dueDate: 'dashTask.dueDate',
+  overdue: 'dashTask.overdue',
+  createdAt: 'dashTask.createdAt',
+  completedAt: 'dashTask.completedAt',
+  updates: 'dashTask.updates',
+});
+
+export const DashPersonDto = defineDto('DashPerson', {
+  userId: 'dashPerson.userId',
+  name: 'dashPerson.name',
+  teamName: 'dashPerson.teamName',
+  counts: 'dashPerson.counts',
+  todayMinutes: 'dashPerson.todayMinutes',
+  todayGoal: 'dashPerson.todayGoal',
+  onLeave: 'dashPerson.onLeave',
+  now: 'dashPerson.now',
+  tasks: 'dashPerson.tasks',
+  logs: 'dashPerson.logs',
+});
+
+export const TeamDashDto = defineDto('TeamDash', {
+  weekOf: 'teamDash.weekOf',
+  lastDay: 'teamDash.lastDay',
+  today: 'teamDash.today',
+  counts: 'teamDash.counts',
+  teams: 'teamDash.teams',
+  people: 'teamDash.people',
+  gaveOut: 'teamDash.gaveOut',
+});

@@ -209,6 +209,11 @@ P0 ships in v1, P1 follows soon after, P2 is designed for but not built. Each re
         - Each priority shows Done, In progress (time in the MIS), or Not worked on (the week is over and nothing was logged). Unfinished priorities from last week can be carried over in one click.
         - **Assign to Web:** once a priority on a client project is Done, its next step can be handed to a team queue (Web by default) or a person (`task.assign`); the plan then shows who has it and its status.
         - Team Leaders see their own team's plans and Admin sees everyone's (`mis.read`, the same people as Team MIS).
+    - **Team dashboard** (added Dec 2026, matches the Dashboard in SySpree's Loop app, approved by Vedika on 10 Dec 2026): for a chosen week, work logged in that week and where assigned tasks stand right now. Team Leaders see their own team and Admin sees everyone (`mis.read`, the same people as Team MIS). Filters: team, person, client.
+        - Totals: hours logged, open tasks, in progress, waiting, done this week, overdue. **By team** cards show the same per team, plus how many tasks wait in the team queue.
+        - **People:** a card per person, overdue first: what they are working on (or the last thing they logged), the week's hours and entries, today's MIS against 8 hours (4 on a half day), and open, overdue and finished tasks. Opening a card shows their tasks and work log.
+        - **Weekly report:** for each person their totals, the tasks given to them (open, or given, changed or finished that week, with what happened to each) and their work log; with a team picked, also the tasks that team gave to other teams.
+        - **Download week:** the same data as an Excel file: a Summary sheet (by team, by person), one sheet per team and, with a team or person picked, one sheet per person.
 6. **P0 Team Leader weekly planner.** A week view per team showing each member's assigned hours against available hours (after leave). TL drags tasks between members and days, and sets priority.
     - Accept when a TL can rebalance a member on leave without leaving the planner.
 7. **P1 Recurring and dependent tasks.** Tasks that repeat (fortnightly ranking report) and tasks that unlock when a predecessor is done (blog keywords 70 days after baseline).

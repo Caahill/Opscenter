@@ -52,6 +52,7 @@ const GROUPS: NavGroup[] = [
       { href: '/boards', label: 'Boards', icon: 'boards', needs: 'project.read' },
       { href: '/planner', label: 'Planner', icon: 'planner', needs: 'planner.read' },
       { href: '/capacity', label: 'Capacity', icon: 'capacity', needs: 'capacity.read' },
+      { href: '/team-dashboard', label: 'Team dashboard', icon: 'pulse', needs: 'mis.read' },
       { href: '/team-mis', label: 'Team MIS', icon: 'mis', needs: 'mis.read' },
       { href: '/leave', label: 'Leave', icon: 'leave', needs: 'leave.read' },
     ],
