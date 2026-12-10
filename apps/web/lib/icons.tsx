@@ -28,6 +28,14 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M17 15.5V17l1 1" />
     </>
   ),
+  // Weekly Plan: a calendar with a tick.
+  week: (
+    <>
+      <rect x="4" y="5.5" width="16" height="14" rx="1.5" />
+      <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" />
+      <path d="m9 14.5 2 2 4-4" />
+    </>
+  ),
   // Team MIS: a sheet with rows.
   mis: (
     <>

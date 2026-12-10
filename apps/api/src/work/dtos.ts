@@ -606,3 +606,35 @@ export const MisTeamDto = defineDto('MisTeam', {
   people: 'misTeam.people',
   entries: 'misTeam.entries',
 });
+
+// ---- Weekly Plan (PRD 1.5 weekly plan) ----
+export const PlanItemDto = defineDto('PlanItem', {
+  id: 'planItem.id',
+  userId: 'planItem.userId',
+  weekOf: 'planItem.weekOf',
+  day: 'planItem.day',
+  projectId: 'planItem.projectId',
+  clientName: 'planItem.clientName',
+  title: 'planItem.title',
+  taskId: 'planItem.taskId',
+  statusType: 'planItem.statusType',
+  state: 'planItem.state',
+  minutes: 'planItem.minutes',
+  handoff: 'planItem.handoff',
+});
+
+export const MyPlanDto = defineDto('MyPlan', {
+  weekOf: 'myPlan.weekOf',
+  days: 'myPlan.days',
+  lastDay: 'myPlan.lastDay',
+  items: 'myPlan.items',
+  leftLastWeek: 'myPlan.leftLastWeek',
+  dueNotPlanned: 'myPlan.dueNotPlanned',
+});
+
+export const TeamPlanPersonDto = defineDto('TeamPlanPerson', {
+  userId: 'teamPlanPerson.userId',
+  name: 'teamPlanPerson.name',
+  teamName: 'teamPlanPerson.teamName',
+  items: 'teamPlanPerson.items',
+});

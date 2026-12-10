@@ -122,9 +122,19 @@ export class WorkLogService {
     const title = scrub(input.title) ?? 'Work';
     const notes = scrub(input.notes);
 
+    // Work you already have on My tasks (a Weekly Plan priority, say): same client and same work.
+    const twin =
+      !input.taskId && input.projectId
+        ? await this.prisma.task.findFirst({
+            where: { assigneeId: v.userId, projectId: input.projectId, parentTaskId: null, statusType: { notIn: ['DONE', 'STOPPED'] }, title: { equals: title, mode: 'insensitive' } },
+            select: { id: true },
+          })
+        : null;
+
     if (input.statusType === 'NOT_STARTED') {
       if (input.taskId) throw Errors.validation('statusType: this task is already on your list');
       if (!input.projectId) throw Errors.validation('projectId: pick a client for a To do task');
+      if (twin) return present(WorkLogResultDto, { entry: null, taskId: twin.id, taskStatus: 'NOT_STARTED', note: 'Already on your To do list (from your Weekly Plan or added before).' });
       const scopes = scopesFor(v.roles, 'task.create');
       if (!scopes.length && !scopesFor(v.roles, 'task.assign').length) throw Errors.forbidden('You cannot add tasks');
       const task = await this.tasks.create(v, scopes, {
@@ -143,8 +153,9 @@ export class WorkLogService {
     await this.assertDay(v.userId, input.date);
     let projectId = input.projectId ?? null;
     let task: { id: string; projectId: string; statusType: string; assigneeId: string | null } | null = null;
-    if (input.taskId) {
-      task = await this.prisma.task.findUnique({ where: { id: input.taskId }, select: { id: true, projectId: true, statusType: true, assigneeId: true } });
+    const taskId = input.taskId ?? twin?.id;
+    if (taskId) {
+      task = await this.prisma.task.findUnique({ where: { id: taskId }, select: { id: true, projectId: true, statusType: true, assigneeId: true } });
       if (!task || task.assigneeId !== v.userId) throw Errors.validation('taskId: you can only log work on your own tasks');
       projectId = task.projectId;
     }

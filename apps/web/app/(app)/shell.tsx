@@ -41,6 +41,7 @@ const GROUPS: NavGroup[] = [
       { href: '/', label: 'Home', icon: 'home' },
       { href: '/my-tasks', label: 'My tasks', icon: 'tasks', needs: 'task.read' },
       { href: '/daily-log', label: 'Daily Log', icon: 'log', needs: 'worklog.write' },
+      { href: '/weekly-plan', label: 'Weekly Plan', icon: 'week', needs: 'worklog.write' },
       { href: '/chat', label: 'Chat', icon: 'chat' },
     ],
   },

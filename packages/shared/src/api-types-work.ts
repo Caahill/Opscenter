@@ -315,3 +315,44 @@ export interface MisPersonView {
   missingDays: string[];
   shortDays: string[];
 }
+
+/** One priority on a Weekly Plan. */
+export interface PlanItemView {
+  id: string;
+  userId: string;
+  weekOf: string;
+  /** Planned day, or null for any day this week. */
+  day: string | null;
+  projectId: string | null;
+  clientName: string | null;
+  title: string;
+  /** Your own To do task for it (client priorities). */
+  taskId: string | null;
+  statusType: 'NOT_STARTED' | 'ACTIVE' | 'DONE' | string;
+  /** done; wip: time logged, not done; missed: week over, nothing logged; open. */
+  state: 'done' | 'wip' | 'missed' | 'open';
+  /** Minutes in the MIS this week for this priority. */
+  minutes: number;
+  /** The next step handed to a team or person. */
+  handoff: { taskId: string; toName: string; waiting: boolean; statusType: string } | null;
+}
+
+export interface MyPlanView {
+  weekOf: string;
+  /** Working days of the week, Monday first. */
+  days: string[];
+  /** Due date for "any day" priorities: the last working day. */
+  lastDay: string;
+  items: PlanItemView[];
+  /** Open priorities left from last week. */
+  leftLastWeek: number;
+  /** Your open tasks due this week that are not in the plan. */
+  dueNotPlanned: number;
+}
+
+export interface TeamPlanPersonView {
+  userId: string;
+  name: string;
+  teamName: string | null;
+  items: PlanItemView[];
+}

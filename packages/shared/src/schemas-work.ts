@@ -323,3 +323,41 @@ export const MisRangeQuery = z
   .refine((q) => q.from <= q.to, { message: 'from must be on or before to' })
   .refine((q) => Date.parse(q.to) - Date.parse(q.from) <= 92 * 86_400_000, { message: 'Pick at most 3 months' });
 export type MisRangeQuery = z.infer<typeof MisRangeQuery>;
+
+// ---- Weekly Plan (PRD 1.5 weekly plan, Loop parity) ----
+
+export const PlanItemInput = z.object({
+  /** Monday of the week. */
+  weekOf: Day,
+  /** The day to work on it; leave out for "any day this week". */
+  day: Day.nullable().optional(),
+  /** Leave out for "No client". A priority on a project is also your own To do task. */
+  projectId: id.nullable().optional(),
+  title: text(300),
+});
+export type PlanItemInput = z.infer<typeof PlanItemInput>;
+
+export const UpdatePlanItemInput = z
+  .object({
+    day: Day.nullable(),
+    title: text(300),
+    statusType: z.enum(['NOT_STARTED', 'ACTIVE', 'DONE']),
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });
+export type UpdatePlanItemInput = z.infer<typeof UpdatePlanItemInput>;
+
+/** "Assign to Web": hand the next step of a finished priority to a team queue or a person. */
+export const PlanHandoffInput = z
+  .object({
+    teamId: id.optional(),
+    assigneeId: id.optional(),
+    title: text(200).optional(),
+    description: z.string().max(10_000).nullable().optional(),
+    dueDate: DateInput.nullable().optional(),
+  })
+  .refine((v) => Boolean(v.teamId) !== Boolean(v.assigneeId), { message: 'Give it to one team or one person' });
+export type PlanHandoffInput = z.infer<typeof PlanHandoffInput>;
+
+export const PlanWeekQuery = z.object({ week: Day, teamId: id.optional() });
+export type PlanWeekQuery = z.infer<typeof PlanWeekQuery>;

@@ -63,6 +63,8 @@ import { PrismaModule } from './prisma/prisma.service';
 import { TeamsController, TeamsService } from './teams/teams.controller';
 import { UsersController } from './users/users.controller';
 import { UsersService } from './users/users.service';
+import { PlanController } from './plan/plan.controller';
+import { PlanService } from './plan/plan.service';
 import { WorkLogController } from './worklog/worklog.controller';
 import { WorkLogService } from './worklog/worklog.service';
 
@@ -96,6 +98,7 @@ export class AppModule {
         ChatController,
         DashboardsController,
         WorkLogController,
+        PlanController,
         ...(dev ? [DevAuthController, PolicyPreviewController, InboxSimulateController, DevMailController] : []),
         ...(extra.controllers ?? []),
       ],
@@ -137,6 +140,7 @@ export class AppModule {
         ChatService,
         DashboardsService,
         WorkLogService,
+        PlanService,
         BillingService,
         RenewalsService,
         RouteCatalog,

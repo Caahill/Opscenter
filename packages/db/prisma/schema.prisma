@@ -139,6 +139,7 @@ model User {
   assignedTasks   Task[]         @relation("TaskAssignee")
   leaves          Leave[]
   workLogs        WorkLog[]
+  planItems       PlanItem[]
   notifications   Notification[]
 }
 
@@ -292,6 +293,7 @@ model Project {
 
   tasks           Task[]
   workLogs        WorkLog[]
+  planItems       PlanItem[]
   checklist       ChecklistItem[]
   attachments     Attachment[]
   cycles          ProjectCycle[]
@@ -398,6 +400,8 @@ model Task {
   comments          TaskComment[]
   attachments       Attachment[]
   workLogs          WorkLog[]
+  planItems         PlanItem[]      @relation("PlanItemTask")
+  planHandoffs      PlanItem[]      @relation("PlanItemHandoff")
 
   @@index([assigneeId, statusType])
   @@index([projectId, statusType])
@@ -773,4 +777,33 @@ model MisProduct {
   department Department?
   createdAt  DateTime    @default(now())
   workLogs   WorkLog[]
+}
+
+// Weekly Plan (PRD 1.5 weekly plan, matches SySpree's Loop app). One row per priority a person plans
+// for a week. A priority on a client project is also the person's own To do task (taskId); a "No client"
+// priority keeps its own status. When done, the next step can be handed to a team (handoffTaskId).
+model PlanItem {
+  id            String     @id @default(cuid())
+  userId        String
+  user          User       @relation(fields: [userId], references: [id])
+  /// Monday of the week, date only (UTC midnight).
+  weekOf        DateTime
+  /// The day it is planned for; null = any day this week.
+  day           DateTime?
+  projectId     String?
+  project       Project?   @relation(fields: [projectId], references: [id])
+  title         String
+  taskId        String?
+  task          Task?      @relation("PlanItemTask", fields: [taskId], references: [id], onDelete: SetNull)
+  /// Status of a "No client" priority; a priority with a task follows the task.
+  statusType    StatusType @default(NOT_STARTED)
+  handoffTaskId String?
+  handoffTask   Task?      @relation("PlanItemHandoff", fields: [handoffTaskId], references: [id], onDelete: SetNull)
+  sort          Int        @default(0)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @default(now()) @updatedAt
+
+  @@index([userId, weekOf])
+  @@index([weekOf])
+  @@index([taskId])
 }

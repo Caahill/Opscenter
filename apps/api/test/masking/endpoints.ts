@@ -37,6 +37,9 @@ const demoChannel = async (ctx: TestContext) =>
 export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
   // Daily Log and MIS (PRD 1.5 daily log).
   { route: '/api/v1/me/mis/options' },
+  // Weekly Plan (PRD 1.5 weekly plan).
+  { route: '/api/v1/me/plan', url: async () => '/api/v1/me/plan?week=2026-12-07' },
+  { route: '/api/v1/plans', url: async () => '/api/v1/plans?week=2026-12-07' },
   { route: '/api/v1/me/worklog', url: async () => '/api/v1/me/worklog?from=2026-11-01&to=2026-12-31' },
   { route: '/api/v1/me/mis/days', url: async () => '/api/v1/me/mis/days?from=2026-11-30&to=2026-12-06' },
   { route: '/api/v1/mis/team', url: async () => '/api/v1/mis/team?from=2026-11-01&to=2026-12-31' },

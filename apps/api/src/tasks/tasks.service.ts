@@ -2,8 +2,13 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma, Task, TaskSource } from '@opshub/db';
 import { maskBody, present, scopesFor, type Scope } from '@opshub/policy';
 import {
+  DEFAULT_TIMEZONE,
   DEPARTMENT_LABELS,
   MEMBER_TASK_FIELDS,
+  dayDate,
+  isWorkingDay,
+  mondayOf,
+  todayIn,
   type CreateTaskInput,
   type ListTasksQuery,
   type MyTasksQuery,
@@ -190,6 +195,7 @@ export class TasksService {
       const holder = await this.prisma.task.findUniqueOrThrow({ where: { id }, include: { assignee: { select: { name: true } } } });
       throw Errors.conflict(`${holder.assignee?.name ?? 'Someone'} has already taken this task`);
     }
+    await this.addToPlan(v.userId, id);
     await this.activity.log({ kind: 'TASK_TAKEN', actorId: v.userId, projectId: task.projectId, taskId: id, from: { assigneeId: null }, to: { assigneeId: v.userId } });
     const actor = await this.directory.names([v.userId]);
     await this.notify.notify([task.createdById === v.userId ? null : task.createdById], {
@@ -207,6 +213,7 @@ export class TasksService {
     if (!task) throw Errors.notFound('Task');
     if (CLOSED.includes(task.statusType)) throw Errors.invalidState('This task is already closed');
     await this.prisma.task.update({ where: { id }, data: { assigneeId: null, queuedAt: new Date() } });
+    await this.dropFromPlan(v.userId, id);
     await this.activity.log({ kind: 'TASK_GIVEN_BACK', actorId: v.userId, projectId: task.projectId, taskId: id, from: { assigneeId: v.userId }, to: { assigneeId: null } });
     await this.notifyQueue(v.userId, id);
     // It is no longer theirs, but it is in their team's queue, which task.claim lets them see.
@@ -230,6 +237,8 @@ export class TasksService {
       if (!team) throw Errors.validation('teamId: unknown team');
       await this.prisma.task.update({ where: { id }, data: { assigneeId: null, teamId: team.id, queuedAt: new Date() } });
     }
+    if (task.assigneeId && task.assigneeId !== input.assigneeId) await this.dropFromPlan(task.assigneeId, id);
+    if (input.assigneeId) await this.addToPlan(input.assigneeId, id);
     await this.activity.log({
       kind: 'TASK_UPDATED',
       actorId: v.userId,
@@ -306,8 +315,33 @@ export class TasksService {
     });
   }
 
-  /** `origin` is set when the task comes from a triaged client message (PRD 2.4). */
-  async create(v: AuthedViewer, scopes: Scope[], input: CreateTaskInput, origin?: { source: TaskSource; sourceCommId: string }) {
+  /**
+   * Loop (PRD 1.5 weekly plan): a task you get, take, are handed or give yourself goes into your
+   * Weekly Plan for this week, on today (any day on a day off), unless it is already there.
+   */
+  async addToPlan(userId: string, taskId: string) {
+    const [user, task] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } }),
+      this.prisma.task.findUnique({ where: { id: taskId }, select: { title: true, projectId: true, parentTaskId: true, statusType: true } }),
+    ]);
+    if (!user || !task || task.parentTaskId || CLOSED.includes(task.statusType)) return;
+    const today = todayIn(user.timezone);
+    const weekOf = mondayOf(today);
+    if (await this.prisma.planItem.findFirst({ where: { userId, weekOf: dayDate(weekOf), taskId } })) return;
+    await this.prisma.planItem.create({
+      data: { userId, weekOf: dayDate(weekOf), day: isWorkingDay(today) ? dayDate(today) : null, projectId: task.projectId, title: task.title, taskId, sort: 1000 },
+    });
+  }
+
+  /** The task left this person (given back or handed on): take it out of their plan from this week on. */
+  private async dropFromPlan(userId: string, taskId: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } });
+    const weekOf = dayDate(mondayOf(todayIn(user?.timezone ?? DEFAULT_TIMEZONE)));
+    await this.prisma.planItem.deleteMany({ where: { userId, taskId, weekOf: { gte: weekOf } } });
+  }
+
+  /** `origin` is set when the task comes from a triaged client message (PRD 2.4). `fromPlan` skips adding it to the plan again. */
+  async create(v: AuthedViewer, scopes: Scope[], input: CreateTaskInput, origin?: { source: TaskSource; sourceCommId: string } | null, opts: { fromPlan?: boolean } = {}) {
     // Loop parity (PRD 1.5 team queue): with task.assign, anyone gives a top-level task on any open
     // project to any active person or to a team queue. Subtasks keep the task.create rules.
     const assignScopes = scopesFor(v.roles, 'task.assign');
@@ -366,6 +400,7 @@ export class TasksService {
     });
     if (assigneeId && assigneeId !== v.userId) await this.notifyAssigned(v.userId, task.id);
     if (input.queue) await this.notifyQueue(v.userId, task.id);
+    if (assigneeId && !input.parentTaskId && !opts.fromPlan) await this.addToPlan(assigneeId, task.id);
     return this.detail(v, scopesFor(v.roles, 'task.read'), task.id);
   }
 
@@ -401,6 +436,10 @@ export class TasksService {
         await this.activity.log({ kind: 'TASK_UPDATED', actorId: v.userId, projectId: task.projectId, taskId: id, ...changed }, tx);
       }
     });
+    if (input.assigneeId !== undefined && input.assigneeId !== task.assigneeId) {
+      if (task.assigneeId) await this.dropFromPlan(task.assigneeId, id);
+      if (input.assigneeId) await this.addToPlan(input.assigneeId, id);
+    }
     if (input.assigneeId && input.assigneeId !== task.assigneeId) await this.notifyAssigned(v.userId, id);
     return this.detail(v, scopesFor(v.roles, 'task.read'), id);
   }
