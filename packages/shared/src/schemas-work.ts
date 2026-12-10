@@ -277,3 +277,49 @@ export const UpsertPackageInput = z.object({
   active: z.boolean().optional(),
 });
 export type UpsertPackageInput = z.infer<typeof UpsertPackageInput>;
+
+// ---- Daily Log and MIS (PRD 1.5 daily log, Loop parity) ----
+
+const Day = z.string().date();
+/** One entry can be at most a working day. */
+export const MIS_FULL_DAY_MINUTES = 480;
+
+export const WorkLogInput = z.object({
+  date: Day,
+  /** Leave out for "No client". */
+  projectId: id.nullable().optional(),
+  /** The task this work was on; its status follows the entry's status. */
+  taskId: id.nullable().optional(),
+  title: text(300),
+  notes: optionalText(2000),
+  activityId: id,
+  productId: id,
+  /** Minutes spent. Not needed for a "To do" entry, which becomes your own task instead. */
+  minutes: z.number().int().min(0).max(MIS_FULL_DAY_MINUTES).default(0),
+  qty: z.number().int().min(1).max(999).default(1),
+  /** NOT_STARTED ("To do") puts it on My tasks as your own task instead of the log. */
+  statusType: z.enum(['NOT_STARTED', 'ACTIVE', 'DONE']).default('DONE'),
+});
+export type WorkLogInput = z.infer<typeof WorkLogInput>;
+
+export const UpdateWorkLogInput = z
+  .object({
+    date: Day,
+    projectId: id.nullable(),
+    title: text(300),
+    notes: optionalText(2000),
+    activityId: id,
+    productId: id,
+    minutes: z.number().int().min(1).max(MIS_FULL_DAY_MINUTES),
+    qty: z.number().int().min(1).max(999),
+    statusType: z.enum(['ACTIVE', 'DONE']),
+  })
+  .partial();
+export type UpdateWorkLogInput = z.infer<typeof UpdateWorkLogInput>;
+
+/** A date range, at most 92 days. */
+export const MisRangeQuery = z
+  .object({ from: Day, to: Day, teamId: id.optional(), userId: id.optional() })
+  .refine((q) => q.from <= q.to, { message: 'from must be on or before to' })
+  .refine((q) => Date.parse(q.to) - Date.parse(q.from) <= 92 * 86_400_000, { message: 'Pick at most 3 months' });
+export type MisRangeQuery = z.infer<typeof MisRangeQuery>;

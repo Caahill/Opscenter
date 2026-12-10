@@ -24,6 +24,9 @@ export const ACTIONS = [
   // Loop parity (PRD 1.5 team queue): give a task to anyone or a team; take one from your team's queue.
   'task.assign',
   'task.claim',
+  // Daily Log and MIS (PRD 1.5 daily log): everyone logs their own work; MIS of others is limited.
+  'worklog.write',
+  'mis.read',
   'pipeline.read',
   'pipeline.manage',
   'leave.read',
@@ -90,6 +93,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'renewal.read': 'OWN_CLIENTS',
     // Dashboards (PRD 6.2): one per role, each built from that role's own scope.
     'dashboard.pm': 'OWN_CLIENTS',
+    'worklog.write': 'ASSIGNED',
   },
   TEAM_LEADER: {
     'user.read': 'ALL',
@@ -116,6 +120,9 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'inbox.send': 'OWN_TEAM',
     'inbox.import': 'OWN_TEAM',
     'dashboard.tl': 'OWN_TEAM',
+    'worklog.write': 'ASSIGNED',
+    // Team MIS for their own team (Loop gives it to the Ops Manager; Admin has it for everyone).
+    'mis.read': 'OWN_TEAM',
   },
   TEAM_MEMBER: {
     'user.read': 'ALL',
@@ -137,6 +144,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     // "Linked tasks, masked"; sending only where the PM enabled it per project (PRD OQ10).
     'inbox.read': 'ASSIGNED',
     'inbox.send': 'ASSIGNED',
+    'worklog.write': 'ASSIGNED',
   },
   ACCOUNTS: {
     'user.read': 'ALL',
@@ -152,6 +160,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'billing.update': 'BILLING',
     'renewal.read': 'BILLING',
     'dashboard.accounts': 'BILLING',
+    'worklog.write': 'ASSIGNED',
   },
   HR: {
     'user.read': 'ALL',
@@ -162,6 +171,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'holiday.manage': 'PEOPLE',
     'capacity.read': 'PEOPLE',
     'dashboard.hr': 'PEOPLE',
+    'worklog.write': 'ASSIGNED',
   },
 };
 

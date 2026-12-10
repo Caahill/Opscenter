@@ -260,3 +260,58 @@ export interface TaskSummaryView {
   queue: number;
   assigned: number;
 }
+
+export interface WorkLogView {
+  id: string;
+  userId: string;
+  userName: string | null;
+  date: string;
+  clientId: string | null;
+  clientName: string | null;
+  projectId: string | null;
+  taskId: string | null;
+  title: string;
+  notes: string | null;
+  activityId: string | null;
+  activityName: string | null;
+  productId: string | null;
+  productName: string | null;
+  minutes: number;
+  qty: number;
+  statusType: 'ACTIVE' | 'DONE' | string;
+  createdAt: string;
+}
+
+/** One day on the Daily Log strip. */
+export interface MisDayView {
+  date: string;
+  minutes: number;
+  entries: number;
+  /** filled: 8 h or more; short: some time; missing: none on a working day; leave, holiday, weekend, future. */
+  state: 'filled' | 'short' | 'missing' | 'leave' | 'half' | 'holiday' | 'weekend' | 'future';
+  /** Minutes expected that day: 480, 240 on a half-day leave, 0 otherwise. */
+  target: number;
+  /** Leave the person marked themselves on the Daily Log; they may undo it. */
+  ownMark: boolean;
+}
+
+export interface MisOptionsView {
+  activities: Array<{ id: string; name: string }>;
+  products: Array<{ id: string; name: string }>;
+  /** Pre-selected product for the viewer's team. */
+  defaultProductId: string | null;
+  /** Client / project picker; empty for people without access to client names. */
+  projects: Array<{ id: string; label: string }>;
+}
+
+/** Team MIS: who has filled it for the period. */
+export interface MisPersonView {
+  userId: string;
+  name: string;
+  teamName: string | null;
+  entries: number;
+  minutes: number;
+  filledDays: number;
+  missingDays: string[];
+  shortDays: string[];
+}

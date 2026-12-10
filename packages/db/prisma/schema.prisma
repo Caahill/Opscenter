@@ -138,6 +138,7 @@ model User {
   sessions        Session[]
   assignedTasks   Task[]         @relation("TaskAssignee")
   leaves          Leave[]
+  workLogs        WorkLog[]
   notifications   Notification[]
 }
 
@@ -177,6 +178,7 @@ model Client {
   taxIdEnc        Bytes? // GSTIN etc, encrypted
   contractValue   Decimal? // restricted
   projects        Project[]
+  workLogs        WorkLog[]
   contacts        Contact[]
   credentials     Credential[]
   communications  Communication[]
@@ -289,6 +291,7 @@ model Project {
   memberSendEnabled Boolean     @default(false) // PRD OQ10: Team Members may email this client
 
   tasks           Task[]
+  workLogs        WorkLog[]
   checklist       ChecklistItem[]
   attachments     Attachment[]
   cycles          ProjectCycle[]
@@ -394,6 +397,7 @@ model Task {
   checklist         ChecklistItem[]
   comments          TaskComment[]
   attachments       Attachment[]
+  workLogs          WorkLog[]
 
   @@index([assigneeId, statusType])
   @@index([projectId, statusType])
@@ -713,4 +717,60 @@ model ImportLink {
   createdAt  DateTime @default(now())
 
   @@unique([source, externalId])
+}
+
+// Daily Log and MIS (PRD 1.5 daily log, matches SySpree's Loop app). One row per piece of work a
+// person logs for a day. Title and notes are PII-scrubbed on write. Client is optional ("No client").
+model WorkLog {
+  id         String       @id @default(cuid())
+  userId     String
+  user       User         @relation(fields: [userId], references: [id])
+  /// The day worked, date only (UTC midnight), in the person's own calendar.
+  date       DateTime
+  clientId   String?
+  client     Client?      @relation(fields: [clientId], references: [id])
+  projectId  String?
+  project    Project?     @relation(fields: [projectId], references: [id])
+  taskId     String?
+  task       Task?        @relation(fields: [taskId], references: [id])
+  title      String
+  notes      String?
+  activityId String?
+  activity   MisActivity? @relation(fields: [activityId], references: [id])
+  productId  String?
+  product    MisProduct?  @relation(fields: [productId], references: [id])
+  /// Time spent, at most one working day (480) per entry.
+  minutes    Int
+  /// "No. of activities" in the MIS sheet.
+  qty        Int          @default(1)
+  /// Status of the work when logged: ACTIVE (in progress) or DONE.
+  statusType StatusType   @default(DONE)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @default(now()) @updatedAt
+
+  @@index([userId, date])
+  @@index([date])
+  @@index([taskId])
+}
+
+/// MIS "Activity" list (e.g. Blog Content, On Page). Admin edits it; hidden items stay on old entries.
+model MisActivity {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  sort      Int       @default(0)
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  workLogs  WorkLog[]
+}
+
+/// MIS "Product" list (SEO, ADV SEO, SMM, WEB DEV, PAID ADS, CS).
+model MisProduct {
+  id         String      @id @default(cuid())
+  name       String      @unique
+  sort       Int         @default(0)
+  active     Boolean     @default(true)
+  /// Pre-selected for people in teams of this department.
+  department Department?
+  createdAt  DateTime    @default(now())
+  workLogs   WorkLog[]
 }

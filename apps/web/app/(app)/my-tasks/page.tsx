@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
 import { AssignTaskDialog, type ProjectOption } from './assign-task-dialog';
+import { MisPromptHost } from '../daily-log/mis-prompt';
 import { TaskCard, type MyTab, type Option } from './task-card';
 
 const TABS: Array<{ id: MyTab; label: string }> = [
@@ -150,11 +151,13 @@ export default async function MyTasksPage({ searchParams }: { searchParams: Prom
               />
             </Card>
           ) : (
+            <MisPromptHost today={today}>
             <ul className="grid gap-4 md:grid-cols-2">
               {shown.map((t) => (
                 <TaskCard key={t.id} task={t} tab={tab} today={today} meId={me.id} people={people} teams={teamOptions} />
               ))}
             </ul>
+            </MisPromptHost>
           )}
         </div>
 

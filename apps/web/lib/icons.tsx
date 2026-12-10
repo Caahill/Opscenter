@@ -19,6 +19,22 @@ const PATHS: Record<string, ReactNode> = {
       <circle cx="5" cy="17.5" r="1" />
     </>
   ),
+  // Daily Log: a page with a clock.
+  log: (
+    <>
+      <path d="M14 20H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h9l3 3v4" />
+      <path d="M8.5 9h6M8.5 12.5h3" />
+      <circle cx="17" cy="17" r="3.5" />
+      <path d="M17 15.5V17l1 1" />
+    </>
+  ),
+  // Team MIS: a sheet with rows.
+  mis: (
+    <>
+      <rect x="4" y="5" width="16" height="14" rx="1" />
+      <path d="M4 9.5h16M4 14h16M10 5v14" />
+    </>
+  ),
   chat: <path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z" />,
   boards: (
     <>

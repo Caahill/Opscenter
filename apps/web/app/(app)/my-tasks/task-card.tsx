@@ -7,6 +7,7 @@ import { Button, Chip, NativeSelect } from '@opshub/ui';
 import Link from 'next/link';
 import { PriorityChip } from '@/lib/chips';
 import { send, useAction } from '@/lib/client';
+import { useMisPrompt } from '../daily-log/mis-prompt';
 
 export type MyTab = 'todo' | 'queue' | 'assigned' | 'done';
 export interface Option {
@@ -20,6 +21,14 @@ const TONE = { overdue: 'danger', soon: 'warning', later: 'muted', none: 'muted'
 export function TaskCard({ task, tab, today, meId, people = [], teams = [] }: { task: TaskView; tab: MyTab; today: string; meId: string; people?: Option[]; teams?: Option[] }) {
   const { run, error, busy } = useAction();
   const update = (body: Record<string, unknown>) => run(() => send('PATCH', `/tasks/${task.id}`, body));
+  const askMis = useMisPrompt();
+  // Moving your own task to In progress or Done offers to log the time (Loop "Add this to your MIS?").
+  const setStatus = async (statusType: StatusType) => {
+    const ok = await update({ statusType });
+    if (ok !== undefined && task.projectId && (statusType === 'ACTIVE' || statusType === 'DONE')) {
+      askMis({ taskId: task.id, title: task.title ?? 'Task', clientName: task.clientName ?? null, projectId: task.projectId, status: statusType });
+    }
+  };
   const due = dueLabel(task.dueDate, task.statusType, today);
   const fromSomeoneElse = task.createdById && task.createdById !== meId;
 
@@ -48,7 +57,7 @@ export function TaskCard({ task, tab, today, meId, people = [], teams = [] }: { 
       {tab === 'todo' ? (
         <div className="flex flex-wrap items-center gap-2 border-t border-surface-alt pt-3">
           <NativeSelect aria-label="Status" wrapperClassName="w-44" className="min-h-9 text-[14px]" value={task.statusType} disabled={busy}
-            onChange={(e) => update({ statusType: e.target.value as StatusType })}>
+            onChange={(e) => void setStatus(e.target.value as StatusType)}>
             {STATUS_TYPES.map((s) => (
               <option key={s} value={s}>
                 {STATUS_LABELS[s]}

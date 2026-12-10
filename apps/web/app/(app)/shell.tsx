@@ -40,6 +40,7 @@ const GROUPS: NavGroup[] = [
     items: [
       { href: '/', label: 'Home', icon: 'home' },
       { href: '/my-tasks', label: 'My tasks', icon: 'tasks', needs: 'task.read' },
+      { href: '/daily-log', label: 'Daily Log', icon: 'log', needs: 'worklog.write' },
       { href: '/chat', label: 'Chat', icon: 'chat' },
     ],
   },
@@ -50,6 +51,7 @@ const GROUPS: NavGroup[] = [
       { href: '/boards', label: 'Boards', icon: 'boards', needs: 'project.read' },
       { href: '/planner', label: 'Planner', icon: 'planner', needs: 'planner.read' },
       { href: '/capacity', label: 'Capacity', icon: 'capacity', needs: 'capacity.read' },
+      { href: '/team-mis', label: 'Team MIS', icon: 'mis', needs: 'mis.read' },
       { href: '/leave', label: 'Leave', icon: 'leave', needs: 'leave.read' },
     ],
   },

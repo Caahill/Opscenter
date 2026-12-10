@@ -545,3 +545,64 @@ export const Client360Dto = defineDto('Client', {
   billingRequests: 'client360.billingRequests',
   renewals: 'client360.renewals',
 });
+
+// ---- Daily Log and MIS (PRD 1.5 daily log) ----
+export const WorkLogDto = defineDto('WorkLog', {
+  id: 'workLog.id',
+  userId: 'workLog.userId',
+  userName: 'workLog.userName',
+  date: 'workLog.date',
+  clientId: 'workLog.clientId',
+  clientName: 'workLog.clientName',
+  projectId: 'workLog.projectId',
+  taskId: 'workLog.taskId',
+  title: 'workLog.title',
+  notes: 'workLog.notes',
+  activityId: 'workLog.activityId',
+  activityName: 'workLog.activityName',
+  productId: 'workLog.productId',
+  productName: 'workLog.productName',
+  minutes: 'workLog.minutes',
+  qty: 'workLog.qty',
+  statusType: 'workLog.statusType',
+  createdAt: 'workLog.createdAt',
+});
+
+export const WorkLogResultDto = defineDto('WorkLogResult', {
+  entry: 'workLogResult.entry',
+  taskId: 'workLogResult.taskId',
+  taskStatus: 'workLogResult.taskStatus',
+  note: 'workLogResult.note',
+});
+
+export const MisDayDto = defineDto('MisDay', {
+  date: 'misDay.date',
+  minutes: 'misDay.minutes',
+  entries: 'misDay.entries',
+  state: 'misDay.state',
+  target: 'misDay.target',
+  ownMark: 'misDay.ownMark',
+});
+
+export const MisOptionsDto = defineDto('MisOptions', {
+  activities: 'misOptions.activities',
+  products: 'misOptions.products',
+  defaultProductId: 'misOptions.defaultProductId',
+  projects: 'misOptions.projects',
+});
+
+export const MisPersonDto = defineDto('MisPerson', {
+  userId: 'misPerson.userId',
+  name: 'misPerson.name',
+  teamName: 'misPerson.teamName',
+  entries: 'misPerson.entries',
+  minutes: 'misPerson.minutes',
+  filledDays: 'misPerson.filledDays',
+  missingDays: 'misPerson.missingDays',
+  shortDays: 'misPerson.shortDays',
+});
+
+export const MisTeamDto = defineDto('MisTeam', {
+  people: 'misTeam.people',
+  entries: 'misTeam.entries',
+});
