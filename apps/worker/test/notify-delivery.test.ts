@@ -6,7 +6,9 @@ import { FakePushSender, MemoryMailer } from '@opshub/integrations';
 import { afterAll, beforeAll, describe, expect, it, inject } from 'vitest';
 import { JOBS, type JobContext } from '../src/jobs';
 
-const RUN = randomBytes(4).toString('hex');
+// Starts with a letter (a-f) so it never reads as a phone number to masking.
+const RUN_HEX = randomBytes(4).toString('hex');
+const RUN = 'abcdef'[parseInt(RUN_HEX[0]!, 16) % 6] + RUN_HEX.slice(1);
 let prisma: PrismaClient;
 let n = 0;
 const person = () => prisma.user.create({ data: { email: `notify.${RUN}.${++n}@dev.local`, name: `Nina Notify ${n}`, roles: ['TEAM_MEMBER'] } });
