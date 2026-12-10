@@ -694,3 +694,28 @@ export const TeamDashDto = defineDto('TeamDash', {
   people: 'teamDash.people',
   gaveOut: 'teamDash.gaveOut',
 });
+
+// ---- Reminders (PRD 1.5 reminders) ----
+export const NudgeTaskDto = defineDto('NudgeTask', {
+  id: 'nudgeTask.id',
+  title: 'nudgeTask.title',
+  clientName: 'nudgeTask.clientName',
+  dueDate: 'nudgeTask.dueDate',
+  when: 'nudgeTask.when',
+});
+
+export const MyNudgesDto = defineDto('MyNudges', {
+  today: 'myNudges.today',
+  workingDay: 'myNudges.workingDay',
+  onLeave: 'myNudges.onLeave',
+  todayMinutes: 'myNudges.todayMinutes',
+  todayGoal: 'myNudges.todayGoal',
+  prevDay: 'myNudges.prevDay',
+  prevMinutes: 'myNudges.prevMinutes',
+  prevGoal: 'myNudges.prevGoal',
+  hasPlan: 'myNudges.hasPlan',
+  tasks: 'myNudges.tasks',
+  openCount: 'myNudges.openCount',
+  stuck: 'myNudges.stuck',
+  staleQueues: 'myNudges.staleQueues',
+});

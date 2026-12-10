@@ -20,6 +20,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { send } from '@/lib/client';
 import { Icon, type IconName } from '@/lib/icons';
 import { LiveRefresh, useRealtime } from '@/lib/realtime';
+import { Reminders } from './reminders';
 
 interface NavItem {
   href: string;
@@ -258,6 +259,7 @@ export function Shell({ me, devAuth, unread, chatUnread, children }: { me: MeVie
         <main className="mx-auto max-w-[1160px] px-4 py-8 lg:px-8">{children}</main>
       </div>
       <LiveRefresh events={['notification.new', 'chat.message_new']} />
+      <Reminders me={me} />
       {toast ? (
         <div role="status" className="fixed right-4 bottom-4 z-20 w-[min(360px,calc(100vw-32px))] rounded-lg border border-border bg-canvas p-4 shadow-lg" data-testid="toast">
           <Link href={toast.link ?? '/notifications'} onClick={() => setToast(null)} className="block font-semibold hover:text-link">

@@ -42,6 +42,8 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
   { route: '/api/v1/plans', url: async () => '/api/v1/plans?week=2026-12-07' },
   // Team dashboard (PRD 1.5 team dashboard).
   { route: '/api/v1/team-dashboard', url: async () => '/api/v1/team-dashboard?week=2026-12-07' },
+  // Reminders (PRD 1.5 reminders).
+  { route: '/api/v1/me/nudges' },
   { route: '/api/v1/me/worklog', url: async () => '/api/v1/me/worklog?from=2026-11-01&to=2026-12-31' },
   { route: '/api/v1/me/mis/days', url: async () => '/api/v1/me/mis/days?from=2026-11-30&to=2026-12-06' },
   { route: '/api/v1/mis/team', url: async () => '/api/v1/mis/team?from=2026-11-01&to=2026-12-31' },

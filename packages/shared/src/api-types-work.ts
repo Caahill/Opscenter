@@ -420,3 +420,34 @@ export interface TeamDashView {
   /** With a team picked: tasks that team gave to other teams this week. */
   gaveOut: DashTaskView[];
 }
+
+// ---- Reminders (PRD 1.5 reminders, Loop parity) ----
+export interface NudgeTaskView {
+  id: string;
+  title: string;
+  clientName: string | null;
+  dueDate: string | null;
+  /** overdue, today, tomorrow, or later (also no due date). */
+  when: 'overdue' | 'today' | 'tomorrow' | 'later';
+}
+
+/** What the Good morning card and the 10 am / 2 pm / 6 pm reminders need, for the signed-in person. */
+export interface MyNudgesView {
+  today: string;
+  workingDay: boolean;
+  onLeave: boolean;
+  todayMinutes: number;
+  todayGoal: number;
+  /** The last working day before today you were not on leave. */
+  prevDay: string;
+  prevMinutes: number;
+  prevGoal: number;
+  hasPlan: boolean;
+  /** Your open tasks, soonest due first. */
+  tasks: NudgeTaskView[];
+  openCount: number;
+  /** Tasks you gave someone else that are 3 or more days overdue. */
+  stuck: Array<{ id: string; title: string; assigneeName: string; dueDate: string; daysLate: number }>;
+  /** Team queues with tasks nobody took for over a day: your team, or every team for Admin. */
+  staleQueues: Array<{ teamName: string; count: number; mine: boolean }>;
+}

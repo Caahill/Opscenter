@@ -31,7 +31,9 @@ describe('registry completeness', () => {
 describe.each(VIEWERS)('as %s', (who) => {
   it.each(MASKING_ENDPOINTS.map((e) => [e.route, e] as const))('GET %s leaks nothing', async (_route, endpoint) => {
     const url = endpoint.url ? await endpoint.url(ctx) : endpoint.route;
-    const res = await ctx.http().get(url).set('Cookie', await ctx.cookieFor(AS[who]));
+    // A fixed request id: the random UUID the API would echo in x-request-id sometimes contains a restricted
+    // number such as 45000 by chance, which failed the suite now and then without any real leak.
+    const res = await ctx.http().get(url).set('Cookie', await ctx.cookieFor(AS[who])).set('x-request-id', 'masking-contract-crawl');
     const text = res.text + JSON.stringify(res.headers);
     const leaks = SENSITIVE_FIXTURES.filter((f) => !f.visibleTo.includes(who) && text.includes(f.needle)).map((f) => f.what);
     expect(leaks, `${who} saw restricted values on ${url}`).toEqual([]);
