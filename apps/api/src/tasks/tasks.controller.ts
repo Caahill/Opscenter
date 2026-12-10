@@ -7,11 +7,13 @@ import {
   CreateTaskInput,
   ListTasksQuery,
   MyTasksQuery,
+  ReassignTaskInput,
   UpdateChecklistItemInput,
   UpdateTaskInput,
   type CreateTaskInput as CreateTask,
   type ListTasksQuery as ListTasks,
   type MyTasksQuery as MyTasks,
+  type ReassignTaskInput as Reassign,
   type UpdateTaskInput as UpdateTask,
 } from '@opshub/shared';
 import type { Response } from 'express';
@@ -48,6 +50,37 @@ export class TasksController {
   @Requires('task.read')
   mine(@CurrentViewer() v: AuthedViewer, @Query(new ZodPipe(MyTasksQuery)) q: MyTasks) {
     return this.tasks.mine(v, q);
+  }
+
+  @Get('me/task-summary')
+  @Requires('task.read')
+  summary(@CurrentViewer() v: AuthedViewer) {
+    return this.tasks.summary(v);
+  }
+
+  /** Open projects to give a task on (Loop "Client / project"): labels only, for task.assign. */
+  @Get('task-projects')
+  @Requires('task.assign')
+  projectOptions() {
+    return this.tasks.projectOptions();
+  }
+
+  @Post('tasks/:id/take')
+  @Requires('task.claim')
+  take(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string) {
+    return this.tasks.take(v, s, id);
+  }
+
+  @Post('tasks/:id/give-back')
+  @Requires('task.claim')
+  giveBack(@CurrentViewer() v: AuthedViewer, @Param('id') id: string) {
+    return this.tasks.giveBack(v, id);
+  }
+
+  @Post('tasks/:id/reassign')
+  @Requires('task.assign')
+  reassign(@CurrentViewer() v: AuthedViewer, @Param('id') id: string, @Body(new ZodPipe(ReassignTaskInput)) body: Reassign) {
+    return this.tasks.reassign(v, id, body);
   }
 
   @Post('tasks')

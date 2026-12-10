@@ -13,6 +13,8 @@ export type ActivityKind =
   | 'CYCLE_GENERATED'
   | 'TASK_CREATED'
   | 'TASK_UPDATED'
+  | 'TASK_TAKEN'
+  | 'TASK_GIVEN_BACK'
   | 'TASK_PLANNED'
   | 'COMMENTED'
   | 'ATTACHMENT_ADDED'

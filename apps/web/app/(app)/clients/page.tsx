@@ -5,11 +5,14 @@ import { api } from '@/lib/api';
 import { NewClientForm } from './new-client-form';
 import { plural } from '@/lib/format';
 
-export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ search?: string; market?: string }> }) {
+export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ search?: string; market?: string; status?: string }> }) {
   const q = await searchParams;
   const qs = new URLSearchParams();
   if (q.search) qs.set('search', q.search);
   if (q.market) qs.set('market', q.market);
+  // Opens on Active clients; "all" shows every status, including old ClickUp prospects.
+  const status = q.status && ['ACTIVE', 'PAUSED', 'CHURNED', 'all'].includes(q.status) ? q.status : 'ACTIVE';
+  if (status !== 'all') qs.set('status', status);
   const [me, clients] = await Promise.all([api<MeView>('/me'), api<ClientView[]>(`/clients?${qs}`)]);
   const canCreate = me.permissions.includes('client.manage');
 
@@ -29,8 +32,17 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
             <option key={m}>{m}</option>
           ))}
         </NativeSelect>
+        <NativeSelect name="status" defaultValue={status} wrapperClassName="w-auto" aria-label="Status">
+          <option value="ACTIVE">Active</option>
+          <option value="PAUSED">Paused</option>
+          <option value="CHURNED">Churned</option>
+          <option value="all">All statuses</option>
+        </NativeSelect>
         <Button variant="outline">Search</Button>
       </form>
+      <p className="mb-2 text-[14px] text-muted">
+        {clients.length >= 500 ? 'Showing the first 500 clients. Search or filter to narrow the list.' : plural(clients.length, 'client')}
+      </p>
       <Card className="p-0">
         <ul className="divide-y divide-surface-alt">
           {clients.map((c) => (
@@ -51,7 +63,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
           ))}
           {clients.length === 0 ? (
             <li>
-              <EmptyState title="No clients found" hint="Try a different name or website, or set the market back to “Any market”." />
+              <EmptyState title="No clients found" hint="Try a different name or website, or set the market back to “Any market” and the status to “All statuses”." />
             </li>
           ) : null}
         </ul>

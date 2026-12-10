@@ -115,6 +115,28 @@ flowchart TB
 - TLS 1.2+ everywhere; HSTS on the app domain.
 - Each ECS service has its own IAM task role with least privilege. Only the api role may call `kms:Decrypt` on `opshub-vault`.
 
+### Env key mode (`KMS_MODE=env`, Railway)
+
+Where AWS KMS is not available (production on Railway), the API keeps its two master keys in environment variables instead. Envelope encryption is unchanged: every value still gets a fresh AES-256-GCM data key, and only that data key is wrapped by the master key.
+
+- `PII_KEYRING` and `VAULT_KEYRING`, each `v2:<base64 32 bytes>,v1:<base64 32 bytes>` (one or more entries). The first entry wraps new data keys; every listed entry can unwrap. Each stored value records the version that wrapped it (key ids look like `env:pii:v2`).
+- The API refuses to start if a key is not exactly 32 bytes, a version repeats, the two keyrings share a key, or a key is a well-known test or demo key. Errors name the variable, never a key value. `HASH_PEPPER` is still required.
+- Production accepts `KMS_MODE=env` or `KMS_MODE=aws`, never `KMS_MODE=local`. The worker never decrypts and needs no keys.
+- Start a new production database in this mode. Values written under `local` keys do not open with a keyring.
+
+**Generate keys:** run `pnpm keys:generate --railway` on a trusted machine. It prints `PII_KEYRING=v1:...`, `VAULT_KEYRING=v1:...`, `HASH_PEPPER` and `STAGING_PASSWORD` and writes nothing to disk. Paste the production values into the Railway variables of the api service only.
+
+**Rotate a keyring** (for example every 12 months, or after a suspected exposure):
+
+1. Generate a new key and put it in front: `PII_KEYRING=v2:<new>,v1:<old>`. Do the same for `VAULT_KEYRING` if it is being rotated.
+2. Redeploy the API. New values are wrapped with v2; v1 values still open.
+3. Run `pnpm --filter @opshub/api keys:rewrap` against production (Railway shell or `railway run`). It re-wraps every stored data key that is not on the first version, without re-encrypting the data, and reports how many values remain on old versions. `--check` only counts.
+4. When it reports 0 remaining, remove v1 from the keyring and redeploy. If anything remains, keep v1 and investigate before removing it.
+
+`HASH_PEPPER` cannot be rotated this way: the lookup hashes (`emailHash`, `phoneHash`, `fromHash`) depend on it.
+
+**Escrow (required):** keep an offline copy of both production keyrings and `HASH_PEPPER` in a password manager entry that two Admins can open, and update it at every rotation before removing an old version. Railway variables are not a backup. Losing the keyrings makes every encrypted value (contacts, credentials, messages, tax ids, leave reasons) unrecoverable, and losing `HASH_PEPPER` breaks contact matching.
+
 ---
 
 ## 5. External setup checklist

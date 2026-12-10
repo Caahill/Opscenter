@@ -213,4 +213,4 @@ Produces `import-report/summary.md` (counts per list and status), `mapping-gaps.
 | WhatsApp reply refused with "More than 24 hours" | Outside the customer service window only approved templates may be sent: set `WHATSAPP_TEMPLATES` |
 | Messages and alerts only show after a reload | The live connection could not reach the API. Check the API is on `API_URL` and that `APP_URL` matches the address in the browser (the API refuses other origins) |
 | **Turn on push** says the browser cannot receive push | `PUSH_VAPID_PUBLIC_KEY` is empty (run `pnpm keys:generate --write` and restart), or the page is not on `localhost` or HTTPS |
-| API tests fail with `ECONNREFUSED` | Tests use a separate `opshub_test` database on the same server; start Postgres first |
+| API tests fail with `ECONNREFUSED` | Tests use separate `opshub_test` (API) and `opshub_worker_test` (worker) databases on the same server; start Postgres first |

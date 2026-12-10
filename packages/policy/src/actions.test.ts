@@ -26,7 +26,7 @@ describe('action grants', () => {
       'ASSIGNED',
       'OWN_TEAM',
     ]);
-    expect(permissionsFor(['HR'])).toEqual(['user.read', 'team.read', 'leave.read', 'leave.manage', 'holiday.manage', 'capacity.read', 'dashboard.hr']);
+    expect(permissionsFor(['HR'])).toEqual(['user.read', 'team.read', 'worklog.write', 'leave.read', 'leave.manage', 'holiday.manage', 'capacity.read', 'dashboard.hr']);
   });
 });
 

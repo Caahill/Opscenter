@@ -31,10 +31,7 @@ export class CryptoService {
       const cipher = createCipheriv('aes-256-gcm', dk.plaintext, iv);
       if (aad) cipher.setAAD(Buffer.from(aad));
       const ct = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
-      const header = Buffer.alloc(3);
-      header.writeUInt8(VERSION, 0);
-      header.writeUInt16BE(dk.wrapped.length, 1);
-      const out = Buffer.concat([header, dk.wrapped, iv, cipher.getAuthTag(), ct]);
+      const out = Buffer.concat([header(dk.wrapped.length), dk.wrapped, iv, cipher.getAuthTag(), ct]);
       return { ciphertext: new Uint8Array(out), keyId: dk.keyId };
     } finally {
       dk.plaintext.fill(0);
@@ -42,14 +39,10 @@ export class CryptoService {
   }
 
   async decrypt(sealed: { ciphertext: Uint8Array; keyId: string }, aad?: string): Promise<string> {
-    const buf = Buffer.from(sealed.ciphertext);
-    if (buf.readUInt8(0) !== VERSION) throw new Error('Unknown ciphertext version');
-    const wrappedLen = buf.readUInt16BE(1);
-    let o = 3;
-    const wrapped = buf.subarray(o, (o += wrappedLen));
-    const iv = buf.subarray(o, (o += 12));
-    const tag = buf.subarray(o, (o += 16));
-    const ct = buf.subarray(o);
+    const { wrapped, body } = split(sealed.ciphertext);
+    const iv = body.subarray(0, 12);
+    const tag = body.subarray(12, 28);
+    const ct = body.subarray(28);
     const key = await this.keys.unwrap(wrapped, sealed.keyId);
     try {
       const decipher = createDecipheriv('aes-256-gcm', key, iv);
@@ -63,7 +56,8 @@ export class CryptoService {
 
   /**
    * For columns without their own keyId (Client.taxIdEnc, Leave.reasonEnc, ...): the configured
-   * key for that purpose. KMS keeps the same key id across rotations.
+   * key for that purpose. KMS keeps the same key id across rotations; env keyrings read the
+   * version from the wrapped data key, so an older version still decrypts.
    */
   keyIdFor(purpose: KeyPurpose): string {
     return this.keys.keyIdFor(purpose);
@@ -73,12 +67,49 @@ export class CryptoService {
     return this.decrypt({ ciphertext, keyId: this.keys.keyIdFor(purpose) }, aad);
   }
 
+  /**
+   * The key id that actually wrapped this value. With keyrings (KMS_MODE=env) that is the stored
+   * version, which may be older than the keyId column; other modes return the keyId given.
+   */
+  wrappedKeyId(sealed: { ciphertext: Uint8Array; keyId: string }): string {
+    return this.keys.wrappedKeyId ? this.keys.wrappedKeyId(split(sealed.ciphertext).wrapped, sealed.keyId) : sealed.keyId;
+  }
+
+  /**
+   * Key rotation (pnpm --filter @opshub/api keys:rewrap): re-wraps the data key under the current
+   * keyring version. The encrypted value itself is untouched, so no AAD is needed. Null when the
+   * value is already on the current version.
+   */
+  async rewrap(sealed: { ciphertext: Uint8Array; keyId: string }): Promise<Sealed | null> {
+    if (!this.keys.rewrap) throw new Error('Re-wrapping needs KMS_MODE=env');
+    const { wrapped, body } = split(sealed.ciphertext);
+    const dk = await this.keys.rewrap(wrapped, sealed.keyId);
+    if (!dk) return null;
+    dk.plaintext.fill(0);
+    return { ciphertext: new Uint8Array(Buffer.concat([header(dk.wrapped.length), dk.wrapped, body])), keyId: dk.keyId };
+  }
+
   /** HMAC-SHA256 lookup hash (Contact.emailHash / phoneHash): match without decrypting. */
   hash(kind: 'email' | 'phone', value: string, countryCallingCode?: string): string {
     const normalized =
       kind === 'email' ? normalizeEmail(value) : normalizePhone(value, countryCallingCode);
     return createHmac('sha256', this.env.HASH_PEPPER).update(`${kind}:${normalized}`).digest('hex');
   }
+}
+
+function header(wrappedLength: number): Buffer {
+  const h = Buffer.alloc(3);
+  h.writeUInt8(VERSION, 0);
+  h.writeUInt16BE(wrappedLength, 1);
+  return h;
+}
+
+/** Splits a sealed value into its wrapped data key and the rest ([iv][tag][ciphertext]). */
+function split(ciphertext: Uint8Array): { wrapped: Buffer; body: Buffer } {
+  const buf = Buffer.from(ciphertext);
+  if (buf.readUInt8(0) !== VERSION) throw new Error('Unknown ciphertext version');
+  const wrappedLen = buf.readUInt16BE(1);
+  return { wrapped: buf.subarray(3, 3 + wrappedLen), body: buf.subarray(3 + wrappedLen) };
 }
 
 @Global()

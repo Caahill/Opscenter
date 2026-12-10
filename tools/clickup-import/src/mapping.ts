@@ -45,9 +45,25 @@ export interface ResolvedStatus {
 }
 
 /** ClickUp status -> pipeline stage and status type, or null when the mapping has no rule. */
+/** "In progress/ development" and "in progress / development" are one status; so are other spacing slips. */
+export const statusKey = (s: string) =>
+  s
+    .trim()
+    .toLowerCase()
+    .replace(/\s*([/-])\s*/g, ' $1 ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+function findRule<T>(rules: Record<string, T> | undefined, key: string): T | undefined {
+  if (!rules) return undefined;
+  if (key in rules) return rules[key];
+  const hit = Object.keys(rules).find((k) => statusKey(k) === key);
+  return hit === undefined ? undefined : rules[hit];
+}
+
 export function resolveStatus(mapping: Mapping, department: Department, clickupStatus: string): ResolvedStatus | null {
-  const key = clickupStatus.trim().toLowerCase();
-  const rule = mapping.statuses[department]?.[key] ?? mapping.statuses.default?.[key];
+  const key = statusKey(clickupStatus);
+  const rule = findRule(mapping.statuses[department], key) ?? findRule(mapping.statuses.default, key);
   if (!rule) return null;
   const stages = PIPELINES[department];
   let stage = rule.stage;

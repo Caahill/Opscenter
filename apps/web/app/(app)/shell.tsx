@@ -20,6 +20,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { send } from '@/lib/client';
 import { Icon, type IconName } from '@/lib/icons';
 import { LiveRefresh, useRealtime } from '@/lib/realtime';
+import { Reminders } from './reminders';
 
 interface NavItem {
   href: string;
@@ -40,15 +41,20 @@ const GROUPS: NavGroup[] = [
     items: [
       { href: '/', label: 'Home', icon: 'home' },
       { href: '/my-tasks', label: 'My tasks', icon: 'tasks', needs: 'task.read' },
+      { href: '/daily-log', label: 'Daily Log', icon: 'log', needs: 'worklog.write' },
+      { href: '/weekly-plan', label: 'Weekly Plan', icon: 'week', needs: 'worklog.write' },
       { href: '/chat', label: 'Chat', icon: 'chat' },
     ],
   },
   {
     title: 'Work',
     items: [
+      { href: '/tasks', label: 'Tasks', icon: 'list', needs: 'task.read' },
       { href: '/boards', label: 'Boards', icon: 'boards', needs: 'project.read' },
       { href: '/planner', label: 'Planner', icon: 'planner', needs: 'planner.read' },
       { href: '/capacity', label: 'Capacity', icon: 'capacity', needs: 'capacity.read' },
+      { href: '/team-dashboard', label: 'Team dashboard', icon: 'pulse', needs: 'mis.read' },
+      { href: '/team-mis', label: 'Team MIS', icon: 'mis', needs: 'mis.read' },
       { href: '/leave', label: 'Leave', icon: 'leave', needs: 'leave.read' },
     ],
   },
@@ -253,6 +259,7 @@ export function Shell({ me, devAuth, unread, chatUnread, children }: { me: MeVie
         <main className="mx-auto max-w-[1160px] px-4 py-8 lg:px-8">{children}</main>
       </div>
       <LiveRefresh events={['notification.new', 'chat.message_new']} />
+      <Reminders me={me} />
       {toast ? (
         <div role="status" className="fixed right-4 bottom-4 z-20 w-[min(360px,calc(100vw-32px))] rounded-lg border border-border bg-canvas p-4 shadow-lg" data-testid="toast">
           <Link href={toast.link ?? '/notifications'} onClick={() => setToast(null)} className="block font-semibold hover:text-link">

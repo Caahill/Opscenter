@@ -1,6 +1,6 @@
 // APP_ENV rules: staging (the demo site) may use local keys, fakes, dev login and file mail behind
 // STAGING_PASSWORD; production keeps every check, and a deployed build must say which it is.
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { isDevAuth, isStaging, loadEnv } from './env';
 
@@ -98,5 +98,70 @@ describe('APP_ENV=production keeps every check', () => {
 describe('PORT', () => {
   it('comes from the platform when set', () => {
     expect(loadEnv(demoSite({ APP_ENV: 'staging', STAGING_PASSWORD: 'a-long-staging-password', PORT: '8080' }) as NodeJS.ProcessEnv).PORT).toBe(8080);
+  });
+});
+
+describe('KMS_MODE=env', () => {
+  /** A production deployment with every check satisfied, using env keyrings. */
+  const production = (over: Record<string, string | undefined> = {}) =>
+    demoSite({
+      APP_ENV: 'production',
+      KMS_MODE: 'env',
+      LOCAL_PII_KEY: undefined,
+      LOCAL_VAULT_KEY: undefined,
+      PII_KEYRING: `v2:${k()},v1:${k()}`,
+      VAULT_KEYRING: `v1:${k()}`,
+      AUTH_MODE: 'google',
+      GOOGLE_CLIENT_ID: 'client-id',
+      GOOGLE_CLIENT_SECRET: 'client-secret',
+      GOOGLE_ALLOWED_DOMAINS: 'syspree.example',
+      GMAIL_MODE: 'live',
+      GMAIL_PUBSUB_TOPIC: 'projects/p/topics/t',
+      GMAIL_PUBSUB_SERVICE_ACCOUNT: 'push@example.com',
+      WHATSAPP_MODE: 'live',
+      WHATSAPP_PHONE_NUMBER_ID: '1',
+      WHATSAPP_ACCESS_TOKEN: 'token',
+      WHATSAPP_APP_SECRET: 'secret',
+      WHATSAPP_VERIFY_TOKEN: 'verify',
+      AI_MODE: 'live',
+      ANTHROPIC_API_KEY: 'test-key',
+      MAIL_MODE: 'smtp',
+      ...over,
+    });
+
+  it('is accepted in production', () => {
+    expect(problems(production())).toBe('');
+    expect(loadEnv(production() as NodeJS.ProcessEnv).KMS_MODE).toBe('env');
+  });
+
+  it('production still refuses KMS_MODE=local', () => {
+    expect(problems(production({ KMS_MODE: 'local', LOCAL_PII_KEY: k(), LOCAL_VAULT_KEY: k() }))).toContain('KMS_MODE: local keys are not allowed in production');
+  });
+
+  it('still needs HASH_PEPPER', () => {
+    expect(problems(production({ HASH_PEPPER: undefined }))).toContain('HASH_PEPPER');
+  });
+
+  it('needs both keyrings', () => {
+    const msg = problems(production({ PII_KEYRING: undefined, VAULT_KEYRING: '' }));
+    expect(msg).toContain('PII_KEYRING: PII_KEYRING is required when KMS_MODE=env');
+    expect(msg).toContain('VAULT_KEYRING: VAULT_KEYRING is required when KMS_MODE=env');
+  });
+
+  it('rejects bad keyrings, naming the variable and never printing a key', () => {
+    const shared = k();
+    const short = randomBytes(31).toString('base64');
+    const testFake = createHash('sha256').update('opshub-test-only:pii').digest('base64');
+    const cases: Array<[Record<string, string>, string, string[]]> = [
+      [{ PII_KEYRING: `v1:${short}` }, 'PII_KEYRING: PII_KEYRING v1 must be exactly 32 bytes', [short]],
+      [{ PII_KEYRING: `v1:${shared}`, VAULT_KEYRING: `v1:${shared}` }, 'VAULT_KEYRING: VAULT_KEYRING v1 is the same key as PII_KEYRING v1', [shared]],
+      [{ VAULT_KEYRING: `v1:${shared},v1:${short}` }, 'VAULT_KEYRING: VAULT_KEYRING repeats version v1', [shared, short]],
+      [{ PII_KEYRING: `v1:${testFake}` }, 'PII_KEYRING: PII_KEYRING v1 is a well-known test or demo key', [testFake]],
+    ];
+    for (const [over, message, secrets] of cases) {
+      const msg = problems(production(over));
+      expect(msg).toContain(message);
+      for (const secret of secrets) expect(msg).not.toContain(secret);
+    }
   });
 });

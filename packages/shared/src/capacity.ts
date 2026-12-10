@@ -56,6 +56,19 @@ export function weekDays(week: string): string[] {
 export const isWorkingDay = (day: string, workingDays = WORKING_DAYS_PER_WEEK): boolean =>
   (dayDate(day).getUTCDay() || 7) <= workingDays;
 
+/** Monday of the week a YYYY-MM-DD day falls in. */
+export const mondayOf = (day: string): string => {
+  const d = dayDate(day);
+  return ymd(addDays(d, -((d.getUTCDay() || 7) - 1)));
+};
+
+/** Working days of the week starting on `monday` (Monday to Saturday at SySpree). */
+export const workingDaysOf = (monday: string, workingDays = WORKING_DAYS_PER_WEEK): string[] =>
+  Array.from({ length: workingDays }, (_, i) => ymd(addDays(dayDate(monday), i)));
+
+/** Last working day of the week starting on `monday`: where "any day this week" work falls due. */
+export const lastWorkingDay = (monday: string, workingDays = WORKING_DAYS_PER_WEEK): string => ymd(addDays(dayDate(monday), workingDays - 1));
+
 export interface LeaveSpan {
   startDate: Date | string;
   endDate: Date | string;

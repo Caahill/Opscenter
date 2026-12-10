@@ -203,6 +203,12 @@ export interface TaskView {
   subtaskCount?: number;
   checklistDone?: number;
   checklistTotal?: number;
+  /** Team queue: when it was given to the team, and which team. */
+  queuedAt?: string | null;
+  teamName?: string | null;
+  /** Who gave the task (Loop "assigned by"). */
+  createdById?: string | null;
+  createdByName?: string | null;
 }
 
 export interface TaskDetailView extends TaskView {
@@ -244,4 +250,204 @@ export interface Client360View {
   /** The viewer's billing requests for this client (Phase 1E). */
   billingRequests?: import('./api-types-billing').BillingRequestView[];
   renewals: ProjectView[];
+}
+
+/** The band at the top of My tasks. */
+export interface TaskSummaryView {
+  overdue: number;
+  dueThisWeek: number;
+  todo: number;
+  queue: number;
+  assigned: number;
+}
+
+export interface WorkLogView {
+  id: string;
+  userId: string;
+  userName: string | null;
+  date: string;
+  clientId: string | null;
+  clientName: string | null;
+  projectId: string | null;
+  taskId: string | null;
+  title: string;
+  notes: string | null;
+  activityId: string | null;
+  activityName: string | null;
+  productId: string | null;
+  productName: string | null;
+  minutes: number;
+  qty: number;
+  statusType: 'ACTIVE' | 'DONE' | string;
+  createdAt: string;
+}
+
+/** One day on the Daily Log strip. */
+export interface MisDayView {
+  date: string;
+  minutes: number;
+  entries: number;
+  /** filled: 8 h or more; short: some time; missing: none on a working day; leave, holiday, weekend, future. */
+  state: 'filled' | 'short' | 'missing' | 'leave' | 'half' | 'holiday' | 'weekend' | 'future';
+  /** Minutes expected that day: 480, 240 on a half-day leave, 0 otherwise. */
+  target: number;
+  /** Leave the person marked themselves on the Daily Log; they may undo it. */
+  ownMark: boolean;
+}
+
+export interface MisOptionsView {
+  activities: Array<{ id: string; name: string }>;
+  products: Array<{ id: string; name: string }>;
+  /** Pre-selected product for the viewer's team. */
+  defaultProductId: string | null;
+  /** Client / project picker; empty for people without access to client names. */
+  projects: Array<{ id: string; label: string }>;
+}
+
+/** Team MIS: who has filled it for the period. */
+export interface MisPersonView {
+  userId: string;
+  name: string;
+  teamName: string | null;
+  entries: number;
+  minutes: number;
+  filledDays: number;
+  missingDays: string[];
+  shortDays: string[];
+}
+
+/** One priority on a Weekly Plan. */
+export interface PlanItemView {
+  id: string;
+  userId: string;
+  weekOf: string;
+  /** Planned day, or null for any day this week. */
+  day: string | null;
+  projectId: string | null;
+  clientName: string | null;
+  title: string;
+  /** Your own To do task for it (client priorities). */
+  taskId: string | null;
+  statusType: 'NOT_STARTED' | 'ACTIVE' | 'DONE' | string;
+  /** done; wip: time logged, not done; missed: week over, nothing logged; open. */
+  state: 'done' | 'wip' | 'missed' | 'open';
+  /** Minutes in the MIS this week for this priority. */
+  minutes: number;
+  /** The next step handed to a team or person. */
+  handoff: { taskId: string; toName: string; waiting: boolean; statusType: string } | null;
+}
+
+export interface MyPlanView {
+  weekOf: string;
+  /** Working days of the week, Monday first. */
+  days: string[];
+  /** Due date for "any day" priorities: the last working day. */
+  lastDay: string;
+  items: PlanItemView[];
+  /** Open priorities left from last week. */
+  leftLastWeek: number;
+  /** Your open tasks due this week that are not in the plan. */
+  dueNotPlanned: number;
+}
+
+export interface TeamPlanPersonView {
+  userId: string;
+  name: string;
+  teamName: string | null;
+  items: PlanItemView[];
+}
+
+// ---- Team dashboard (PRD 1.5 team dashboard, Loop parity) ----
+/** Work logged in the week, plus assigned tasks as they stand now. */
+export interface DashCountsView {
+  minutes: number;
+  entries: number;
+  open: number;
+  progress: number;
+  waiting: number;
+  /** Tasks finished in the week. */
+  finished: number;
+  overdue: number;
+}
+
+export interface DashTeamView {
+  teamId: string;
+  name: string;
+  /** Tasks waiting in the team queue for someone to take them. */
+  queued: number;
+  counts: DashCountsView;
+}
+
+export interface DashTaskView {
+  id: string;
+  title: string;
+  clientName: string | null;
+  statusType: string;
+  assigneeName: string | null;
+  /** Team queue the task waits in, when nobody has taken it yet. */
+  queueName: string | null;
+  givenByName: string | null;
+  dueDate: string | null;
+  overdue: boolean;
+  createdAt: string;
+  completedAt: string | null;
+  /** What happened to it in the week, e.g. "10 Dec Manoj: moved to Done". */
+  updates: string[];
+}
+
+export interface DashPersonView {
+  userId: string;
+  name: string;
+  teamName: string | null;
+  counts: DashCountsView;
+  todayMinutes: number;
+  /** 480, or 240 on a half day; 0 when off today. */
+  todayGoal: number;
+  onLeave: boolean;
+  /** What they are working on (an open task) or the last thing they logged. */
+  now: { kind: 'task' | 'log'; title: string; clientName: string | null; date: string | null } | null;
+  tasks: DashTaskView[];
+  logs: WorkLogView[];
+}
+
+export interface TeamDashView {
+  weekOf: string;
+  lastDay: string;
+  today: string;
+  counts: DashCountsView;
+  teams: DashTeamView[];
+  people: DashPersonView[];
+  /** With a team picked: tasks that team gave to other teams this week. */
+  gaveOut: DashTaskView[];
+}
+
+// ---- Reminders (PRD 1.5 reminders, Loop parity) ----
+export interface NudgeTaskView {
+  id: string;
+  title: string;
+  clientName: string | null;
+  dueDate: string | null;
+  /** overdue, today, tomorrow, or later (also no due date). */
+  when: 'overdue' | 'today' | 'tomorrow' | 'later';
+}
+
+/** What the Good morning card and the 10 am / 2 pm / 6 pm reminders need, for the signed-in person. */
+export interface MyNudgesView {
+  today: string;
+  workingDay: boolean;
+  onLeave: boolean;
+  todayMinutes: number;
+  todayGoal: number;
+  /** The last working day before today you were not on leave. */
+  prevDay: string;
+  prevMinutes: number;
+  prevGoal: number;
+  hasPlan: boolean;
+  /** Your open tasks, soonest due first. */
+  tasks: NudgeTaskView[];
+  openCount: number;
+  /** Tasks you gave someone else that are 3 or more days overdue. */
+  stuck: Array<{ id: string; title: string; assigneeName: string; dueDate: string; daysLate: number }>;
+  /** Team queues with tasks nobody took for over a day: your team, or every team for Admin. */
+  staleQueues: Array<{ teamName: string; count: number; mine: boolean }>;
 }

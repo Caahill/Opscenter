@@ -366,6 +366,24 @@ export const TaskDto = defineDto('Task', {
   subtaskCount: 'task.subtaskCount',
   checklistDone: 'task.checklistDone',
   checklistTotal: 'task.checklistTotal',
+  queuedAt: 'task.queuedAt',
+  teamName: 'task.teamName',
+  createdById: 'task.createdById',
+  createdByName: 'task.createdByName',
+});
+
+export const TaskSummaryDto = defineDto('TaskSummary', {
+  overdue: 'taskSummary.overdue',
+  dueThisWeek: 'taskSummary.dueThisWeek',
+  todo: 'taskSummary.todo',
+  queue: 'taskSummary.queue',
+  assigned: 'taskSummary.assigned',
+});
+
+export const TaskProjectOptionDto = defineDto('TaskProjectOption', {
+  id: 'taskProjectOption.id',
+  department: 'taskProjectOption.department',
+  label: 'taskProjectOption.label',
 });
 
 export type TaskRow = Task & {
@@ -377,6 +395,9 @@ export interface TaskCounts {
   subtasks: Map<string, number>;
   checklistDone: Map<string, number>;
   checklistTotal: Map<string, number>;
+  /** User and team names for "assigned by" and the team queue; left out where not needed. */
+  userNames?: Map<string, string>;
+  teamNames?: Map<string, string>;
 }
 
 function taskData(t: TaskRow, counts?: TaskCounts) {
@@ -409,6 +430,10 @@ function taskData(t: TaskRow, counts?: TaskCounts) {
     subtaskCount: counts?.subtasks.get(t.id) ?? 0,
     checklistDone: counts?.checklistDone.get(t.id) ?? 0,
     checklistTotal: counts?.checklistTotal.get(t.id) ?? 0,
+    queuedAt: t.queuedAt,
+    teamName: t.teamId ? (counts?.teamNames?.get(t.teamId) ?? null) : null,
+    createdById: t.createdById,
+    createdByName: t.createdById ? (counts?.userNames?.get(t.createdById) ?? null) : null,
   };
 }
 
@@ -519,4 +544,178 @@ export const Client360Dto = defineDto('Client', {
   communications: 'client360.communications',
   billingRequests: 'client360.billingRequests',
   renewals: 'client360.renewals',
+});
+
+// ---- Daily Log and MIS (PRD 1.5 daily log) ----
+export const WorkLogDto = defineDto('WorkLog', {
+  id: 'workLog.id',
+  userId: 'workLog.userId',
+  userName: 'workLog.userName',
+  date: 'workLog.date',
+  clientId: 'workLog.clientId',
+  clientName: 'workLog.clientName',
+  projectId: 'workLog.projectId',
+  taskId: 'workLog.taskId',
+  title: 'workLog.title',
+  notes: 'workLog.notes',
+  activityId: 'workLog.activityId',
+  activityName: 'workLog.activityName',
+  productId: 'workLog.productId',
+  productName: 'workLog.productName',
+  minutes: 'workLog.minutes',
+  qty: 'workLog.qty',
+  statusType: 'workLog.statusType',
+  createdAt: 'workLog.createdAt',
+});
+
+export const WorkLogResultDto = defineDto('WorkLogResult', {
+  entry: 'workLogResult.entry',
+  taskId: 'workLogResult.taskId',
+  taskStatus: 'workLogResult.taskStatus',
+  note: 'workLogResult.note',
+});
+
+export const MisDayDto = defineDto('MisDay', {
+  date: 'misDay.date',
+  minutes: 'misDay.minutes',
+  entries: 'misDay.entries',
+  state: 'misDay.state',
+  target: 'misDay.target',
+  ownMark: 'misDay.ownMark',
+});
+
+export const MisOptionsDto = defineDto('MisOptions', {
+  activities: 'misOptions.activities',
+  products: 'misOptions.products',
+  defaultProductId: 'misOptions.defaultProductId',
+  projects: 'misOptions.projects',
+});
+
+export const MisPersonDto = defineDto('MisPerson', {
+  userId: 'misPerson.userId',
+  name: 'misPerson.name',
+  teamName: 'misPerson.teamName',
+  entries: 'misPerson.entries',
+  minutes: 'misPerson.minutes',
+  filledDays: 'misPerson.filledDays',
+  missingDays: 'misPerson.missingDays',
+  shortDays: 'misPerson.shortDays',
+});
+
+export const MisTeamDto = defineDto('MisTeam', {
+  people: 'misTeam.people',
+  entries: 'misTeam.entries',
+});
+
+// ---- Weekly Plan (PRD 1.5 weekly plan) ----
+export const PlanItemDto = defineDto('PlanItem', {
+  id: 'planItem.id',
+  userId: 'planItem.userId',
+  weekOf: 'planItem.weekOf',
+  day: 'planItem.day',
+  projectId: 'planItem.projectId',
+  clientName: 'planItem.clientName',
+  title: 'planItem.title',
+  taskId: 'planItem.taskId',
+  statusType: 'planItem.statusType',
+  state: 'planItem.state',
+  minutes: 'planItem.minutes',
+  handoff: 'planItem.handoff',
+});
+
+export const MyPlanDto = defineDto('MyPlan', {
+  weekOf: 'myPlan.weekOf',
+  days: 'myPlan.days',
+  lastDay: 'myPlan.lastDay',
+  items: 'myPlan.items',
+  leftLastWeek: 'myPlan.leftLastWeek',
+  dueNotPlanned: 'myPlan.dueNotPlanned',
+});
+
+export const TeamPlanPersonDto = defineDto('TeamPlanPerson', {
+  userId: 'teamPlanPerson.userId',
+  name: 'teamPlanPerson.name',
+  teamName: 'teamPlanPerson.teamName',
+  items: 'teamPlanPerson.items',
+});
+
+// ---- Team dashboard (PRD 1.5 team dashboard) ----
+export const DashCountsDto = defineDto('DashCounts', {
+  minutes: 'dashCounts.minutes',
+  entries: 'dashCounts.entries',
+  open: 'dashCounts.open',
+  progress: 'dashCounts.progress',
+  waiting: 'dashCounts.waiting',
+  finished: 'dashCounts.finished',
+  overdue: 'dashCounts.overdue',
+});
+
+export const DashTeamDto = defineDto('DashTeam', {
+  teamId: 'dashTeam.teamId',
+  name: 'dashTeam.name',
+  queued: 'dashTeam.queued',
+  counts: 'dashTeam.counts',
+});
+
+export const DashTaskDto = defineDto('DashTask', {
+  id: 'dashTask.id',
+  title: 'dashTask.title',
+  clientName: 'dashTask.clientName',
+  statusType: 'dashTask.statusType',
+  assigneeName: 'dashTask.assigneeName',
+  queueName: 'dashTask.queueName',
+  givenByName: 'dashTask.givenByName',
+  dueDate: 'dashTask.dueDate',
+  overdue: 'dashTask.overdue',
+  createdAt: 'dashTask.createdAt',
+  completedAt: 'dashTask.completedAt',
+  updates: 'dashTask.updates',
+});
+
+export const DashPersonDto = defineDto('DashPerson', {
+  userId: 'dashPerson.userId',
+  name: 'dashPerson.name',
+  teamName: 'dashPerson.teamName',
+  counts: 'dashPerson.counts',
+  todayMinutes: 'dashPerson.todayMinutes',
+  todayGoal: 'dashPerson.todayGoal',
+  onLeave: 'dashPerson.onLeave',
+  now: 'dashPerson.now',
+  tasks: 'dashPerson.tasks',
+  logs: 'dashPerson.logs',
+});
+
+export const TeamDashDto = defineDto('TeamDash', {
+  weekOf: 'teamDash.weekOf',
+  lastDay: 'teamDash.lastDay',
+  today: 'teamDash.today',
+  counts: 'teamDash.counts',
+  teams: 'teamDash.teams',
+  people: 'teamDash.people',
+  gaveOut: 'teamDash.gaveOut',
+});
+
+// ---- Reminders (PRD 1.5 reminders) ----
+export const NudgeTaskDto = defineDto('NudgeTask', {
+  id: 'nudgeTask.id',
+  title: 'nudgeTask.title',
+  clientName: 'nudgeTask.clientName',
+  dueDate: 'nudgeTask.dueDate',
+  when: 'nudgeTask.when',
+});
+
+export const MyNudgesDto = defineDto('MyNudges', {
+  today: 'myNudges.today',
+  workingDay: 'myNudges.workingDay',
+  onLeave: 'myNudges.onLeave',
+  todayMinutes: 'myNudges.todayMinutes',
+  todayGoal: 'myNudges.todayGoal',
+  prevDay: 'myNudges.prevDay',
+  prevMinutes: 'myNudges.prevMinutes',
+  prevGoal: 'myNudges.prevGoal',
+  hasPlan: 'myNudges.hasPlan',
+  tasks: 'myNudges.tasks',
+  openCount: 'myNudges.openCount',
+  stuck: 'myNudges.stuck',
+  staleQueues: 'myNudges.staleQueues',
 });

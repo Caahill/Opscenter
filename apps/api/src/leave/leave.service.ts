@@ -165,6 +165,17 @@ export class LeaveService {
     await this.alert(id); // removes the alert
   }
 
+  /** A one-day leave the person marked themselves on the Daily Log (no leave.manage needed). */
+  async removeOwnMark(v: AuthedViewer, id: string) {
+    const leave = await this.prisma.leave.findFirst({ where: { id, userId: v.userId, createdById: v.userId } });
+    if (!leave) throw Errors.notFound('Leave');
+    await this.prisma.$transaction(async (tx) => {
+      await tx.leave.delete({ where: { id } });
+      await this.audit.record(v.userId, 'LEAVE_DELETED', 'Leave', id, { userId: leave.userId }, tx);
+    });
+    await this.alert(id);
+  }
+
   /**
    * PRD 3.2: open tasks of the person on leave, due or planned during it, that the viewer can see,
    * with teammates' free hours and a suggested assignee per task for the one-click reassign.

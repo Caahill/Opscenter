@@ -150,7 +150,10 @@ describe('PRD 1.5 tasks and the Team Member', () => {
     expect(ok.body).toMatchObject({ statusType: 'ACTIVE', progressPct: 60, canEdit: ['statusType', 'progressPct'] });
     const no = await patch('TEAM_MEMBER', `/api/v1/tasks/${task.id}`, { title: 'Renamed' });
     expect(no.status).toBe(403);
-    expect((await post('TEAM_MEMBER', '/api/v1/tasks', { projectId: task.projectId, title: 'Top level' })).status).toBe(403);
+    // Loop parity (PRD 1.5 team queue): a Team Member may now add a top-level task; it is theirs unless given to someone.
+    const own = await post('TEAM_MEMBER', '/api/v1/tasks', { projectId: task.projectId, title: 'Top level' });
+    expect(own.status).toBe(201);
+    expect(own.body.assigneeName).toBe('Manoj Member');
     const sub = await post('TEAM_MEMBER', '/api/v1/tasks', { projectId: task.projectId, parentTaskId: task.id, title: 'My subtask' });
     expect(sub.status).toBe(201);
     expect(sub.body.assigneeName).toBe('Manoj Member');
@@ -206,6 +209,47 @@ describe('PRD 1.5 tasks and the Team Member', () => {
     expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
     const today = await get('TEAM_MEMBER', '/api/v1/me/tasks?range=today');
     expect(today.body.length).toBeLessThanOrEqual(week.body.length);
+  });
+});
+
+describe('PRD 1.5 task hub (all tasks list)', () => {
+  it('lets Admin, PM, Team Leader and Team Member list tasks, and denies Accounts and HR', async () => {
+    for (const who of ['ADMIN', 'PM_OWN', 'PM_OTHER', 'TEAM_LEADER', 'TEAM_MEMBER'] as const) {
+      expect((await get(who, '/api/v1/tasks?topLevel=true&open=true')).status, who).toBe(200);
+    }
+    for (const who of ['ACCOUNTS', 'HR'] as const) {
+      expect((await get(who, '/api/v1/tasks?topLevel=true')).status, who).toBe(403);
+    }
+  });
+
+  it('shows a Team Member only their own tasks, whatever the filters', async () => {
+    const member = await ctx.userId(AS.TEAM_MEMBER);
+    const res = await get('TEAM_MEMBER', '/api/v1/tasks?search=demo&sort=recent');
+    expect(res.status).toBe(200);
+    expect(res.body.length).toBeGreaterThan(0);
+    expect(res.body.every((t: { assigneeId: string }) => t.assigneeId === member)).toBe(true);
+  });
+
+  it('filters by client, priority, search and top level, and sorts in the database', async () => {
+    const client = await newClient('Hubfilter');
+    const project = await newProject(client.id, 'GRAPHIC_DESIGN');
+    const mk = async (title: string, priority: string, dueDate: string | null) =>
+      (await post('PM_OWN', '/api/v1/tasks', { projectId: project.id, title, priority, dueDate })).body as { id: string };
+    const a = await mk('Hub banner', 'LOW', '2026-12-01');
+    const b = await mk('Hub logo', 'URGENT', '2026-12-20');
+    const c = await mk('Hub flyer', 'URGENT', null);
+    await post('PM_OWN', '/api/v1/tasks', { projectId: project.id, parentTaskId: a.id, title: 'Hub banner sub' });
+
+    const base = `/api/v1/tasks?clientId=${client.id}`;
+    const ids = (r: { body: Array<{ id: string }> }) => r.body.map((t) => t.id);
+    expect(ids(await get('ADMIN', `${base}&topLevel=true`))).toEqual([b.id, c.id, a.id]);
+    expect(ids(await get('ADMIN', `${base}&topLevel=true&sort=due`))).toEqual([a.id, b.id, c.id]);
+    expect(ids(await get('ADMIN', `${base}&topLevel=true&priority=URGENT`))).toEqual([b.id, c.id]);
+    expect((await get('ADMIN', base)).body).toHaveLength(4);
+    expect(ids(await get('ADMIN', `${base}&search=LOGO`))).toEqual([b.id]);
+    expect((await get('ADMIN', `/api/v1/tasks?search=${encodeURIComponent(`Hubfilter ${RUN}`)}&topLevel=true`)).body).toHaveLength(3);
+    expect((await get('ADMIN', `${base}&topLevel=true&limit=1`)).body).toHaveLength(1);
+    expect((await get('ADMIN', `${base}&limit=501`)).status).toBe(400);
   });
 });
 

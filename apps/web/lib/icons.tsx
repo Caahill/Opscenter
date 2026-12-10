@@ -11,6 +11,47 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M12.5 7.5H20M12.5 15.5H20" />
     </>
   ),
+  list: (
+    <>
+      <path d="M9 6.5h11M9 12h11M9 17.5h11" />
+      <circle cx="5" cy="6.5" r="1" />
+      <circle cx="5" cy="12" r="1" />
+      <circle cx="5" cy="17.5" r="1" />
+    </>
+  ),
+  // Daily Log: a page with a clock.
+  log: (
+    <>
+      <path d="M14 20H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h9l3 3v4" />
+      <path d="M8.5 9h6M8.5 12.5h3" />
+      <circle cx="17" cy="17" r="3.5" />
+      <path d="M17 15.5V17l1 1" />
+    </>
+  ),
+  // Team dashboard: bars of a chart.
+  pulse: (
+    <>
+      <path d="M4 20h16" />
+      <rect x="5.5" y="11" width="3" height="6.5" rx="0.5" />
+      <rect x="10.5" y="6" width="3" height="11.5" rx="0.5" />
+      <rect x="15.5" y="13.5" width="3" height="4" rx="0.5" />
+    </>
+  ),
+  // Weekly Plan: a calendar with a tick.
+  week: (
+    <>
+      <rect x="4" y="5.5" width="16" height="14" rx="1.5" />
+      <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" />
+      <path d="m9 14.5 2 2 4-4" />
+    </>
+  ),
+  // Team MIS: a sheet with rows.
+  mis: (
+    <>
+      <rect x="4" y="5" width="16" height="14" rx="1" />
+      <path d="M4 9.5h16M4 14h16M10 5v14" />
+    </>
+  ),
   chat: <path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z" />,
   boards: (
     <>

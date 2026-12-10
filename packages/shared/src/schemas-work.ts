@@ -168,6 +168,8 @@ export const CreateTaskInput = z.object({
   estimateH: z.number().min(0).max(400).nullable().optional(),
   billable: z.boolean().optional(),
   dependsOnId: id.nullable().optional(),
+  /** Give the task to the whole of `teamId` (team queue): nobody owns it until someone takes it. */
+  queue: z.boolean().optional(),
 });
 export type CreateTaskInput = z.infer<typeof CreateTaskInput>;
 
@@ -205,10 +207,37 @@ export const ListTasksQuery = z.object({
     .enum(['true', 'false'])
     .optional()
     .transform((v) => (v === undefined ? undefined : v === 'true')),
+  /** Tasks hub filters (PRD 1.5 task hub). */
+  clientId: id.optional(),
+  priority: z.enum(PRIORITIES).optional(),
+  /** Matches the task title or the client's company name. */
+  search: z.string().trim().min(1).max(100).optional(),
+  /** Leave out subtasks; they show as a count on their parent. */
+  topLevel: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true'),
+  /** priority: priority then due date (default). due: due date first. recent: newest first. */
+  sort: z.enum(['priority', 'due', 'recent']).default('priority'),
+  limit: z.coerce.number().int().min(1).max(500).default(500),
 });
 export type ListTasksQuery = z.infer<typeof ListTasksQuery>;
 
-export const MyTasksQuery = z.object({ range: z.enum(['today', 'week']).default('week') });
+/**
+ * My tasks. `range` is the original today / this week list. `view` is the Loop-style home:
+ * todo (mine, open), queue (my team's unclaimed tasks), assigned (tasks I gave to others, open or
+ * closed in the last 30 days) and done (mine, closed in the last 30 days).
+ */
+export const MyTasksQuery = z.object({
+  range: z.enum(['today', 'week']).default('week'),
+  view: z.enum(['todo', 'queue', 'assigned', 'done']).optional(),
+});
+
+/** Hand a task you gave to someone else, or to a team queue. Exactly one of the two. */
+export const ReassignTaskInput = z
+  .object({ assigneeId: id.nullable().optional(), teamId: id.nullable().optional() })
+  .refine((v) => Boolean(v.assigneeId) !== Boolean(v.teamId), { message: 'Pick a person or a team' });
+export type ReassignTaskInput = z.infer<typeof ReassignTaskInput>;
 export type MyTasksQuery = z.infer<typeof MyTasksQuery>;
 
 export const ChecklistItemInput = z.object({ text: text(200) });
@@ -248,3 +277,91 @@ export const UpsertPackageInput = z.object({
   active: z.boolean().optional(),
 });
 export type UpsertPackageInput = z.infer<typeof UpsertPackageInput>;
+
+// ---- Daily Log and MIS (PRD 1.5 daily log, Loop parity) ----
+
+const Day = z.string().date();
+/** One entry can be at most a working day. */
+export const MIS_FULL_DAY_MINUTES = 480;
+
+export const WorkLogInput = z.object({
+  date: Day,
+  /** Leave out for "No client". */
+  projectId: id.nullable().optional(),
+  /** The task this work was on; its status follows the entry's status. */
+  taskId: id.nullable().optional(),
+  title: text(300),
+  notes: optionalText(2000),
+  activityId: id,
+  productId: id,
+  /** Minutes spent. Not needed for a "To do" entry, which becomes your own task instead. */
+  minutes: z.number().int().min(0).max(MIS_FULL_DAY_MINUTES).default(0),
+  qty: z.number().int().min(1).max(999).default(1),
+  /** NOT_STARTED ("To do") puts it on My tasks as your own task instead of the log. */
+  statusType: z.enum(['NOT_STARTED', 'ACTIVE', 'DONE']).default('DONE'),
+});
+export type WorkLogInput = z.infer<typeof WorkLogInput>;
+
+export const UpdateWorkLogInput = z
+  .object({
+    date: Day,
+    projectId: id.nullable(),
+    title: text(300),
+    notes: optionalText(2000),
+    activityId: id,
+    productId: id,
+    minutes: z.number().int().min(1).max(MIS_FULL_DAY_MINUTES),
+    qty: z.number().int().min(1).max(999),
+    statusType: z.enum(['ACTIVE', 'DONE']),
+  })
+  .partial();
+export type UpdateWorkLogInput = z.infer<typeof UpdateWorkLogInput>;
+
+/** A date range, at most 92 days. */
+export const MisRangeQuery = z
+  .object({ from: Day, to: Day, teamId: id.optional(), userId: id.optional() })
+  .refine((q) => q.from <= q.to, { message: 'from must be on or before to' })
+  .refine((q) => Date.parse(q.to) - Date.parse(q.from) <= 92 * 86_400_000, { message: 'Pick at most 3 months' });
+export type MisRangeQuery = z.infer<typeof MisRangeQuery>;
+
+// ---- Weekly Plan (PRD 1.5 weekly plan, Loop parity) ----
+
+export const PlanItemInput = z.object({
+  /** Monday of the week. */
+  weekOf: Day,
+  /** The day to work on it; leave out for "any day this week". */
+  day: Day.nullable().optional(),
+  /** Leave out for "No client". A priority on a project is also your own To do task. */
+  projectId: id.nullable().optional(),
+  title: text(300),
+});
+export type PlanItemInput = z.infer<typeof PlanItemInput>;
+
+export const UpdatePlanItemInput = z
+  .object({
+    day: Day.nullable(),
+    title: text(300),
+    statusType: z.enum(['NOT_STARTED', 'ACTIVE', 'DONE']),
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });
+export type UpdatePlanItemInput = z.infer<typeof UpdatePlanItemInput>;
+
+/** "Assign to Web": hand the next step of a finished priority to a team queue or a person. */
+export const PlanHandoffInput = z
+  .object({
+    teamId: id.optional(),
+    assigneeId: id.optional(),
+    title: text(200).optional(),
+    description: z.string().max(10_000).nullable().optional(),
+    dueDate: DateInput.nullable().optional(),
+  })
+  .refine((v) => Boolean(v.teamId) !== Boolean(v.assigneeId), { message: 'Give it to one team or one person' });
+export type PlanHandoffInput = z.infer<typeof PlanHandoffInput>;
+
+export const PlanWeekQuery = z.object({ week: Day, teamId: id.optional() });
+export type PlanWeekQuery = z.infer<typeof PlanWeekQuery>;
+
+// ---- Team dashboard (PRD 1.5 team dashboard) ----
+export const TeamDashQuery = z.object({ week: Day, teamId: id.optional(), userId: id.optional(), clientId: id.optional() });
+export type TeamDashQuery = z.infer<typeof TeamDashQuery>;

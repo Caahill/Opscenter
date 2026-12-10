@@ -35,6 +35,18 @@ const demoChannel = async (ctx: TestContext) =>
   (await ctx.prisma.chatChannel.findUniqueOrThrow({ where: { projectId: await demoProject(ctx, 'SEO') } })).id;
 
 export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
+  // Daily Log and MIS (PRD 1.5 daily log).
+  { route: '/api/v1/me/mis/options' },
+  // Weekly Plan (PRD 1.5 weekly plan).
+  { route: '/api/v1/me/plan', url: async () => '/api/v1/me/plan?week=2026-12-07' },
+  { route: '/api/v1/plans', url: async () => '/api/v1/plans?week=2026-12-07' },
+  // Team dashboard (PRD 1.5 team dashboard).
+  { route: '/api/v1/team-dashboard', url: async () => '/api/v1/team-dashboard?week=2026-12-07' },
+  // Reminders (PRD 1.5 reminders).
+  { route: '/api/v1/me/nudges' },
+  { route: '/api/v1/me/worklog', url: async () => '/api/v1/me/worklog?from=2026-11-01&to=2026-12-31' },
+  { route: '/api/v1/me/mis/days', url: async () => '/api/v1/me/mis/days?from=2026-11-30&to=2026-12-06' },
+  { route: '/api/v1/mis/team', url: async () => '/api/v1/mis/team?from=2026-11-01&to=2026-12-31' },
   { route: '/api/v1/me' },
   { route: '/api/v1/users' },
   { route: '/api/v1/users', url: async () => '/api/v1/users?includeInactive=true' },
@@ -53,8 +65,16 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
   { route: '/api/v1/projects/:id', url: async (c) => `/api/v1/projects/${await demoProject(c, 'SEO')}` },
   { route: '/api/v1/projects/:id', url: async (c) => `/api/v1/projects/${await demoProject(c, 'AMC')}` },
   { route: '/api/v1/tasks' },
+  { route: '/api/v1/tasks', url: async () => '/api/v1/tasks?topLevel=true&search=demo&sort=recent' },
+  { route: '/api/v1/tasks', url: async (c) => `/api/v1/tasks?clientId=${await demoClient(c)}&open=true` },
   { route: '/api/v1/tasks/:id', url: async (c) => `/api/v1/tasks/${await memberTask(c)}` },
   { route: '/api/v1/me/tasks' },
+  { route: '/api/v1/me/tasks', url: async () => '/api/v1/me/tasks?view=todo' },
+  { route: '/api/v1/me/tasks', url: async () => '/api/v1/me/tasks?view=queue' },
+  { route: '/api/v1/me/tasks', url: async () => '/api/v1/me/tasks?view=assigned' },
+  { route: '/api/v1/me/tasks', url: async () => '/api/v1/me/tasks?view=done' },
+  { route: '/api/v1/me/task-summary' },
+  { route: '/api/v1/task-projects' },
   { route: '/api/v1/boards/:department', url: async () => '/api/v1/boards/SEO' },
   { route: '/api/v1/boards/:department', url: async () => '/api/v1/boards/AMC?includeClosed=true' },
   { route: '/api/v1/pipelines' },
@@ -111,6 +131,9 @@ export const MASKING_EXEMPT: Record<string, string> = {
   '/api/v1/auth/google': 'redirect to Google',
   '/api/v1/auth/callback': 'redirect after sign-in',
   '/api/v1/auth/dev/users': 'seed staff list, dev only',
+  '/api/v1/me/mis/export': 'Excel download of your own log; same fields as /me/worklog (worklog.api.test)',
+  '/api/v1/mis/export': 'Excel download; same people and fields as /mis/team (worklog.api.test)',
+  '/api/v1/team-dashboard/export': 'Excel download; same people and data as /team-dashboard (team-dash.api.test)',
   '/api/v1/attachments/:id': 'file download; access checked per task or project (tasks.api.test)',
   '/api/v1/chat/attachments/:id': 'file download; channel members only (collab.api.test)',
   '/api/v1/inbox/messages/:id/attachments/:index': 'file download; access checked per message (inbox.api.test)',

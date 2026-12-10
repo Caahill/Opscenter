@@ -13,8 +13,13 @@ import { seedDemo } from '../src/seed/demo-seed';
 
 export type SeedEmail = (typeof SEED_USERS)[number]['email'];
 
-/** Suffix for records a test creates, so reruns against the same database do not collide. */
-export const RUN = randomBytes(4).toString('hex');
+/**
+ * Suffix for records a test creates, so reruns against the same database do not collide.
+ * Eight hex characters that always start with a letter (a-f): an all-digit suffix next to a
+ * counter ("Co 41275093 11") reads as a phone number, so masking hid it and tests flaked (~2%).
+ */
+const RUN_HEX = randomBytes(4).toString('hex');
+export const RUN = 'abcdef'[parseInt(RUN_HEX[0]!, 16) % 6] + RUN_HEX.slice(1);
 export const uniqueEmail = (local: string) => `${local}.${RUN}@dev.local`;
 
 /** Seed user per viewer class used by the role matrices. */

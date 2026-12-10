@@ -63,6 +63,14 @@ import { PrismaModule } from './prisma/prisma.service';
 import { TeamsController, TeamsService } from './teams/teams.controller';
 import { UsersController } from './users/users.controller';
 import { UsersService } from './users/users.service';
+import { PlanController } from './plan/plan.controller';
+import { PlanService } from './plan/plan.service';
+import { NudgeController } from './worklog/nudge.controller';
+import { NudgeService } from './worklog/nudge.service';
+import { TeamDashController } from './worklog/team-dash.controller';
+import { TeamDashService } from './worklog/team-dash.service';
+import { WorkLogController } from './worklog/worklog.controller';
+import { WorkLogService } from './worklog/worklog.service';
 
 @Module({})
 export class AppModule {
@@ -93,6 +101,10 @@ export class AppModule {
         BillingController,
         ChatController,
         DashboardsController,
+        WorkLogController,
+        PlanController,
+        TeamDashController,
+        NudgeController,
         ...(dev ? [DevAuthController, PolicyPreviewController, InboxSimulateController, DevMailController] : []),
         ...(extra.controllers ?? []),
       ],
@@ -133,6 +145,10 @@ export class AppModule {
         NotifyService,
         ChatService,
         DashboardsService,
+        WorkLogService,
+        PlanService,
+        TeamDashService,
+        NudgeService,
         BillingService,
         RenewalsService,
         RouteCatalog,

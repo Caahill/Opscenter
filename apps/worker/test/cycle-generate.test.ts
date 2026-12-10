@@ -4,7 +4,9 @@ import { PrismaClient, seedBase, seedCatalog } from '@opshub/db';
 import { afterAll, beforeAll, describe, expect, it, inject } from 'vitest';
 import { generateCycles } from '../src/cycle-generate';
 
-const RUN = randomBytes(4).toString('hex');
+// Starts with a letter (a-f) so it never reads as a phone number to masking.
+const RUN_HEX = randomBytes(4).toString('hex');
+const RUN = 'abcdef'[parseInt(RUN_HEX[0]!, 16) % 6] + RUN_HEX.slice(1);
 let prisma: PrismaClient;
 const at = (ymd: string) => new Date(`${ymd}T01:00:00+05:30`);
 

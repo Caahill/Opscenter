@@ -72,8 +72,28 @@ describe('maskBody: credentials', () => {
     'username: demoadmin',
     'Hosting login: demoadmin / Hunter2!',
     'The password is Hunter2!',
+    'DB_PASSWORD  : Hunter2!',
+    'DB_PASSWORD_PROD=Hunter2!',
+    'smtp-pass: Hunter2!',
+    'dbPassword = Hunter2!',
+    'DB_USERNAME: demoadmin',
+    'WP_LOGIN - demoadmin',
+    'API_KEY=sk_demo_123',
+    'Access key: AKIADEMO123',
+    'STRIPE_SECRET = sk_demo_123',
+    'Token: abc.def.ghi',
   ])('masks the line "%s"', (line) => {
     expect(maskBody(`Hi team\n${line}\nThanks`)).toBe(`Hi team\n${CRED}\nThanks`);
+  });
+
+  it.each([
+    'The passage is long',
+    'Compass: north',
+    'Bypass - not needed',
+    'Passport photo is ready',
+    'Keyword list: shoes, bags',
+  ])('leaves the ordinary line "%s" alone', (line) => {
+    expect(maskBody(line)).toBe(line);
   });
 
   it('masks values on the lines after a bare "Login details:"', () => {

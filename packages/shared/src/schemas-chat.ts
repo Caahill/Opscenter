@@ -79,6 +79,8 @@ export const DEFAULT_PREFERENCES: Record<NotificationCategory, { email: boolean;
 export const KIND_CATEGORY: Record<string, NotificationCategory> = {
   MENTION: 'MENTION',
   ASSIGNED: 'ASSIGNMENT',
+  TEAM_QUEUE: 'ASSIGNMENT',
+  TASK_TAKEN: 'ASSIGNMENT',
   DUE: 'DUE',
   CLIENT_MESSAGE: 'CLIENT_MESSAGE',
   BILLING: 'BILLING',

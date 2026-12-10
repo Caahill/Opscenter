@@ -18,6 +18,8 @@ lists:
   - { id: "901606861968", name: "Speed Audit Responsiveness Audit", department: SPEED_AUDIT }
   - { id: "49349407", name: "SEO", department: SEO, packageTier: Standard }
   - { id: "11948175", name: "Advanced seo", department: SEO, packageTier: Advanced }
+  # Found in the Dec 2026 export: 2 tasks; imported as SEO work (decided by the team, Dec 2026).
+  - { id: "search-console-issues", name: "Search Console Issues", department: SEO }
   - { id: "9802117", name: "Google Ads", department: GOOGLE_ADS }
   - { id: "9808851", name: "Social Media", department: SOCIAL_MEDIA }
   - { id: "205319158", name: "Graphic", department: GRAPHIC_DESIGN }
@@ -69,6 +71,7 @@ statuses:
   GOOGLE_ADS:
     "keyword analysis budgeting": { stage: "Keyword analysis and budgeting", statusType: ACTIVE }
     "strategy call": { stage: "Strategy call", statusType: ACTIVE }
+    "stratergy call": { stage: "Strategy call", statusType: ACTIVE } # ClickUp spelling, 4 tasks
     "account setup": { stage: "Account setup", statusType: ACTIVE }
     "landing page / gtm": { stage: "Landing page / GTM", statusType: ACTIVE }
     "campaign setup": { stage: "Campaign setup", statusType: ACTIVE }
