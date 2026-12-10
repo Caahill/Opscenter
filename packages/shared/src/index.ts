@@ -15,3 +15,4 @@ export * from './api-types-people';
 export * from './api-types-inbox';
 export * from './api-types-billing';
 export * from './api-types-chat';
+export * from './task-groups';

@@ -1,12 +1,15 @@
 // Tasks hub (PRD 1.5 task hub): every task the viewer may see, across departments, grouped by
-// status, with inline edits. The API scopes the list; this page only arranges it.
+// status (or owner, department, client, due date, priority), with inline edits. The API scopes the list; this page only arranges it.
 import {
   DEPARTMENT_LABELS,
   DEPARTMENTS,
   PRIORITIES,
   PRIORITY_LABELS,
-  STATUS_LABELS,
+  groupTasks,
   STATUS_TYPES,
+  TASK_GROUP_BY_LABELS,
+  TASK_GROUP_BYS,
+  type TaskGroupBy,
   type MeView,
   type ProjectView,
   type StatusType,
@@ -23,13 +26,14 @@ import { QuickAdd } from './quick-add';
 const LIMIT = 500;
 const OPEN: StatusType[] = ['NOT_STARTED', 'ACTIVE', 'WAITING_ON_CLIENT', 'ON_HOLD'];
 
-type Params = { search?: string; department?: string; assignee?: string; priority?: string; show?: string; sort?: string };
+type Params = { search?: string; department?: string; assignee?: string; priority?: string; show?: string; sort?: string; group?: string };
 
 export default async function TasksPage({ searchParams }: { searchParams: Promise<Params> }) {
   const q = await searchParams;
   const me = await api<MeView>('/me');
   const show = q.show === 'all' ? 'all' : 'open';
   const sort = q.sort === 'due' || q.sort === 'recent' ? q.sort : 'priority';
+  const groupBy: TaskGroupBy = (TASK_GROUP_BYS as readonly string[]).includes(q.group ?? '') ? (q.group as TaskGroupBy) : 'status';
 
   const qs = new URLSearchParams({ topLevel: 'true', sort, limit: String(LIMIT) });
   if (show === 'open') qs.set('open', 'true');
@@ -58,8 +62,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     .map((p) => ({ id: p.id, label: `${p.clientName ?? 'Client'} · ${p.department ? DEPARTMENT_LABELS[p.department] : ''} · ${p.packageName ?? p.stageName ?? 'Project'}` }))
     .sort((a, b) => a.label.localeCompare(b.label));
 
-  const statuses = show === 'all' ? [...STATUS_TYPES] : OPEN;
-  const groups = statuses.map((s) => ({ status: s, tasks: tasks.filter((t) => t.statusType === s) }));
+  const groups = groupTasks(tasks, groupBy, { timezone: me.timezone, statuses: show === 'all' ? STATUS_TYPES : OPEN });
   const filtered = Boolean(q.search || q.department || q.priority || q.assignee);
 
   return (
@@ -96,6 +99,13 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           <option value="open">Open tasks</option>
           <option value="all">Open and closed</option>
         </NativeSelect>
+        <NativeSelect name="group" defaultValue={groupBy} wrapperClassName="w-auto" aria-label="Group by">
+          {TASK_GROUP_BYS.map((g) => (
+            <option key={g} value={g}>
+              Group by {TASK_GROUP_BY_LABELS[g].toLowerCase()}
+            </option>
+          ))}
+        </NativeSelect>
         <NativeSelect name="sort" defaultValue={sort} wrapperClassName="w-auto" aria-label="Sort">
           <option value="priority">Priority, then due date</option>
           <option value="due">Due date</option>
@@ -119,12 +129,12 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       ) : (
         <div className="flex flex-col gap-4">
           {groups.map((g) => (
-            <details key={g.status} open={g.status !== 'DONE' && g.status !== 'STOPPED'} className="group" data-testid={`task-group-${g.status}`}>
+            <details key={g.key} open={!g.collapsed} className="group" data-testid={`task-group-${g.key}`}>
               <summary className="mb-2 flex cursor-pointer list-none items-center gap-2 text-[14px] font-semibold">
                 <span aria-hidden className="inline-block transition-transform group-open:rotate-90">
                   ›
                 </span>
-                {STATUS_LABELS[g.status]}
+                {g.label}
                 <span className="font-normal text-muted">{g.tasks.length}</span>
               </summary>
               <Card className="p-0">
@@ -133,7 +143,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                     <HubRow key={t.id} task={t} timezone={me.timezone} fullEdit={fullEdit} people={people} />
                   ))}
                   {g.tasks.length === 0 && !canCreate ? <li className="px-4 py-3 text-[14px] text-muted">No tasks</li> : null}
-                  {canCreate && g.status !== 'DONE' && g.status !== 'STOPPED' && projectOptions.length ? (
+                  {canCreate && g.status && !g.collapsed && projectOptions.length ? (
                     <QuickAdd status={g.status} projects={projectOptions} />
                   ) : null}
                 </ul>
