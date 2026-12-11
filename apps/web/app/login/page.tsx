@@ -1,7 +1,7 @@
 import { Card, Chip, Label } from '@opshub/ui';
 import type { DevUserView } from '@opshub/shared';
 import { isDevAuth } from '@/lib/api';
-import { gateHeaders } from '@/lib/staging-gate';
+import { gateHeaders, showDemoLabels } from '@/lib/staging-gate';
 import { DevLogin } from './dev-login';
 
 const API_URL = process.env.API_URL ?? 'http://localhost:4000';
@@ -48,11 +48,15 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <>
             <div className="flex items-center justify-between">
               <Label>Choose your name to sign in</Label>
-              <Chip tone="warning">Demo</Chip>
+              {showDemoLabels() ? <Chip tone="warning">Demo</Chip> : null}
             </div>
-            <p className="mt-2 text-[15px] text-muted">
-              This is the demo version with practice data. Please pick only the name you were given, and don’t enter real client details.
-            </p>
+            {showDemoLabels() ? (
+              <p className="mt-2 text-[15px] text-muted">
+                This is the demo version with practice data. Please pick only the name you were given, and don’t enter real client details.
+              </p>
+            ) : (
+              <p className="mt-2 text-[15px] text-muted">Please pick only your own name.</p>
+            )}
             {users.length > 0 ? (
               <DevLogin users={users} />
             ) : (

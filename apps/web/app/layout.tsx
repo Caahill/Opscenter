@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
 import type { ReactNode } from 'react';
-import { isStaging } from '@/lib/staging-gate';
+import { showDemoLabels } from '@/lib/staging-gate';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });
@@ -23,7 +23,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={inter.variable}>
       <body>
-        {isStaging() ? (
+        {showDemoLabels() ? (
           <div role="note" data-testid="staging-banner" className="bg-error px-4 py-1.5 text-center text-[13px] font-bold text-white">
             Staging. Demo data only: do not enter real client details.
           </div>
