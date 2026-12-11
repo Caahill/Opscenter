@@ -55,8 +55,8 @@ test('PRD 1.3: hand-off creates the receiving projects with no manual copying', 
 
   await signIn(page, PM);
   await page.goto(`/projects/${onboarding.id}`);
-  await page.getByRole('checkbox', { name: 'SEO' }).check();
-  await page.getByRole('checkbox', { name: 'Google Ads' }).check();
+  await page.getByRole('checkbox', { name: 'SEO', exact: true }).check();
+  await page.getByRole('checkbox', { name: 'Google Ads', exact: true }).check();
   await page.getByRole('button', { name: /Hand off to 2 departments/ }).click();
   await expect(page.locator('[aria-current="step"]')).toHaveText('Handed over');
   await expect(page.getByText('handed off from here')).toHaveCount(2);
