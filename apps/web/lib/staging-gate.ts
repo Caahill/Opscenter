@@ -9,6 +9,12 @@ export const GATE_HEADER = 'x-opshub-gate';
 
 export const isStaging = () => process.env.APP_ENV === 'staging';
 
+/**
+ * The red banner and "Demo" labels. On by default on staging; DEMO_LABELS=off hides them when the
+ * site is used for real work. The password gate and the rest of staging mode stay on either way.
+ */
+export const showDemoLabels = () => isStaging() && process.env.DEMO_LABELS !== 'off';
+
 const password = () => process.env.STAGING_PASSWORD ?? '';
 
 /** Staging with no usable password: the site stays shut rather than open. */
