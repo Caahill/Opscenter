@@ -31,11 +31,11 @@ test('PRD 1.1: a PM moves a project between stages and the move is logged', asyn
   await api.post(`/api/v1/projects/${project.id}/stop`, { data: { reason: 'SCOPE_CANCELLED', note: 'e2e cleanup' } });
 });
 
-test('PRD 1.1: all 9 department boards are reachable', async ({ page }) => {
+test('PRD 1.1: all 12 department boards are reachable', async ({ page }) => {
   await signIn(page, PM);
   await page.goto('/boards/SEO');
   const tabs = page.getByRole('navigation', { name: 'Departments' }).getByRole('link');
-  await expect(tabs).toHaveCount(9);
+  await expect(tabs).toHaveCount(12);
 });
 
 test('PRD 1.2: a client with SEO, Google Ads and AMC shows all three on one page', async ({ page }) => {
