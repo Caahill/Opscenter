@@ -1,9 +1,78 @@
 'use client';
-import { CONTACT_ROLE_LABELS, CONTACT_ROLES, DEPARTMENT_LABELS, DEPARTMENTS, type Department, type PackageView, type ProjectDetailView, type TeamView } from '@opshub/shared';
+import {
+  CLIENT_STATUS_LABELS,
+  CLIENT_STATUSES,
+  CONTACT_ROLE_LABELS,
+  CONTACT_ROLES,
+  DEPARTMENT_LABELS,
+  DEPARTMENTS,
+  MARKETS,
+  type ClientStatus,
+  type Department,
+  type PackageView,
+  type ProjectDetailView,
+  type TeamView,
+} from '@opshub/shared';
 import { Button, Input, Label, NativeSelect } from '@opshub/ui';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { send, useAction } from '@/lib/client';
+
+/** Edit the client's details and status. Deactivating keeps every project, task and report. */
+export function EditClientForm({
+  client,
+}: {
+  client: { id: string; companyName?: string | null; website?: string | null; market?: string; status?: ClientStatus };
+}) {
+  const { run, error, busy } = useAction();
+  const [open, setOpen] = useState(false);
+  const initial = { companyName: client.companyName ?? '', website: client.website ?? '', market: client.market ?? 'IN', status: client.status ?? 'ACTIVE' };
+  const [form, setForm] = useState(initial);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (form.status !== 'ACTIVE' && initial.status === 'ACTIVE' && !window.confirm(`Set this client to ${CLIENT_STATUS_LABELS[form.status]}? Its projects, tasks and history stay. No new work can start until it is active again.`)) return;
+    const ok = await run(() =>
+      send('PATCH', `/clients/${client.id}`, { companyName: form.companyName, website: form.website || null, market: form.market, status: form.status }),
+    );
+    if (ok) setOpen(false);
+  }
+
+  if (!open) {
+    return (
+      <Button variant="tertiary" onClick={() => setOpen(true)} data-testid="edit-client">
+        Edit client
+      </Button>
+    );
+  }
+  return (
+    <form onSubmit={submit} className="mt-2 grid gap-2 sm:grid-cols-2" data-testid="edit-client-form">
+      <Input aria-label="Company name" placeholder="Company name" required value={form.companyName} onChange={(e) => setForm({ ...form, companyName: e.target.value })} />
+      <Input aria-label="Website" placeholder="Website" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} />
+      <NativeSelect value={form.market} onChange={(e) => setForm({ ...form, market: e.target.value })} aria-label="Market">
+        {MARKETS.map((m) => (
+          <option key={m}>{m}</option>
+        ))}
+      </NativeSelect>
+      <NativeSelect value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as ClientStatus })} aria-label="Client status">
+        {CLIENT_STATUSES.map((s) => (
+          <option key={s} value={s}>
+            {CLIENT_STATUS_LABELS[s]}
+          </option>
+        ))}
+      </NativeSelect>
+      <div className="flex gap-2 sm:col-span-2">
+        <Button type="submit" disabled={busy}>
+          Save
+        </Button>
+        <Button type="button" variant="tertiary" onClick={() => { setForm(initial); setOpen(false); }}>
+          Cancel
+        </Button>
+      </div>
+      {error ? <p className="text-[14px] text-error sm:col-span-2">{error}</p> : null}
+    </form>
+  );
+}
 
 export function AddContactForm({ clientId }: { clientId: string }) {
   const { run, error, busy } = useAction();

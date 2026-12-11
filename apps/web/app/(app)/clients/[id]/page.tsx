@@ -1,10 +1,10 @@
-import { BILLING_REASON_LABELS, BILLING_STATUS_LABELS, CONTACT_ROLE_LABELS, DEPARTMENT_LABELS, type Client360View, type ContactRole, type MeView, type PackageView, type TeamView, type UserView } from '@opshub/shared';
+import { BILLING_REASON_LABELS, BILLING_STATUS_LABELS, CLIENT_STATUS_LABELS, CONTACT_ROLE_LABELS, DEPARTMENT_LABELS, type Client360View, type ContactRole, type MeView, type PackageView, type TeamView, type UserView } from '@opshub/shared';
 import { Card, Chip, Field, Label, Masked, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { HealthChip, PriorityChip, StatusChip } from '@/lib/chips';
 import { formatDate, formatMoney, isOverdue } from '@/lib/format';
-import { AddContactForm, StartProjectForm } from './client-forms';
+import { AddContactForm, EditClientForm, StartProjectForm } from './client-forms';
 import { CredentialsPanel } from './credentials-panel';
 import { ThreadRow } from '../../inbox/thread-row';
 
@@ -26,9 +26,15 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           <span className="flex flex-wrap items-center gap-2">
             {client.website ? <span className="font-mono text-[13px]">{client.website}</span> : null}
             {client.market ? <Chip>{client.market}</Chip> : null}
+            {client.status ? (
+              <Chip tone={client.status === 'ACTIVE' ? 'success' : 'warning'} data-testid="client-status">
+                {CLIENT_STATUS_LABELS[client.status]}
+              </Chip>
+            ) : null}
             <span>PM: {client.pmName}</span>
           </span>
         }
+        actions={canManage ? <EditClientForm client={client} /> : null}
       />
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -57,7 +63,10 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             ))}
             {data.projects.length === 0 ? <li className="py-3 text-muted">No projects yet.</li> : null}
           </ul>
-          {canManage ? <StartProjectForm clientId={client.id} packages={packages} teams={teams} /> : null}
+          {canManage && client.status === 'ACTIVE' ? <StartProjectForm clientId={client.id} packages={packages} teams={teams} /> : null}
+          {canManage && client.status && client.status !== 'ACTIVE' ? (
+            <p className="mt-4 text-[14px] text-muted">This client is {CLIENT_STATUS_LABELS[client.status].toLowerCase()}. Set it to Active to start new work.</p>
+          ) : null}
         </Card>
 
         <Card>

@@ -82,6 +82,7 @@ export class ProjectsService {
     if (!client) throw Errors.notFound('Client');
     const all = scopes.includes('ALL');
     if (!all && client.pmId !== v.userId) throw Errors.notFound('Client');
+    if (client.status !== 'ACTIVE') throw Errors.invalidState('This client is not active. Activate the client before starting new work.');
     const pmId = input.pmId ?? client.pmId;
     if (!all && pmId !== v.userId) throw Errors.forbidden('Only the Admin can assign a project to another PM');
     if (input.teamId) await this.assertTeam(input.teamId);
@@ -205,6 +206,8 @@ export class ProjectsService {
     const bad = input.targets.find((t) => !allowed.includes(t.department));
     if (bad) throw Errors.validation(`targets: ${source.department} cannot hand off to ${bad.department}`);
     for (const t of input.targets) if (t.teamId) await this.assertTeam(t.teamId);
+    const client = await this.prisma.client.findUniqueOrThrow({ where: { id: source.clientId }, select: { status: true } });
+    if (client.status !== 'ACTIVE') throw Errors.invalidState('This client is not active. Activate the client before starting new work.');
 
     await this.prisma.$transaction(async (tx) => {
       const attachments = await tx.attachment.findMany({ where: { projectId: source.id } });

@@ -30,6 +30,9 @@ enum Department {
   GOOGLE_ADS
   SOCIAL_MEDIA
   GRAPHIC_DESIGN
+  ADVANCED_SEO
+  META_ADS
+  CONTENT
 }
 
 enum StatusType {

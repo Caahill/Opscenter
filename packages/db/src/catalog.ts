@@ -90,6 +90,40 @@ export const PIPELINES: Record<Department, StageSeed[]> = {
     s('Revisions'),
     s('Final files delivered', 'DONE'),
   ],
+  ADVANCED_SEO: [
+    s('Access', 'WAITING_ON_CLIENT', {
+      checklist: [{ text: 'GA access' }, { text: 'GSC access' }, { text: 'GMB access' }, { text: 'Sitemap received' }],
+    }),
+    s('Keyword and competitor research', 'ACTIVE', { slaDays: 7 }),
+    s('Keywords approved by client', 'WAITING_ON_CLIENT'),
+    s('Baseline report', 'ACTIVE', { slaDays: 5 }),
+    s('Technical SEO audit', 'ACTIVE', { slaDays: 7 }),
+    s('Technical fixes', 'ACTIVE', { slaDays: 14 }),
+    s('Content and on-page plan', 'ACTIVE', { slaDays: 10 }),
+    s('On-page implementation', 'ACTIVE', { slaDays: 10 }),
+    cycle('Monthly cycle'),
+    s('Contract ended', 'DONE'),
+  ],
+  META_ADS: [
+    s('Audience and budget plan', 'ACTIVE', { slaDays: 5 }),
+    s('Strategy call'),
+    s('Business Manager and pixel setup', 'WAITING_ON_CLIENT', {
+      checklist: [{ text: 'Ad account access shared' }, { text: 'Pixel installed' }, { text: 'Events verified' }],
+    }),
+    s('Creatives and copy', 'ACTIVE', { slaDays: 5 }),
+    s('Campaign setup', 'ACTIVE', { checklist: [{ text: 'Budget approved by client' }] }),
+    cycle('Live optimisation'),
+    s('Contract ended', 'DONE'),
+  ],
+  CONTENT: [
+    s('Brief', 'NOT_STARTED'),
+    s('Research and outline', 'ACTIVE', { slaDays: 3 }),
+    s('Writing', 'ACTIVE', { slaDays: 5 }),
+    s('Internal review', 'ACTIVE', { slaDays: 1, checklist: [{ text: 'Grammar check' }, { text: 'Plagiarism check' }] }),
+    s('Client review', 'WAITING_ON_CLIENT'),
+    s('Revisions'),
+    s('Published or delivered', 'DONE'),
+  ],
 };
 
 export const PROJECT_TYPE_BY_DEPARTMENT: Record<Department, ProjectType> = {
@@ -102,6 +136,9 @@ export const PROJECT_TYPE_BY_DEPARTMENT: Record<Department, ProjectType> = {
   GOOGLE_ADS: 'RETAINER',
   SOCIAL_MEDIA: 'RETAINER',
   GRAPHIC_DESIGN: 'ONE_TIME',
+  ADVANCED_SEO: 'RETAINER',
+  META_ADS: 'RETAINER',
+  CONTENT: 'ONE_TIME',
 };
 
 interface Tpl {
@@ -233,6 +270,56 @@ export const PACKAGES: PackageSeed[] = [
       { title: 'Concepts (options)', stage: 'Concepts (options)', estimateH: 6, dueInDays: 3 },
       { title: 'Revisions', stage: 'Revisions', estimateH: 3, dueInDays: 6 },
       { title: 'Final files', stage: 'Final files delivered', estimateH: 1, dueInDays: 7 },
+    ],
+    cycleTasks: [],
+  },
+  {
+    department: 'ADVANCED_SEO',
+    name: 'Advanced SEO',
+    setupTasks: [
+      { title: 'Send welcome email', stage: 'Access', estimateH: 0.5, dueInDays: 1 },
+      { title: 'Get GA, GSC and GMB access', stage: 'Access', estimateH: 1, dueInDays: 3 },
+      { title: 'Keyword and competitor research', stage: 'Keyword and competitor research', estimateH: 10, dueInDays: 7 },
+      { title: 'Get client-approved keywords', stage: 'Keywords approved by client', estimateH: 1, dueInDays: 10 },
+      { title: 'Baseline report', type: 'REPORT', stage: 'Baseline report', estimateH: 4, dueInDays: 14 },
+      { title: 'Technical SEO audit', stage: 'Technical SEO audit', estimateH: 8, dueInDays: 18 },
+      { title: 'Technical fixes', type: 'FIX', stage: 'Technical fixes', estimateH: 12, dueInDays: 30 },
+      { title: 'Content and on-page plan', stage: 'Content and on-page plan', estimateH: 8, dueInDays: 30 },
+      { title: 'On-page implementation', stage: 'On-page implementation', estimateH: 10, dueInDays: 40 },
+    ],
+    cycleTasks: [
+      { title: 'Backlinks this month', estimateH: 20, dueInDays: 25 },
+      { title: 'Ranking report', type: 'REPORT', estimateH: 2, dueInDays: 14 },
+      { title: 'Technical health check', estimateH: 3, dueInDays: 20 },
+      { title: 'Monthly report', type: 'REPORT', estimateH: 3, dueInDays: 28 },
+    ],
+    monthlyHours: 45,
+  },
+  {
+    department: 'META_ADS',
+    name: 'Meta Ads Standard',
+    setupTasks: [
+      { title: 'Audience and budget plan', stage: 'Audience and budget plan', estimateH: 4, dueInDays: 5 },
+      { title: 'Strategy call', stage: 'Strategy call', estimateH: 1, dueInDays: 7 },
+      { title: 'Business Manager and pixel setup', stage: 'Business Manager and pixel setup', estimateH: 2, dueInDays: 9 },
+      { title: 'Ad creatives and copy', stage: 'Creatives and copy', estimateH: 6, dueInDays: 12 },
+      { title: 'Campaign setup', stage: 'Campaign setup', estimateH: 4, dueInDays: 14 },
+    ],
+    cycleTasks: [
+      { title: 'Live optimisation', estimateH: 8, dueInDays: 25 },
+      { title: 'New creatives', estimateH: 4, dueInDays: 15 },
+      { title: 'Monthly report', type: 'REPORT', estimateH: 2, dueInDays: 28 },
+    ],
+    monthlyHours: 14,
+  },
+  {
+    department: 'CONTENT',
+    name: 'Content request',
+    setupTasks: [
+      { title: 'Research and outline', stage: 'Research and outline', estimateH: 2, dueInDays: 3 },
+      { title: 'Write the draft', stage: 'Writing', estimateH: 4, dueInDays: 6 },
+      { title: 'Internal review', stage: 'Internal review', estimateH: 1, dueInDays: 7 },
+      { title: 'Revisions', stage: 'Revisions', estimateH: 2, dueInDays: 10 },
     ],
     cycleTasks: [],
   },

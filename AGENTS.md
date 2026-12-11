@@ -82,12 +82,12 @@ Run `pnpm lint && pnpm typecheck && pnpm test && pnpm test:masking` before you s
 
 ## Domain rules agents get wrong
 
-- **Departments are fixed enums** (PRE_SALES, ONBOARDING, WEB_DEV, AMC, SPEED_AUDIT, SEO, GOOGLE_ADS, SOCIAL_MEDIA, GRAPHIC_DESIGN). Stages are data, editable by Admin.
+- **Departments are fixed enums** (PRE_SALES, ONBOARDING, WEB_DEV, AMC, SPEED_AUDIT, SEO, ADVANCED_SEO, GOOGLE_ADS, META_ADS, SOCIAL_MEDIA, GRAPHIC_DESIGN, CONTENT). Stages are data, editable by Admin.
 - **Six status types only:** NOT_STARTED, ACTIVE, WAITING_ON_CLIENT, ON_HOLD, DONE, STOPPED. Do not add more. Stage names are free text but must never contain a person's name; owners are assignees.
 - **STOPPED needs a stop reason.** ON_HOLD and WAITING_ON_CLIENT pause SLA timers.
 - **Client is the top record.** One client, many projects (one per service). Never model a client as a task.
 - **Hand-off creates a new project** linked by `parentProjectId`. Never move or copy tasks between departments.
-- **Retainers (SEO, Google Ads, Social Media, AMC) generate monthly cycle tasks** from the package on `cycleDay`. Keyed by `projectId + cycleMonth` so reruns do not duplicate.
+- **Retainers (SEO, Advanced SEO, Google Ads, Meta Ads, Social Media, AMC) generate monthly cycle tasks** from the package on `cycleDay`. Keyed by `projectId + cycleMonth` so reruns do not duplicate.
 - **A confirmed billable task cannot close** until a billing request lists it.
 - **A PM sees unmasked data only on their own clients.** Holding the PM role is not enough.
 - **WhatsApp groups (Route A) are Phase 2 behind flag `wa_groups`.** Official API only: max 8 participants, groups created by Ops Hub. Never add unofficial WhatsApp Web automation.

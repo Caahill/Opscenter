@@ -22,7 +22,7 @@ import type { IncomingFile } from '../projects/projects.service';
 import { StorageService } from '../storage/storage.service';
 import { AckDto } from '../policy/dtos';
 import { InboxSettingsDto } from './dtos';
-import { whatsappTemplates } from './providers';
+import { requireConnected, whatsappTemplates } from './providers';
 import { InboxService } from './inbox.service';
 import { SearchService } from './search.service';
 import { SendService } from './send.service';
@@ -122,7 +122,9 @@ export class InboxController {
   @Requires('inbox.send')
   @UseInterceptors(FilesInterceptor('files', 10, { limits: uploadLimits(10) }))
   send(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Body() body: unknown, @UploadedFiles() files: IncomingFile[] | undefined) {
-    return this.sender.send(v, s, new ZodPipe(SendMessageInput).transform(fromForm(body)), files ?? []);
+    const input = new ZodPipe(SendMessageInput).transform(fromForm(body));
+    requireConnected(this.env, input.channel);
+    return this.sender.send(v, s, input, files ?? []);
   }
 
   /** Route B: a WhatsApp chat export (.txt or .zip) for one client. */

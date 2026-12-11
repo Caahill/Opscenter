@@ -1,4 +1,4 @@
-import { MARKETS, type ClientView, type MeView } from '@opshub/shared';
+import { CLIENT_STATUS_LABELS, MARKETS, type ClientView, type MeView } from '@opshub/shared';
 import { Button, Card, Chip, EmptyState, Input, NativeSelect, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { api } from '@/lib/api';
@@ -34,8 +34,8 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
         </NativeSelect>
         <NativeSelect name="status" defaultValue={status} wrapperClassName="w-auto" aria-label="Status">
           <option value="ACTIVE">Active</option>
-          <option value="PAUSED">Paused</option>
-          <option value="CHURNED">Churned</option>
+          <option value="PAUSED">On hold</option>
+          <option value="CHURNED">Inactive</option>
           <option value="all">All statuses</option>
         </NativeSelect>
         <Button variant="outline">Search</Button>
@@ -55,7 +55,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {c.market ? <Chip>{c.market}</Chip> : null}
-                {c.status && c.status !== 'ACTIVE' ? <Chip tone="warning">{c.status}</Chip> : null}
+                {c.status && c.status !== 'ACTIVE' ? <Chip tone="warning">{CLIENT_STATUS_LABELS[c.status]}</Chip> : null}
                 <Chip tone="muted">{plural(c.projectCount ?? 0, 'project')}</Chip>
                 <span className="text-[14px] text-muted">{c.pmName}</span>
               </div>

@@ -1,4 +1,4 @@
-import type { InboxView, MeView, ThreadListView } from '@opshub/shared';
+import type { InboxSettingsView, InboxView, MeView, ThreadListView } from '@opshub/shared';
 import { Card, Chip, EmptyState, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { api, isDevAuth } from '@/lib/api';
@@ -22,7 +22,12 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   // Only a real timestamp pages back; anything else (an old or hand-edited link) is ignored.
   const before = sp.before && !Number.isNaN(Date.parse(sp.before)) ? sp.before : undefined;
   const qs = new URLSearchParams({ view, ...(channel ? { channel } : {}), ...(before ? { before } : {}) });
-  const [me, list] = await Promise.all([api<MeView>('/me'), api<ThreadListView>(`/inbox/threads?${qs}`)]);
+  const [me, list, settings] = await Promise.all([
+    api<MeView>('/me'),
+    api<ThreadListView>(`/inbox/threads?${qs}`),
+    api<InboxSettingsView>('/inbox/settings').catch(() => null),
+  ]);
+  const notConnected = settings ? [settings.gmailMode !== 'live' ? 'Gmail' : null, settings.whatsappMode !== 'live' ? 'WhatsApp' : null].filter(Boolean) : [];
   const can = (p: string) => me.permissions.includes(p);
   // Undefined values are dropped here: URLSearchParams would turn them into the text "undefined".
   const href = (patch: Record<string, string | undefined>) => {
@@ -54,6 +59,15 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
           </>
         }
       />
+
+      {notConnected.length ? (
+        <Card className="mb-4" data-testid="inbox-not-connected">
+          <p className="text-[15px] font-semibold">{notConnected.join(' and ')} {notConnected.length > 1 ? 'are' : 'is'} not connected yet</p>
+          <p className="mt-1 text-[14px] text-muted">
+            New client messages will appear here once the Admin connects {notConnected.length > 1 ? 'them' : 'it'}. You can still import a WhatsApp chat export.
+          </p>
+        </Card>
+      ) : null}
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {VIEWS.filter((v) => !v.needs || can(v.needs)).map((v) => (

@@ -10,6 +10,7 @@ import {
 import type { Response } from 'express';
 import type { z } from 'zod';
 import { CurrentViewer, Requires } from '../auth/access.decorators';
+import { requireConnected } from './providers';
 import { Errors } from '../common/errors';
 import type { AuthedViewer } from '../common/request';
 import { ZodPipe } from '../common/zod.pipe';
@@ -43,6 +44,7 @@ export class MailboxesController {
   @Post()
   @Requires('mailbox.manage')
   create(@CurrentViewer() v: AuthedViewer, @Body(new ZodPipe(CreateMailboxInput)) body: CreateMailbox) {
+    requireConnected(this.env, 'EMAIL');
     return this.gmail.createFake(v, body);
   }
 

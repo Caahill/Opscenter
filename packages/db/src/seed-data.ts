@@ -32,6 +32,9 @@ export const SEED_TEAMS: Array<{ department: Department; name: string }> = [
   { department: 'GOOGLE_ADS', name: 'Google Ads' },
   { department: 'SOCIAL_MEDIA', name: 'Social Media' },
   { department: 'GRAPHIC_DESIGN', name: 'Graphic Design' },
+  { department: 'ADVANCED_SEO', name: 'Advanced SEO' },
+  { department: 'META_ADS', name: 'Meta Ads' },
+  { department: 'CONTENT', name: 'Content' },
 ];
 
 /**
