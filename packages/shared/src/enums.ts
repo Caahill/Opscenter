@@ -16,6 +16,9 @@ export const DEPARTMENTS = values(
   'GOOGLE_ADS',
   'SOCIAL_MEDIA',
   'GRAPHIC_DESIGN',
+  'ADVANCED_SEO',
+  'META_ADS',
+  'CONTENT',
 );
 export type Department = (typeof DEPARTMENTS)[number];
 
@@ -70,6 +73,8 @@ export type BillingStatus = (typeof BILLING_STATUSES)[number];
 
 export const CLIENT_STATUSES = values('ACTIVE', 'PAUSED', 'CHURNED');
 export type ClientStatus = (typeof CLIENT_STATUSES)[number];
+/** What staff see: Paused reads as On hold, Churned as Inactive. Deactivating never deletes data. */
+export const CLIENT_STATUS_LABELS: Record<ClientStatus, string> = { ACTIVE: 'Active', PAUSED: 'On hold', CHURNED: 'Inactive' };
 
 export const STOP_REASONS = values(
   'CLIENT_PAUSED',
@@ -101,6 +106,9 @@ export const DEPARTMENT_LABELS: Record<Department, string> = {
   GOOGLE_ADS: 'Google Ads',
   SOCIAL_MEDIA: 'Social Media',
   GRAPHIC_DESIGN: 'Graphic Design',
+  ADVANCED_SEO: 'Advanced SEO',
+  META_ADS: 'Meta Ads',
+  CONTENT: 'Content',
 };
 
 export const STATUS_LABELS: Record<StatusType, string> = {

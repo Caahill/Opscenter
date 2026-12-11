@@ -28,11 +28,11 @@ async function newProject(clientId: string, department: string, packageName?: st
 }
 
 describe('PRD 1.1 department boards', () => {
-  it('shows all 9 department pipelines with stages as columns', async () => {
+  it('shows all 12 department pipelines with stages as columns', async () => {
     const pipelines = await get('PM_OWN', '/api/v1/pipelines');
     expect(pipelines.status).toBe(200);
-    expect(new Set(pipelines.body.map((p: { department: string }) => p.department)).size).toBe(9);
-    for (const dept of ['PRE_SALES', 'ONBOARDING', 'WEB_DEV', 'AMC', 'SPEED_AUDIT', 'SEO', 'GOOGLE_ADS', 'SOCIAL_MEDIA', 'GRAPHIC_DESIGN']) {
+    expect(new Set(pipelines.body.map((p: { department: string }) => p.department)).size).toBe(12);
+    for (const dept of ['PRE_SALES', 'ONBOARDING', 'WEB_DEV', 'AMC', 'SPEED_AUDIT', 'SEO', 'ADVANCED_SEO', 'GOOGLE_ADS', 'META_ADS', 'SOCIAL_MEDIA', 'GRAPHIC_DESIGN', 'CONTENT']) {
       const board = await get('PM_OWN', `/api/v1/boards/${dept}`);
       expect(board.status, dept).toBe(200);
       expect(board.body.columns.length, dept).toBeGreaterThan(1);
@@ -96,6 +96,47 @@ describe('PRD 1.2 client 360', () => {
     expect(res.body.contacts.find((c: { label: string }) => c.label === 'Demo Co · Marketing contact').email).toBe('Demo Co · Marketing contact');
     expect(res.body.projects.every((p: Record<string, unknown>) => !('value' in p))).toBe(true);
     expect(res.body.openTasks.every((t: { assigneeName: string }) => t.assigneeName === 'Manoj Member')).toBe(true);
+  });
+});
+
+describe('client status (active, on hold, inactive)', () => {
+  it('an inactive client keeps its work, blocks new projects, and opens up again when reactivated', async () => {
+    const client = await newClient('Lifecycle');
+    const project = await newProject(client.id, 'SEO');
+    // Only the client's PM or the Admin may change the status.
+    expect((await patch('TEAM_MEMBER', `/api/v1/clients/${client.id}`, { status: 'CHURNED' })).status).toBe(403);
+    expect((await patch('PM_OTHER', `/api/v1/clients/${client.id}`, { status: 'CHURNED' })).status).toBe(404);
+    const off = await patch('PM_OWN', `/api/v1/clients/${client.id}`, { status: 'CHURNED' });
+    expect(off.status, JSON.stringify(off.body)).toBe(200);
+    expect(off.body.status).toBe('CHURNED');
+
+    // Out of the Active list, in the Inactive one; nothing deleted.
+    expect((await get('PM_OWN', '/api/v1/clients?status=ACTIVE')).body.map((c: { id: string }) => c.id)).not.toContain(client.id);
+    expect((await get('PM_OWN', '/api/v1/clients?status=CHURNED')).body.map((c: { id: string }) => c.id)).toContain(client.id);
+    expect((await get('PM_OWN', `/api/v1/projects/${project.id}`)).status).toBe(200);
+    const overview = await get('PM_OWN', `/api/v1/clients/${client.id}/overview`);
+    expect(overview.body.projects.map((p: { id: string }) => p.id)).toContain(project.id);
+
+    // No new work on an inactive or on-hold client, for the PM or the Admin.
+    for (const who of ['PM_OWN', 'ADMIN'] as const) {
+      const res = await post(who, '/api/v1/projects', { clientId: client.id, department: 'GOOGLE_ADS', packageId: null, startDate: '2026-11-02' });
+      expect(res.status, JSON.stringify(res.body)).toBe(422);
+    }
+    expect((await patch('ADMIN', `/api/v1/clients/${client.id}`, { status: 'PAUSED' })).status).toBe(200);
+    expect((await post('PM_OWN', '/api/v1/projects', { clientId: client.id, department: 'GOOGLE_ADS', packageId: null, startDate: '2026-11-02' })).status).toBe(422);
+
+    // Reactivated: the old project is still there and new work can start.
+    expect((await patch('PM_OWN', `/api/v1/clients/${client.id}`, { status: 'ACTIVE' })).status).toBe(200);
+    await newProject(client.id, 'META_ADS', 'Meta Ads Standard');
+    const after = await get('PM_OWN', `/api/v1/clients/${client.id}/overview`);
+    expect(after.body.projects.map((p: { id: string }) => p.id)).toContain(project.id);
+  });
+
+  it('the PM edits the client details', async () => {
+    const client = await newClient('Rename');
+    const res = await patch('PM_OWN', `/api/v1/clients/${client.id}`, { companyName: `Renamed ${RUN}`, market: 'AE' });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body).toMatchObject({ companyName: `Renamed ${RUN}`, market: 'AE' });
   });
 });
 

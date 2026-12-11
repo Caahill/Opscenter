@@ -100,6 +100,6 @@ export async function createProject(tx: Tx, actorId: string, input: NewProject) 
 /** Hand-off rules (PRD 1.3 and the client lifecycle). */
 export const HANDOFF_TARGETS: Partial<Record<Department, Department[]>> = {
   PRE_SALES: ['ONBOARDING'],
-  ONBOARDING: ['WEB_DEV', 'AMC', 'SPEED_AUDIT', 'SEO', 'GOOGLE_ADS', 'SOCIAL_MEDIA', 'GRAPHIC_DESIGN'],
+  ONBOARDING: ['WEB_DEV', 'AMC', 'SPEED_AUDIT', 'SEO', 'ADVANCED_SEO', 'GOOGLE_ADS', 'META_ADS', 'SOCIAL_MEDIA', 'GRAPHIC_DESIGN', 'CONTENT'],
   WEB_DEV: ['AMC'],
 };

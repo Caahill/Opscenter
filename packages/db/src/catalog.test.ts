@@ -3,8 +3,8 @@ import { PACKAGES, PIPELINES, PROJECT_TYPE_BY_DEPARTMENT } from './catalog';
 import { SEED_USERS } from './seed-data';
 
 describe('department catalog (PRD Department workflows)', () => {
-  it('has a pipeline for all 9 departments, each ending in a DONE stage', () => {
-    expect(Object.keys(PIPELINES)).toHaveLength(9);
+  it('has a pipeline for all 12 departments, each ending in a DONE stage', () => {
+    expect(Object.keys(PIPELINES)).toHaveLength(12);
     for (const stages of Object.values(PIPELINES)) {
       expect(stages.some((s) => s.statusType === 'DONE')).toBe(true);
       expect(new Set(stages.map((s) => s.name)).size).toBe(stages.length);

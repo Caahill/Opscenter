@@ -11,6 +11,7 @@ import {
   LiveWhatsAppClient,
   type GoogleOAuthConfig,
 } from '@opshub/integrations';
+import { Errors } from '../common/errors';
 import { ENV, type Env } from '../config/env';
 
 export const GMAIL = Symbol('GMAIL');
@@ -65,3 +66,13 @@ export const INTEGRATION_PROVIDERS: Provider[] = [
       env.AI_MODE === 'live' ? new LiveClassifier(env.ANTHROPIC_API_KEY!, { triage: env.AI_TRIAGE_MODEL, fallback: env.AI_FALLBACK_MODEL }) : new FakeClassifier(),
   },
 ];
+
+/**
+ * On a deployed site (NODE_ENV=production) a channel still in fake mode is simply not connected:
+ * nothing is pretended to be sent or added. Local development and tests keep the fakes.
+ */
+export function requireConnected(env: Env, channel: 'EMAIL' | 'WHATSAPP'): void {
+  if (env.NODE_ENV !== 'production') return;
+  if (channel === 'EMAIL' && env.GMAIL_MODE !== 'live') throw Errors.invalidState('Gmail is not connected yet. Ask the Admin to connect it.');
+  if (channel === 'WHATSAPP' && env.WHATSAPP_MODE !== 'live') throw Errors.invalidState('WhatsApp is not connected yet. Ask the Admin to connect it.');
+}
