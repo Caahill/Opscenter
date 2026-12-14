@@ -15,23 +15,14 @@ import {
   type TeamView,
   type UserView,
 } from '@opshub/shared';
-import { Card, CardTitle, Chip, EmptyState, PageHeader, type ChipTone } from '@opshub/ui';
+import { Card, CardTitle, Chip, EmptyState, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { api } from '@/lib/api';
-import { hrs } from '@/features/daily-log/hrs';
-import { AddPriority, AssignNext, CarryOver, ItemControls, type Opt } from './plan-controls';
-import { fmtDay } from './plan-format';
+import { PlanBoard } from './plan-board';
+import { CarryOver, type Opt } from './plan-controls';
+import { STATUS_LABEL as STATUS, flag, fmtDay, fmtShort } from './plan-format';
 
 const isDay = (s: string | undefined): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
-const STATUS: Record<string, string> = { NOT_STARTED: 'To do', ACTIVE: 'In progress', DONE: 'Done', WAITING_ON_CLIENT: 'Waiting on client', ON_HOLD: 'On hold', STOPPED: 'Stopped' };
-
-function flag(it: PlanItemView, over: boolean): { text: string; tone: ChipTone } | null {
-  if (it.state === 'done') return { text: it.minutes ? `Done · ${hrs(it.minutes)} in MIS` : 'Done', tone: 'success' };
-  if (it.state === 'wip') return { text: over ? 'Not finished' : it.minutes ? `In progress · ${hrs(it.minutes)} in MIS` : 'In progress', tone: over ? 'warning' : 'accent' };
-  if (it.state === 'missed') return { text: 'Not worked on · no MIS', tone: 'danger' };
-  return null;
-}
-
 function Counts({ items }: { items: PlanItemView[] }) {
   const n = (s: PlanItemView['state']) => items.filter((i) => i.state === s).length;
   const total = items.length;
@@ -49,37 +40,6 @@ function Counts({ items }: { items: PlanItemView[] }) {
         {n('missed') ? ` · ${n('missed')} not worked on` : ''}
       </span>
     </span>
-  );
-}
-
-function ItemCard({ it, days, over, editable, teams, people, webTeam, canAssign }: { it: PlanItemView; days: string[]; over: boolean; editable: boolean; teams: Opt[]; people: Opt[]; webTeam: Opt | null; canAssign: boolean }) {
-  const f = flag(it, over);
-  const done = it.statusType === 'DONE';
-  return (
-    <li className={`flex flex-col gap-2 rounded-xl border p-3 ${it.state === 'missed' ? 'border-error/40' : 'border-border'} ${done ? 'bg-surface-alt/50' : 'bg-canvas'}`} data-testid="plan-item">
-      <p className="truncate font-mono text-[11px] uppercase tracking-wide text-muted">{it.clientName ?? 'No client'}</p>
-      <p className={`text-[14px] font-medium leading-snug ${done ? 'text-muted line-through' : ''}`}>
-        {it.taskId ? (
-          <Link href={`/tasks/${it.taskId}`} className="hover:text-link">
-            {it.title}
-          </Link>
-        ) : (
-          it.title
-        )}
-      </p>
-      <div className="flex flex-wrap gap-1">
-        {!editable ? <Chip tone="muted">{STATUS[it.statusType] ?? it.statusType}</Chip> : null}
-        {f ? <Chip tone={f.tone}>{f.text}</Chip> : null}
-      </div>
-      {it.handoff ? (
-        <Link href={`/tasks/${it.handoff.taskId}`} className="text-[13px] text-link hover:underline">
-          → {it.handoff.toName} · {it.handoff.waiting ? 'in queue' : (STATUS[it.handoff.statusType] ?? it.handoff.statusType)}
-        </Link>
-      ) : editable && done && it.projectId && canAssign ? (
-        <AssignNext item={it} teams={teams} people={people} defaultTeamId={webTeam?.id ?? ''} defaultLabel={webTeam ? `Assign to ${webTeam.name.replace(/\s*team$/i, '')}` : 'Assign next step'} />
-      ) : null}
-      <ItemControls item={it} days={days} editable={editable} />
-    </li>
   );
 }
 
@@ -217,14 +177,16 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
     );
   }
 
-  const [plan, options, users, teams] = await Promise.all([
+  const nextWeek = ymd(addDays(dayDate(thisWeek), 7));
+  const [plan, options, users, teams, nowPlan, nextPlan] = await Promise.all([
     api<MyPlanView>(`/me/plan?week=${week}`),
     api<MisOptionsView>('/me/mis/options'),
     canAssign ? api<UserView[]>('/users').catch(() => [] as UserView[]) : Promise.resolve([] as UserView[]),
     canAssign ? api<TeamView[]>('/teams').catch(() => [] as TeamView[]) : Promise.resolve([] as TeamView[]),
+    week === thisWeek ? null : api<MyPlanView>(`/me/plan?week=${thisWeek}`).catch(() => null),
+    week === nextWeek ? null : api<MyPlanView>(`/me/plan?week=${nextWeek}`).catch(() => null),
   ]);
   const past = plan.lastDay < today;
-  const over = past;
   const people: Opt[] = users.filter((u) => u.active && u.id !== me.id).map((u) => ({ id: u.id, name: u.name })).sort((a, b) => a.name.localeCompare(b.name));
   const teamOpts: Opt[] = teams.map((t) => ({ id: t.id, name: t.name })).sort((a, b) => a.name.localeCompare(b.name));
   // Loop hands finished work to the Web team; a Web person hands it to anyone.
@@ -233,75 +195,139 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
   const done = plan.items.filter((i) => i.statusType === 'DONE').length;
   const pct = plan.items.length ? Math.round((done / plan.items.length) * 100) : 0;
   const clients = new Set(plan.items.map((i) => i.clientName).filter(Boolean)).size;
-  const daysPlanned = plan.days.filter((d) => plan.items.some((i) => i.day === d)).length;
-  const card = (it: PlanItemView) => <ItemCard key={it.id} it={it} days={plan.days} over={over} editable={!past} teams={teamOpts} people={people} webTeam={webTeam} canAssign={canAssign} />;
-  const anyDay = plan.items.filter((i) => !i.day);
+  const planned = (p: MyPlanView) => p.days.filter((d) => p.items.some((i) => i.day === d)).length;
+  const range = (p: MyPlanView) => `${fmtShort(p.weekOf)} - ${fmtShort(p.days[p.days.length - 1] ?? p.lastDay)}`;
+  const nowP = week === thisWeek ? plan : nowPlan;
+  const nextP = week === nextWeek ? plan : nextPlan;
+  const initials = me.name
+    .split(/\s+/)
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
+  const tab = (href: string, on: boolean, kicker: string, p: MyPlanView | null) => (
+    <Link
+      href={href}
+      aria-current={on ? 'page' : undefined}
+      className={`min-w-48 rounded-xl border px-4 py-2.5 ${on ? 'border-primary bg-primary text-on-primary' : 'border-border bg-canvas hover:bg-surface-alt'}`}
+    >
+      <span className={`block font-mono text-[11px] font-medium tracking-wide uppercase ${on ? 'opacity-80' : 'text-muted'}`}>{kicker}</span>
+      {p ? (
+        <>
+          <span className="block text-[16px] font-semibold">{range(p)}</span>
+          <span className={`block text-[12px] ${on ? 'opacity-80' : 'text-muted'}`}>{planned(p) ? `${planned(p)} of ${p.days.length} days planned` : 'Not planned yet'}</span>
+        </>
+      ) : null}
+    </Link>
+  );
 
   return (
     <div className="mx-auto max-w-[90rem]">
       {head}
-      {weekBar}
-
-      <div className="mb-4 grid gap-3 sm:grid-cols-4">
-        {[
-          [plan.items.length, plan.items.length === 1 ? 'priority' : 'priorities'],
-          [clients, clients === 1 ? 'client' : 'clients'],
-          [`${daysPlanned}/${plan.days.length}`, 'days planned'],
-          [`${pct}%`, `done (${done} of ${plan.items.length})`],
-        ].map(([n, l]) => (
-          <Card key={String(l)} className="p-4">
-            <p className="text-[24px] font-semibold tabular-nums">{n}</p>
-            <p className="text-[13px] text-muted">{l}</p>
-          </Card>
-        ))}
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        {tab(link({ week: thisWeek }), week === thisWeek, 'Now · this week', nowP)}
+        {tab(link({ week: nextWeek }), week === nextWeek, 'Plan ahead · next week', nextP)}
+        {week !== thisWeek && week !== nextWeek ? (
+          <span className="rounded-xl border border-primary bg-primary px-4 py-2.5 text-on-primary">
+            <span className="block font-mono text-[11px] font-medium tracking-wide uppercase opacity-80">Week of</span>
+            <span className="block text-[16px] font-semibold">{range(plan)}</span>
+          </span>
+        ) : null}
+        <form action="/weekly-plan" className="flex items-center gap-2 rounded-full border border-border bg-canvas px-3 py-1.5 text-[14px]">
+          <label htmlFor="pick-week" className="text-muted">
+            Pick a week
+          </label>
+          <input id="pick-week" name="week" type="date" defaultValue={week} className="bg-transparent text-[14px]" />
+          <button type="submit" className="font-medium hover:underline">
+            Go
+          </button>
+        </form>
+        <Link className="ml-auto text-[14px] text-link hover:underline" href={link({ week: prev })}>
+          ← Previous week
+        </Link>
       </div>
 
-      {plan.leftLastWeek || plan.dueNotPlanned ? (
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-link/30 bg-pale-blue px-4 py-3 text-[14px]">
-          {plan.leftLastWeek && !past ? (
-            <>
-              <span>
-                {plan.leftLastWeek} {plan.leftLastWeek === 1 ? 'priority' : 'priorities'} from last week not done.
-              </span>
-              <CarryOver weekOf={plan.weekOf} count={plan.leftLastWeek} />
-            </>
-          ) : null}
-          {plan.dueNotPlanned ? (
-            <Link href="/my-tasks" className="text-link hover:underline">
-              {plan.dueNotPlanned} of your tasks due by {fmtDay(plan.lastDay)} are not in this plan
-            </Link>
-          ) : null}
-        </div>
-      ) : null}
-
-      {!past ? (
-        <Card className="mb-6 p-5">
-          <CardTitle className="mb-3">Add a priority</CardTitle>
-          <AddPriority weekOf={plan.weekOf} days={plan.days} projects={options.projects ?? []} />
-        </Card>
-      ) : (
-        <p className="mb-4 text-[14px] text-muted">This week is over. You can look at it, but not change it.</p>
-      )}
-
-      <section aria-label="Your week" className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
-        {plan.days.map((d) => {
-          const list = plan.items.filter((i) => i.day === d);
-          return (
-            <div key={d} className={`flex flex-col gap-2 rounded-xl border p-2 ${d === today ? 'border-primary' : 'border-border'} bg-surface`} data-testid="plan-day">
-              <p className="flex items-baseline justify-between px-1 text-[14px] font-semibold">
-                <span>{d === today ? 'Today' : fmtDay(d)}</span>
-                {list.length ? <span className="text-[12px] font-normal text-muted">{list.length}</span> : null}
+      <Card className="p-4">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
+          <div className="flex items-center gap-3">
+            <span aria-hidden className="flex h-11 w-11 items-center justify-center rounded-full bg-primary text-[15px] font-semibold text-on-primary">
+              {initials}
+            </span>
+            <div>
+              <p className="text-[17px] font-semibold">
+                {me.name} <span className="font-normal text-muted">(you)</span>
               </p>
-              {list.length ? <ul className="flex flex-col gap-2">{list.map(card)}</ul> : <p className="px-1 py-4 text-center text-[13px] text-muted">Free day</p>}
+              <p className="text-[13px] text-muted">
+                {plan.items.length ? `${plan.items.length} ${plan.items.length === 1 ? 'priority' : 'priorities'} this week` : 'No plan yet for this week'}
+                {plan.dueNotPlanned ? (
+                  <>
+                    {' · '}
+                    <Link href="/my-tasks" className="text-link hover:underline">
+                      {plan.dueNotPlanned} assigned {plan.dueNotPlanned === 1 ? 'task' : 'tasks'} due this week not planned
+                    </Link>
+                  </>
+                ) : null}
+              </p>
             </div>
-          );
-        })}
-      </section>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              [plan.items.length, plan.items.length === 1 ? 'priority' : 'priorities'],
+              [clients, clients === 1 ? 'client' : 'clients'],
+              [`${planned(plan)}/${plan.days.length}`, 'days planned'],
+            ].map(([n, l]) => (
+              <span key={String(l)} className="min-w-20 rounded-lg border border-border bg-surface px-3 py-1.5 text-center">
+                <span className="block text-[18px] font-semibold tabular-nums">{n}</span>
+                <span className="block text-[12px] text-muted">{l}</span>
+              </span>
+            ))}
+            <span className="flex items-center gap-2 pl-1" aria-label={`${pct}% done`}>
+              <span aria-hidden className="relative h-11 w-11 rounded-full" style={{ background: `conic-gradient(var(--color-success) ${pct * 3.6}deg, var(--color-surface-alt) 0deg)` }}>
+                <span className="absolute inset-[5px] rounded-full bg-canvas" />
+              </span>
+              <span>
+                <span className="block text-[18px] font-semibold tabular-nums">{pct}%</span>
+                <span className="block text-[12px] text-muted">done</span>
+              </span>
+            </span>
+          </div>
+        </div>
 
-      <section aria-label="Any day this week" className="mt-4 rounded-xl border border-dashed border-border p-3">
-        <p className="mb-2 text-[14px] font-semibold">Any day this week</p>
-        {anyDay.length ? <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{anyDay.map(card)}</ul> : <p className="text-[13px] text-muted">Priorities without a day show here. They are due on {fmtDay(plan.lastDay)}.</p>}
-      </section>
+        {plan.leftLastWeek && !past ? (
+          <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface-alt px-4 py-2.5 text-[14px]">
+            <span>
+              {plan.leftLastWeek} {plan.leftLastWeek === 1 ? 'priority' : 'priorities'} from last week not done.
+            </span>
+            <CarryOver weekOf={plan.weekOf} count={plan.leftLastWeek} />
+          </div>
+        ) : null}
+
+        <p className="mb-3 text-[13px] text-muted">
+          {past ? (
+            'This week is over. You can look at it, but not change it.'
+          ) : (
+            <>
+              Use <b className="text-body">+ Add</b> under a day to plan work for it. <b className="text-body">Drag</b> a card to move it to another day, or click it to change it.
+            </>
+          )}
+        </p>
+
+        <PlanBoard
+          weekOf={plan.weekOf}
+          days={plan.days}
+          lastDay={plan.lastDay}
+          today={today}
+          items={plan.items}
+          editable={!past}
+          over={past}
+          projects={options.projects ?? []}
+          teams={teamOpts}
+          people={people}
+          webTeam={webTeam}
+          canAssign={canAssign}
+        />
+      </Card>
     </div>
   );
 }

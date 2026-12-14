@@ -132,6 +132,23 @@ describe('client status (active, on hold, inactive)', () => {
     expect(after.body.projects.map((p: { id: string }) => p.id)).toContain(project.id);
   });
 
+  it('only active clients are offered when logging work or assigning a task', async () => {
+    const client = await newClient('Picker');
+    const project = await newProject(client.id, 'SEO');
+    const offered = async () => {
+      const mis = (await get('PM_OWN', '/api/v1/me/mis/options')).body.projects.map((p: { id: string }) => p.id);
+      const assign = (await get('PM_OWN', '/api/v1/task-projects')).body.map((p: { id: string }) => p.id);
+      return { mis: mis.includes(project.id), assign: assign.includes(project.id) };
+    };
+    expect(await offered()).toEqual({ mis: true, assign: true });
+    for (const status of ['PAUSED', 'CHURNED'] as const) {
+      expect((await patch('PM_OWN', `/api/v1/clients/${client.id}`, { status })).status).toBe(200);
+      expect(await offered(), status).toEqual({ mis: false, assign: false });
+    }
+    expect((await patch('PM_OWN', `/api/v1/clients/${client.id}`, { status: 'ACTIVE' })).status).toBe(200);
+    expect(await offered()).toEqual({ mis: true, assign: true });
+  });
+
   it('the PM edits the client details', async () => {
     const client = await newClient('Rename');
     const res = await patch('PM_OWN', `/api/v1/clients/${client.id}`, { companyName: `Renamed ${RUN}`, market: 'AE' });

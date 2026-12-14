@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import { DeleteEntry, LeaveButtons } from './day-actions';
 import { hrs } from '@/features/daily-log/hrs';
+import { Icon } from '@/components/icons';
 import { LogWorkForm } from '@/features/daily-log/log-work-form';
 
 const STATE: Record<MisDayView['state'], { label: string; tone: ChipTone }> = {
@@ -66,17 +67,28 @@ export default async function DailyLogPage({ searchParams }: { searchParams: Pro
       />
 
       <Card className="mb-6 p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <CardTitle>Log your work</CardTitle>
-            <p className="text-[14px] text-muted">Add one line for each piece of work, with the time it took.</p>
+        <div className="mb-5 flex flex-wrap items-start justify-between gap-4 border-b border-border pb-5">
+          <div className="flex items-center gap-3">
+            <span aria-hidden className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary text-on-primary">
+              <Icon name="pencil" size={20} />
+            </span>
+            <div>
+              <CardTitle>Log your work</CardTitle>
+              <p className="text-[14px] text-muted">Add one line for each piece of work, with the time it took.</p>
+            </div>
           </div>
-          <div className="min-w-56" aria-label="Today's hours">
-            <p className="text-[14px]">
-              <span className="font-semibold tabular-nums">{hrs(now?.minutes ?? 0)}</span> of {hrs(target)} today
-              {now && target && now.minutes < target ? <span className="text-muted"> · {hrs(target - now.minutes)} left</span> : null}
-            </p>
-            <div className="mt-1 h-2 overflow-hidden rounded-full bg-surface-alt">
+          <div className="min-w-64 rounded-lg border border-border bg-surface-alt px-4 py-3" aria-label="Today's hours">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[14px] text-muted">
+                <span className="text-[22px] font-semibold text-body tabular-nums">{hrs(now?.minutes ?? 0)}</span> of {hrs(target)} today
+              </p>
+              {target && (now?.minutes ?? 0) < target ? (
+                <span className="rounded-full bg-warning/15 px-2.5 py-0.5 text-[12px] font-semibold text-warning">{hrs(target - (now?.minutes ?? 0))} left</span>
+              ) : target ? (
+                <span className="rounded-full bg-success/15 px-2.5 py-0.5 text-[12px] font-semibold text-success">Day complete</span>
+              ) : null}
+            </div>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-canvas">
               <div className={`h-full ${pct >= 100 ? 'bg-success' : 'bg-primary'}`} style={{ width: `${pct}%` }} />
             </div>
           </div>
