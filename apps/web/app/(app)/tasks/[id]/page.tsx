@@ -6,11 +6,10 @@ import { PriorityChip, StatusChip } from '@/components/chips';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { AttachmentList, UploadButton } from '@/features/attachments/attachments';
 import { MessageCard } from '@/features/inbox/message-card';
-import { ReplyBox } from '@/features/inbox/reply-box';
 import { threadHref } from '@/features/inbox/thread-row';
 import { BillableControls } from './billable-controls';
-import { Comments, SubtaskForm, TaskChecklist, TaskEditor, TaskQuickUpdate } from './task-controls';
-import { TaskEmailForm } from './task-email-form';
+import { TaskActivity } from './task-activity';
+import { SubtaskForm, TaskChecklist, TaskEditor, TaskQuickUpdate } from './task-controls';
 
 export default async function TaskPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -53,9 +52,21 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         }
       />
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(360px,440px)]">
+        <div className="min-w-0 space-y-4">
           <TaskQuickUpdate task={t} />
+
+          <Card>
+            <dl className="grid gap-x-8 sm:grid-cols-2">
+              <Field label="Type">{t.type ? TASK_TYPE_LABELS[t.type] : ''}</Field>
+              <Field label="Assignee">{t.assigneeName ?? 'Unassigned'}</Field>
+              <Field label="Due">{t.dueDate ? formatDate(t.dueDate) : 'None'}</Field>
+              <Field label="Estimate">{t.estimateH ? `${t.estimateH} h` : 'None'}</Field>
+              <Field label="Source">{t.source}</Field>
+              {t.cycleMonth ? <Field label="Cycle">{t.cycleMonth}</Field> : null}
+              {t.completedAt ? <Field label="Completed">{formatDateTime(t.completedAt, me.timezone)}</Field> : null}
+            </dl>
+          </Card>
 
           {t.sourceMessage ? (
             <section aria-label="Client message">
@@ -67,45 +78,6 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
               </div>
               <MessageCard m={t.sourceMessage} timezone={me.timezone} />
             </section>
-          ) : null}
-
-          {canReadMail ? (
-            <Card role="region" aria-label="Emails">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Label>Emails</Label>
-                {mailThreads.length ? <span className="text-[13px] text-muted">Client replies land here and in the Inbox.</span> : null}
-              </div>
-              <div className="mt-3 space-y-5">
-                {mailThreads.map((th) => {
-                  const last = th.messages.at(-1);
-                  return (
-                    <section key={th.threadKey} aria-label={`Email thread ${th.messages[0]?.subject ?? ''}`} className="space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-[15px] font-semibold">{th.messages[0]?.subject || 'No subject'}</h3>
-                        <Link href={threadHref(th.threadKey)} className="text-[13px] text-link">
-                          Open in Inbox
-                        </Link>
-                      </div>
-                      {th.messages.map((m) => (
-                        <MessageCard key={m.id} m={m} timezone={me.timezone} />
-                      ))}
-                      {canSendMail && last ? <ReplyBox thread={th} replyTo={last} contacts={(contacts ?? []).filter((c) => c.email !== null)} mailboxes={mailboxes ?? []} templates={[]} /> : null}
-                    </section>
-                  );
-                })}
-                {!mailThreads.length ? <p className="text-[14px] text-muted">No emails on this task yet.</p> : null}
-                {canSendMail ? (
-                  <TaskEmailForm
-                    taskId={t.id}
-                    projectId={t.projectId ?? null}
-                    clientId={t.clientId!}
-                    subject={`${t.clientName ? `${t.clientName}: ` : ''}${t.title ?? ''}`.slice(0, 250)}
-                    contacts={contacts ?? []}
-                    mailboxes={mailboxes ?? []}
-                  />
-                ) : null}
-              </div>
-            </Card>
           ) : null}
 
           {t.description ? (
@@ -138,26 +110,6 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
             {t.statusType !== 'DONE' && t.statusType !== 'STOPPED' ? <SubtaskForm task={t} /> : null}
           </Card>
 
-          <Card>
-            <Label>Comments</Label>
-            <Comments taskId={t.id} comments={t.comments ?? []} timezone={me.timezone} />
-          </Card>
-        </div>
-
-        <div className="space-y-4">
-          <Card>
-            <Label>Details</Label>
-            <dl className="mt-3">
-              <Field label="Type">{t.type ? TASK_TYPE_LABELS[t.type] : ''}</Field>
-              <Field label="Assignee">{t.assigneeName ?? 'Unassigned'}</Field>
-              <Field label="Due">{t.dueDate ? formatDate(t.dueDate) : 'None'}</Field>
-              <Field label="Estimate">{t.estimateH ? `${t.estimateH} h` : 'None'}</Field>
-              <Field label="Source">{t.source}</Field>
-              {t.cycleMonth ? <Field label="Cycle">{t.cycleMonth}</Field> : null}
-              {t.completedAt ? <Field label="Completed">{formatDateTime(t.completedAt, me.timezone)}</Field> : null}
-            </dl>
-          </Card>
-
           {editAll ? <TaskEditor task={t} users={users} /> : null}
 
           <BillableControls task={t} canDecide={canDecideBillable} />
@@ -184,6 +136,20 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
             </Card>
           ) : null}
         </div>
+
+        <TaskActivity
+          taskId={t.id}
+          projectId={t.projectId ?? null}
+          clientId={t.clientId ?? null}
+          subject={`${t.clientName ? `${t.clientName}: ` : ''}${t.title ?? ''}`.slice(0, 250)}
+          comments={t.comments ?? []}
+          threads={mailThreads}
+          contacts={contacts ?? []}
+          mailboxes={mailboxes ?? []}
+          timezone={me.timezone}
+          canEmail={canSendMail}
+          showEmails={canReadMail}
+        />
       </div>
     </>
   );
