@@ -13,7 +13,7 @@ import {
 } from '@opshub/shared';
 import { Button, Card, Checkbox, Input, Label, NativeSelect, Textarea } from '@opshub/ui';
 import { useState, type FormEvent } from 'react';
-import { CapacityWarning } from '@/lib/capacity-warning';
+import { CapacityWarning } from '@/features/capacity/capacity-warning';
 import { send, useAction } from '@/lib/client';
 import { formatDateTime } from '@/lib/format';
 

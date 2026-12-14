@@ -3,7 +3,7 @@
 import { addDays, dayDate, isWorkingDay, todayIn, ymd, type MeView, type MisPersonView, type TeamView, type WorkLogView } from '@opshub/shared';
 import { Card, CardTitle, Chip, EmptyState, NativeSelect, PageHeader, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
 import { api } from '@/lib/api';
-import { hrs } from '../daily-log/hrs';
+import { hrs } from '@/features/daily-log/hrs';
 
 const PERIODS = [
   ['today', 'Today'],

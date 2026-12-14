@@ -5,8 +5,8 @@ import { Card, CardTitle, Chip, EmptyState, PageHeader, type ChipTone } from '@o
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { DeleteEntry, LeaveButtons } from './day-actions';
-import { hrs } from './hrs';
-import { LogWorkForm } from './log-work-form';
+import { hrs } from '@/features/daily-log/hrs';
+import { LogWorkForm } from '@/features/daily-log/log-work-form';
 
 const STATE: Record<MisDayView['state'], { label: string; tone: ChipTone }> = {
   filled: { label: 'Filled', tone: 'success' },

@@ -3,7 +3,7 @@ import { taskDay, type LeaveCandidateView, type TaskView } from '@opshub/shared'
 import { Button, Card, Label, NativeSelect } from '@opshub/ui';
 import Link from 'next/link';
 import { useState } from 'react';
-import { PriorityChip } from '@/lib/chips';
+import { PriorityChip } from '@/components/chips';
 import { send, useAction } from '@/lib/client';
 import { formatDay, hours } from '@/lib/format';
 

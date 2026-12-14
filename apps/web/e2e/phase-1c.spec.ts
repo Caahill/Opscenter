@@ -1,7 +1,8 @@
 // Phase 1C acceptance criteria (docs/06_Build_Plan.md, PRD 1.6 and 3.1 to 3.3). Each run adds two
-// SEO team members of its own and works in next week; afterwards it closes its tasks and
+// SEO team members of its own and works in the next week with no office holiday; afterwards it closes its tasks and
 // deactivates them, so reruns on the e2e database start from the same picture.
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { SEED_HOLIDAYS } from '../../../packages/db/src/seed-data';
 import { apiAs, createClient, createProject, RUN, signIn } from './helpers';
 
 const HR = 'hr@dev.local';
@@ -11,10 +12,14 @@ const ADMIN = 'admin@dev.local';
 const NAME = `E2E Member ${RUN}`;
 const HELPER = `E2E Helper ${RUN}`;
 
-// Next week, Monday first, in UTC dates (the API stores date-only values at UTC midnight).
+// The first week from next week on with no seeded office holiday, Monday first, in UTC dates (the
+// API stores date-only values at UTC midnight). A holiday would change the expected hours.
 const now = new Date();
-const monday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - ((now.getUTCDay() + 6) % 7) + 7));
-const day = (n: number) => new Date(monday.getTime() + n * 86_400_000).toISOString().slice(0, 10);
+const HOLIDAYS = new Set(SEED_HOLIDAYS.map((h) => h.date));
+let monday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - ((now.getUTCDay() + 6) % 7) + 7));
+const dayOf = (from: Date, n: number) => new Date(from.getTime() + n * 86_400_000).toISOString().slice(0, 10);
+while ([0, 1, 2, 3, 4, 5, 6].some((n) => HOLIDAYS.has(dayOf(monday, n)))) monday = new Date(monday.getTime() + 7 * 86_400_000);
+const day = (n: number) => dayOf(monday, n);
 function isoWeek(d: Date): string {
   const thursday = new Date(d.getTime() + 3 * 86_400_000);
   const jan1 = Date.UTC(thursday.getUTCFullYear(), 0, 1);

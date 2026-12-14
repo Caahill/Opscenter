@@ -15,7 +15,7 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
 import { AssignTaskDialog, type ProjectOption } from './assign-task-dialog';
-import { MisPromptHost } from '../daily-log/mis-prompt';
+import { MisPromptHost } from '@/features/daily-log/mis-prompt';
 import { TaskCard, type MyTab, type Option } from './task-card';
 
 const TABS: Array<{ id: MyTab; label: string }> = [

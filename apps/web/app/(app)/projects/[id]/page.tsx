@@ -2,9 +2,9 @@ import { DEPARTMENT_LABELS, STOP_REASON_LABELS, type BillingRequestView, type Me
 import { Card, Chip, Field, Label, Masked, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { api, apiIfAllowed } from '@/lib/api';
-import { HealthChip, StatusChip } from '@/lib/chips';
+import { HealthChip, StatusChip } from '@/components/chips';
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
-import { Attachments } from './attachments';
+import { Attachments } from '@/features/attachments/attachments';
 import { BillingCard } from './billing-card';
 import { HandoffForm, StageChecklist, StageStepper, StatusControls } from './project-controls';
 import { ProjectTasks } from './project-tasks';

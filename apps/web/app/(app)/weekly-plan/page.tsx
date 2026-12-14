@@ -18,7 +18,7 @@ import {
 import { Card, CardTitle, Chip, EmptyState, PageHeader, type ChipTone } from '@opshub/ui';
 import Link from 'next/link';
 import { api } from '@/lib/api';
-import { hrs } from '../daily-log/hrs';
+import { hrs } from '@/features/daily-log/hrs';
 import { AddPriority, AssignNext, CarryOver, ItemControls, type Opt } from './plan-controls';
 import { fmtDay } from './plan-format';
 

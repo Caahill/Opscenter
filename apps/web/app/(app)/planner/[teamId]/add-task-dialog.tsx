@@ -4,7 +4,7 @@
 import { PRIORITIES, PRIORITY_LABELS, type Priority } from '@opshub/shared';
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, FieldLabel, Input, NativeSelect } from '@opshub/ui';
 import { useState, type FormEvent } from 'react';
-import { CapacityWarning } from '@/lib/capacity-warning';
+import { CapacityWarning } from '@/features/capacity/capacity-warning';
 import { send, useAction } from '@/lib/client';
 import { formatDay } from '@/lib/format';
 

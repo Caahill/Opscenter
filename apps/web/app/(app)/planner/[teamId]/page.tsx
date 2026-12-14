@@ -2,7 +2,7 @@ import type { BoardView, PlannerView } from '@opshub/shared';
 import { Chip, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { api, getMe } from '@/lib/api';
-import { AutoRefresh } from '@/lib/auto-refresh';
+import { AutoRefresh } from '@/components/auto-refresh';
 import { formatWeek } from '@/lib/format';
 import { AddTaskDialog, type PlannerProjectOption } from './add-task-dialog';
 import { PlannerBoard } from './planner-board';

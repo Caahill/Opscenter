@@ -23,8 +23,8 @@ import { Card, Label, Table, TableBody, TableCell, TableHead, TableHeader, Table
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { formatDate, formatDay, formatLeave, formatMoney, hours } from '@/lib/format';
-import { LoadBar } from '@/lib/load-bar';
-import { ThreadRow } from './inbox/thread-row';
+import { LoadBar } from '@/features/capacity/load-bar';
+import { ThreadRow } from '@/features/inbox/thread-row';
 
 function Section({ title, children, testId }: { title: string; children: ReactNode; testId?: string }) {
   return (

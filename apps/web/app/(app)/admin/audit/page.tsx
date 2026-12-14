@@ -3,7 +3,7 @@ import { Card, Chip, PageHeader, Table, TableBody, TableCell, TableHead, TableHe
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { formatDateTime, plural } from '@/lib/format';
-import { NoAccess } from '../no-access';
+import { NoAccess } from '@/components/no-access';
 
 const TONE: Record<string, 'accent' | 'warning' | 'success' | 'neutral' | 'danger'> = {
   VIEW_UNMASKED: 'accent',

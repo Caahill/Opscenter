@@ -1,7 +1,7 @@
 import type { InboxSettingsView, MailboxView, MeView, UserView } from '@opshub/shared';
 import { PageHeader } from '@opshub/ui';
 import { api } from '@/lib/api';
-import { NoAccess } from '../no-access';
+import { NoAccess } from '@/components/no-access';
 import { MailboxesAdmin } from './mailboxes-admin';
 
 /** PRD 2.1, OQ6: shared mailboxes (support@, development@) and each PM's own mailbox. */

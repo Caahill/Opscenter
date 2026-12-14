@@ -2,11 +2,11 @@ import { DEPARTMENT_LABELS, TASK_TYPE_LABELS, type MeView, type ProjectDetailVie
 import { Card, Field, Label, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { api, apiIfAllowed } from '@/lib/api';
-import { PriorityChip, StatusChip } from '@/lib/chips';
+import { PriorityChip, StatusChip } from '@/components/chips';
 import { formatDate, formatDateTime } from '@/lib/format';
-import { AttachmentList, UploadButton } from '../../projects/[id]/attachments';
-import { MessageCard } from '../../inbox/message-card';
-import { threadHref } from '../../inbox/thread-row';
+import { AttachmentList, UploadButton } from '@/features/attachments/attachments';
+import { MessageCard } from '@/features/inbox/message-card';
+import { threadHref } from '@/features/inbox/thread-row';
 import { BillableControls } from './billable-controls';
 import { Comments, SubtaskForm, TaskChecklist, TaskEditor, TaskQuickUpdate } from './task-controls';
 

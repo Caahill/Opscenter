@@ -10,7 +10,7 @@ import type { MeView, MyNudgesView, NudgeTaskView } from '@opshub/shared';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { getJson } from '@/lib/client';
-import { hrs } from './daily-log/hrs';
+import { hrs } from '@/features/daily-log/hrs';
 
 interface Line {
   text: string;

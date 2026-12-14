@@ -1,4 +1,4 @@
-import { NoAccess } from '../admin/no-access';
+import { NoAccess } from '@/components/no-access';
 
 export default function NoAccessPage() {
   return <NoAccess title="No access" />;

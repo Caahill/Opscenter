@@ -2,9 +2,9 @@ import { DEPARTMENT_LABELS, shiftWeek, type CapacityView } from '@opshub/shared'
 import { Card, Chip, Label, PageHeader, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
 import Link from 'next/link';
 import { api, getMe } from '@/lib/api';
-import { AutoRefresh } from '@/lib/auto-refresh';
+import { AutoRefresh } from '@/components/auto-refresh';
 import { formatWeek, hours } from '@/lib/format';
-import { LoadBar as Bar } from '@/lib/load-bar';
+import { LoadBar as Bar } from '@/features/capacity/load-bar';
 
 /** PRD 3.3: per member and per team, assigned estimate hours against available hours for a week. */
 export default async function CapacityPage({ searchParams }: { searchParams: Promise<{ week?: string }> }) {

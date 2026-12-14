@@ -3,9 +3,9 @@ import { PageHeader } from '@opshub/ui';
 import { api, getMe } from '@/lib/api';
 import { tipsFor } from '@/lib/guide';
 import { LiveRefresh } from '@/lib/realtime';
-import { GettingStarted } from './getting-started';
-import { OutToday } from './out-today';
-import { AccountsDashboard, AdminDashboard, HrDashboard, MeDashboard, PmDashboard, TlDashboard } from './dashboards';
+import { GettingStarted } from '@/features/home/getting-started';
+import { OutToday } from '@/features/home/out-today';
+import { AccountsDashboard, AdminDashboard, HrDashboard, MeDashboard, PmDashboard, TlDashboard } from '@/features/home/dashboards';
 
 /** Which dashboards each role sees on Home (PRD 6.2). Everyone with tasks also sees their own work. */
 const BY_ROLE: Partial<Record<Role, 'admin' | 'pm' | 'tl' | 'accounts' | 'hr'>> = { ADMIN: 'admin', PM: 'pm', TEAM_LEADER: 'tl', ACCOUNTS: 'accounts', HR: 'hr' };

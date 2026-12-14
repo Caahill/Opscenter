@@ -3,7 +3,7 @@
 // does not block the assignment.
 import { isoWeekOf, todayIn, DEFAULT_TIMEZONE, type CapacityView } from '@opshub/shared';
 import { useEffect, useState } from 'react';
-import { getJson } from './client';
+import { getJson } from '@/lib/client';
 
 export function useCapacityWarning(assigneeId: string | null | undefined, day: string | null | undefined): string | null {
   const [warning, setWarning] = useState<string | null>(null);

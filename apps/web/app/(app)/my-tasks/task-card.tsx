@@ -5,9 +5,9 @@
 import { dueLabel, STATUS_LABELS, STATUS_TYPES, type StatusType, type TaskView } from '@opshub/shared';
 import { Button, Chip, NativeSelect } from '@opshub/ui';
 import Link from 'next/link';
-import { PriorityChip } from '@/lib/chips';
+import { PriorityChip } from '@/components/chips';
 import { send, useAction } from '@/lib/client';
-import { useMisPrompt } from '../daily-log/mis-prompt';
+import { useMisPrompt } from '@/features/daily-log/mis-prompt';
 
 export type MyTab = 'todo' | 'queue' | 'assigned' | 'done';
 export interface Option {

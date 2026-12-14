@@ -3,7 +3,7 @@ import type { BoardView, ProjectView } from '@opshub/shared';
 import Link from 'next/link';
 import { useConfirm } from '@opshub/ui';
 import { useState } from 'react';
-import { HealthChip, StatusChip } from '@/lib/chips';
+import { HealthChip, StatusChip } from '@/components/chips';
 import { send, SendError, useAction } from '@/lib/client';
 
 function ProjectCard({ p, canMove, onDragStart }: { p: ProjectView; canMove: boolean; onDragStart: () => void }) {

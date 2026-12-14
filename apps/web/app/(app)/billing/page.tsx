@@ -3,7 +3,7 @@ import { Card, Chip, EmptyState, Masked, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { api } from '@/lib/api';
-import { AutoRefresh } from '@/lib/auto-refresh';
+import { AutoRefresh } from '@/components/auto-refresh';
 import { formatDate, formatMoney, plural } from '@/lib/format';
 import { RenewalActions } from './renewal-actions';
 

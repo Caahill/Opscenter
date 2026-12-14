@@ -4,7 +4,7 @@ import { Button, Card, NativeSelect } from '@opshub/ui';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { getJson, sendForm, useAction } from '@/lib/client';
-import { threadHref } from '../thread-row';
+import { threadHref } from '@/features/inbox/thread-row';
 
 export function ImportForm({ clients }: { clients: ClientView[] }) {
   const { run, error, busy } = useAction();

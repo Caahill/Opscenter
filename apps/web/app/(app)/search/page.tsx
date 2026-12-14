@@ -2,8 +2,8 @@ import { CHANNELS, type MeView, type SearchResultsView } from '@opshub/shared';
 import { Button, Card, EmptyState, Input, Label, NativeSelect, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { api } from '@/lib/api';
-import { PriorityChip, StatusChip } from '@/lib/chips';
-import { ThreadRow } from '../inbox/thread-row';
+import { PriorityChip, StatusChip } from '@/components/chips';
+import { ThreadRow } from '@/features/inbox/thread-row';
 
 /** PRD 2.2: find any message by client and keyword; also tasks and clients. Results follow your access. */
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string; channel?: string; from?: string; to?: string }> }) {

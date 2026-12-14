@@ -4,7 +4,7 @@
 import { DEPARTMENT_LABELS, PRIORITIES, PRIORITY_LABELS, STATUS_LABELS, STATUS_TYPES, type Priority, type StatusType, type TaskView } from '@opshub/shared';
 import { Input, NativeSelect } from '@opshub/ui';
 import Link from 'next/link';
-import { PriorityChip } from '@/lib/chips';
+import { PriorityChip } from '@/components/chips';
 import { send, useAction } from '@/lib/client';
 import { formatDate, plural } from '@/lib/format';
 

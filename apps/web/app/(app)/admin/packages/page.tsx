@@ -1,7 +1,7 @@
 import { DEPARTMENT_LABELS, type MeView, type PackageView, type PipelineView } from '@opshub/shared';
 import { PageHeader } from '@opshub/ui';
 import { api } from '@/lib/api';
-import { NoAccess } from '../no-access';
+import { NoAccess } from '@/components/no-access';
 import { NewPackage, PackageEditor } from './package-editor';
 
 export default async function PackagesPage() {

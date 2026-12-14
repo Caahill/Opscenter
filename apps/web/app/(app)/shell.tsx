@@ -18,9 +18,9 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { send } from '@/lib/client';
-import { Icon, type IconName } from '@/lib/icons';
+import { Icon, type IconName } from '@/components/icons';
 import { LiveRefresh, useRealtime } from '@/lib/realtime';
-import { Reminders } from './reminders';
+import { Reminders } from '@/features/home/reminders';
 
 interface NavItem {
   href: string;

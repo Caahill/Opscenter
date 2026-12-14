@@ -5,7 +5,7 @@ import type { MisOptionsView } from '@opshub/shared';
 import { Button, FieldLabel, Input, NativeSelect } from '@opshub/ui';
 import { useMemo, useState, type FormEvent } from 'react';
 import { send, useAction } from '@/lib/client';
-import { hrs } from './hrs';
+import { hrs } from '@/features/daily-log/hrs';
 
 export type LogStatus = 'NOT_STARTED' | 'ACTIVE' | 'DONE';
 export interface LogDefaults {

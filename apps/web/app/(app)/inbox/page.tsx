@@ -2,10 +2,10 @@ import type { InboxSettingsView, InboxView, MeView, ThreadListView } from '@opsh
 import { Card, Chip, EmptyState, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { api, isDevAuth } from '@/lib/api';
-import { AutoRefresh } from '@/lib/auto-refresh';
+import { AutoRefresh } from '@/components/auto-refresh';
 import { LiveRefresh } from '@/lib/realtime';
 import { SimulatePanel } from './simulate-panel';
-import { ThreadRow } from './thread-row';
+import { ThreadRow } from '@/features/inbox/thread-row';
 
 const VIEWS: Array<{ key: InboxView; label: string; needs?: string }> = [
   { key: 'all', label: 'All' },

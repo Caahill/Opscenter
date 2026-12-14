@@ -6,7 +6,7 @@ import type { MisOptionsView, WorkLogView } from '@opshub/shared';
 import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@opshub/ui';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import { getJson } from '@/lib/client';
-import { LogWorkForm, type LogStatus } from './log-work-form';
+import { LogWorkForm, type LogStatus } from '@/features/daily-log/log-work-form';
 
 interface Ask {
   taskId: string;

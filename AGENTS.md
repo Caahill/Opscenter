@@ -35,6 +35,10 @@ These protect client data. Breaking one is a blocking defect regardless of anyth
 
 ```
 apps/web        Next.js UI. No business rules, no permission decisions.
+                  app/         routes only (pages plus components used by that one route)
+                  features/    code shared by more than one route, by domain (inbox, daily-log, home, ...)
+                  components/  generic UI with no domain logic (chips, icons, no-access)
+                  lib/         API client, formatting, realtime, staging gate
 apps/api        NestJS REST + Socket.IO. Guards, Policy Serializer, webhooks.
 apps/worker     BullMQ jobs (gmail.sync, wa.ingest, triage.classify, cycle.generate, ...)
 packages/db     Prisma schema, migrations, seed

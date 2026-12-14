@@ -27,7 +27,7 @@ import {
 import { Button, Checkbox, Chip, Input, NativeSelect, Textarea } from '@opshub/ui';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { CapacityWarning } from '@/lib/capacity-warning';
+import { CapacityWarning } from '@/features/capacity/capacity-warning';
 import { send, sendForm, SendError, useAction } from '@/lib/client';
 
 const PRIMARY: Record<TriageAction, string> = {
