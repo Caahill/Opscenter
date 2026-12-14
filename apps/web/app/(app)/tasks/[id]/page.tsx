@@ -1,4 +1,4 @@
-import { DEPARTMENT_LABELS, TASK_TYPE_LABELS, type MeView, type ProjectDetailView, type TaskDetailView, type UserView } from '@opshub/shared';
+import { DEPARTMENT_LABELS, TASK_TYPE_LABELS, type ContactView, type MailboxView, type MeView, type ProjectDetailView, type TaskDetailView, type ThreadListView, type ThreadView, type UserView } from '@opshub/shared';
 import { Card, Field, Label, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { api, apiIfAllowed } from '@/lib/api';
@@ -6,9 +6,11 @@ import { PriorityChip, StatusChip } from '@/components/chips';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { AttachmentList, UploadButton } from '@/features/attachments/attachments';
 import { MessageCard } from '@/features/inbox/message-card';
+import { ReplyBox } from '@/features/inbox/reply-box';
 import { threadHref } from '@/features/inbox/thread-row';
 import { BillableControls } from './billable-controls';
 import { Comments, SubtaskForm, TaskChecklist, TaskEditor, TaskQuickUpdate } from './task-controls';
+import { TaskEmailForm } from './task-email-form';
 
 export default async function TaskPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -18,6 +20,18 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   // Only the client's PM (or Admin) confirms billable work; the API checks it again.
   const project = me.permissions.includes('project.manage') ? await apiIfAllowed<ProjectDetailView>(`/projects/${t.projectId}`) : null;
   const canDecideBillable = me.roles.includes('ADMIN') || (project?.pmId !== undefined && project.pmId === me.id);
+
+  // Emails on this task (like ClickUp's Email tab): its threads, a reply box, and a new email form.
+  const canReadMail = me.permissions.includes('inbox.read');
+  const canSendMail = me.permissions.includes('inbox.send') && Boolean(t.clientId);
+  const [mailList, mailboxes, contacts] = await Promise.all([
+    canReadMail ? apiIfAllowed<ThreadListView>(`/inbox/threads?taskId=${t.id}&channel=EMAIL&limit=5`) : null,
+    canSendMail ? apiIfAllowed<MailboxView[]>('/mailboxes') : null,
+    canSendMail ? apiIfAllowed<ContactView[]>(`/clients/${t.clientId}/contacts`) : null,
+  ]);
+  const mailThreads = (await Promise.all((mailList?.threads ?? []).slice(0, 3).map((th) => apiIfAllowed<ThreadView>(`/inbox/threads/${encodeURIComponent(th.threadKey)}`)))).filter(
+    (th): th is ThreadView => th !== null,
+  );
 
   return (
     <>
@@ -53,6 +67,45 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
               </div>
               <MessageCard m={t.sourceMessage} timezone={me.timezone} />
             </section>
+          ) : null}
+
+          {canReadMail ? (
+            <Card role="region" aria-label="Emails">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label>Emails</Label>
+                {mailThreads.length ? <span className="text-[13px] text-muted">Client replies land here and in the Inbox.</span> : null}
+              </div>
+              <div className="mt-3 space-y-5">
+                {mailThreads.map((th) => {
+                  const last = th.messages.at(-1);
+                  return (
+                    <section key={th.threadKey} aria-label={`Email thread ${th.messages[0]?.subject ?? ''}`} className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-[15px] font-semibold">{th.messages[0]?.subject || 'No subject'}</h3>
+                        <Link href={threadHref(th.threadKey)} className="text-[13px] text-link">
+                          Open in Inbox
+                        </Link>
+                      </div>
+                      {th.messages.map((m) => (
+                        <MessageCard key={m.id} m={m} timezone={me.timezone} />
+                      ))}
+                      {canSendMail && last ? <ReplyBox thread={th} replyTo={last} contacts={(contacts ?? []).filter((c) => c.email !== null)} mailboxes={mailboxes ?? []} templates={[]} /> : null}
+                    </section>
+                  );
+                })}
+                {!mailThreads.length ? <p className="text-[14px] text-muted">No emails on this task yet.</p> : null}
+                {canSendMail ? (
+                  <TaskEmailForm
+                    taskId={t.id}
+                    projectId={t.projectId ?? null}
+                    clientId={t.clientId!}
+                    subject={`${t.clientName ? `${t.clientName}: ` : ''}${t.title ?? ''}`.slice(0, 250)}
+                    contacts={contacts ?? []}
+                    mailboxes={mailboxes ?? []}
+                  />
+                ) : null}
+              </div>
+            </Card>
           ) : null}
 
           {t.description ? (

@@ -36,6 +36,7 @@ export class InboxService {
       q.channel ? { channel: q.channel } : {},
       q.clientId ? { clientId: q.clientId } : {},
       q.projectId ? { projectId: q.projectId } : {},
+      q.taskId ? { taskId: q.taskId } : {},
       q.before ? { sentAt: { lt: new Date(q.before) } } : {},
       q.view === 'triage' ? NEEDS_TRIAGE : {},
       q.view === 'unmatched' ? { clientId: null } : {},

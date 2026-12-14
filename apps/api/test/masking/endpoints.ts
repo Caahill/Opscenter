@@ -95,6 +95,8 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
   { route: '/api/v1/inbox/threads' },
   { route: '/api/v1/inbox/threads', url: async () => '/api/v1/inbox/threads?view=triage' },
   { route: '/api/v1/inbox/threads', url: async () => '/api/v1/inbox/threads?view=unmatched' },
+  // Emails on a task (email from a task, like ClickUp): the demo FAQ message sits on the member's task.
+  { route: '/api/v1/inbox/threads', url: async (c) => `/api/v1/inbox/threads?taskId=${await memberTask(c)}&channel=EMAIL` },
   { route: '/api/v1/inbox/threads/:key', url: async () => '/api/v1/inbox/threads/demo-thread-banner' },
   { route: '/api/v1/inbox/threads/:key', url: async () => '/api/v1/inbox/threads/demo-thread-faq' },
   { route: '/api/v1/inbox/threads/:key', url: async () => '/api/v1/inbox/threads/demo-thread-renewal-2023' },
