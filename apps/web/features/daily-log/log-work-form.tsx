@@ -17,6 +17,8 @@ export interface LogDefaults {
   projectId?: string | null;
   taskId?: string | null;
   statusType?: LogStatus;
+  /** Time to start with, e.g. "Log the last 6h 30m" from My tasks. */
+  minutes?: number;
 }
 interface SaveResult {
   entry: unknown;
@@ -28,7 +30,6 @@ interface SaveResult {
 const HOURS = Array.from({ length: 9 }, (_, i) => i);
 const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5);
 const STATUS: Array<{ id: LogStatus; label: string; hint: string; icon?: IconName }> = [
-  { id: 'NOT_STARTED', label: 'To do', hint: 'Not started: goes on My tasks, log the time later' },
   { id: 'ACTIVE', label: 'In progress', hint: 'Worked on it, not finished', icon: 'progress' },
   { id: 'DONE', label: 'Done', hint: 'Finished', icon: 'check' },
 ];
@@ -56,8 +57,8 @@ export function LogWorkForm({
     title: defaults.title ?? '',
     activityId: '',
     productId: options.defaultProductId ?? '',
-    h: '',
-    m: '',
+    h: defaults.minutes ? String(Math.min(8, Math.floor(defaults.minutes / 60))) : '',
+    m: defaults.minutes ? String(Math.floor((defaults.minutes % 60) / 5) * 5) : '',
     qty: '1',
     statusType: defaults.statusType ?? ('DONE' as LogStatus),
     notes: '',
@@ -207,7 +208,7 @@ export function LogWorkForm({
             <Label icon="check">Status</Label>
           </legend>
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Status">
-            {STATUS.filter((s) => !(lockTask && s.id === 'NOT_STARTED')).map((s) => {
+            {STATUS.map((s) => {
               const on = form.statusType === s.id;
               return (
                 <label

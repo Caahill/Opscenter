@@ -258,15 +258,9 @@ function PlanItemDialog({ editing, weekOf, days, projects, onClose }: { editing:
     <Dialog open onOpenChange={(v) => (v ? null : onClose())}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{item ? (item.clientName ?? 'No client') : 'Plan work'}</DialogTitle>
+          <DialogTitle>{item ? (item.clientName ?? 'No client') : `Plan your work${day ? ` · ${weekday.format(at(day))}, ${dayMonth.format(at(day))}` : ' · any day this week'}`}</DialogTitle>
         </DialogHeader>
         <form onSubmit={save} className="grid gap-4" aria-label={item ? 'Change priority' : 'Add a priority'}>
-          <div className="grid gap-2">
-            <IconLabel icon="list" htmlFor="plan-work" required>
-              Work
-            </IconLabel>
-            <Input id="plan-work" autoFocus maxLength={300} placeholder="e.g. 20 backlinks for the blog pages" value={title} onChange={(e) => setTitle(e.target.value)} />
-          </div>
           {item ? (
             item.taskId ? (
               <Link href={`/tasks/${item.taskId}`} className="text-[14px] text-link hover:underline">
@@ -282,6 +276,12 @@ function PlanItemDialog({ editing, weekOf, days, projects, onClose }: { editing:
               <p className="text-[13px] text-muted">A priority with a client also goes on My tasks as your To do, due on its day.</p>
             </div>
           )}
+          <div className="grid gap-2">
+            <IconLabel icon="list" htmlFor="plan-work" required>
+              {item ? 'Work' : 'What will you work on?'}
+            </IconLabel>
+            <Input id="plan-work" autoFocus maxLength={300} placeholder="e.g. 20 backlinks for the blog pages" value={title} onChange={(e) => setTitle(e.target.value)} />
+          </div>
           <fieldset className="grid gap-2">
             <legend className="mb-2">
               <IconLabel icon="calendar">Day</IconLabel>
@@ -302,6 +302,8 @@ function PlanItemDialog({ editing, weekOf, days, projects, onClose }: { editing:
             </div>
             <p className="text-[13px] text-muted">Pick one day, or none for &quot;any day this week&quot;.</p>
           </fieldset>
+          {item ? (
+            <>
           <div className="grid gap-2">
             <IconLabel icon="check" htmlFor="plan-status">
               Status
@@ -314,6 +316,8 @@ function PlanItemDialog({ editing, weekOf, days, projects, onClose }: { editing:
               ))}
             </NativeSelect>
           </div>
+            </>
+          ) : null}
           {error ? <p className="text-[14px] text-error">{error}</p> : null}
           <DialogFooter className="flex-row items-center justify-between border-t border-border pt-4 sm:justify-between">
             {item ? (
@@ -323,9 +327,16 @@ function PlanItemDialog({ editing, weekOf, days, projects, onClose }: { editing:
             ) : (
               <span />
             )}
-            <Button type="submit" disabled={busy}>
-              {item ? 'Save' : 'Add to plan'}
-            </Button>
+            <span className="flex gap-2">
+              {item ? null : (
+                <Button type="button" variant="outline" onClick={onClose}>
+                  Cancel
+                </Button>
+              )}
+              <Button type="submit" disabled={busy}>
+                {item ? 'Save' : 'Add to plan'}
+              </Button>
+            </span>
           </DialogFooter>
         </form>
       </DialogContent>

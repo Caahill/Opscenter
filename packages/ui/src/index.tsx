@@ -46,6 +46,7 @@ export {
   TooltipProvider,
 } from './menu';
 export { SearchSelect, type SearchSelectOption } from './search-select';
+export { Progress } from './progress';
 export { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from './dialog';
 
 // ---- Button (shadcn button) --------------------------------------------------------------

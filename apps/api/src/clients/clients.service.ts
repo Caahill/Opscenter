@@ -3,7 +3,11 @@ import { Injectable } from '@nestjs/common';
 import type { Client, Prisma } from '@opshub/db';
 import { present, scopesFor, type Scope } from '@opshub/policy';
 import {
+  DEFAULT_TIMEZONE,
   MARKET_CALLING_CODES,
+  dayDate,
+  todayIn,
+  ymd,
   type ContactRole,
   type CreateClientInput,
   type CreateContactInput,
@@ -22,7 +26,7 @@ import { BillingService } from '../billing/billing.service';
 import { CredentialsService } from '../credentials/credentials.service';
 import { IngestService, MessagesQueries } from '../inbox/messages';
 import { TasksQueries } from '../tasks/tasks.queries';
-import { Client360Dto, presentClient, presentContact } from '../work/dtos';
+import { Client360Dto, ClientWorkDto, presentClient, presentContact } from '../work/dtos';
 
 const DEFAULT_LABELS: Record<ContactRole, string> = {
   DECISION_MAKER: 'Decision maker',
@@ -77,6 +81,78 @@ export class ClientsService {
     });
     const names = await this.directory.names(clients.map((c) => c.pmId));
     return clients.map((c) => presentClient(c, names, this.crypto));
+  }
+
+  /**
+   * Numbers for the Clients list (PRD 1.5, Loop parity). Clients are the same ones `list` returns.
+   * Task counts only cover tasks the viewer may read; all filtering happens in the queries.
+   */
+  async work(v: AuthedViewer, scopes: Scope[], q: ListClientsQuery) {
+    const where: Prisma.ClientWhereInput = {
+      AND: [
+        await this.scopes.clientWhere(v, scopes),
+        q.search
+          ? { OR: [{ companyName: { contains: q.search, mode: 'insensitive' } }, { website: { contains: q.search, mode: 'insensitive' } }] }
+          : {},
+        q.market ? { market: q.market } : {},
+        q.status ? { status: q.status } : {},
+        q.pmId ? { pmId: q.pmId } : {},
+      ],
+    };
+    const ids = (await this.prisma.client.findMany({ where, select: { id: true }, orderBy: { companyName: 'asc' }, take: 500 })).map((c) => c.id);
+    if (!ids.length) return [];
+    const me = await this.prisma.user.findUnique({ where: { id: v.userId }, select: { timezone: true } });
+    const today = dayDate(todayIn(me?.timezone ?? DEFAULT_TIMEZONE));
+    const monthStart = dayDate(`${ymd(today).slice(0, 7)}-01`);
+    const readable = scopesFor(v.roles, 'task.read');
+    const taskScope: Prisma.TaskWhereInput = readable.length ? await this.scopes.taskWhere(v, readable) : { id: { in: [] } };
+    const onClients: Prisma.TaskWhereInput = { AND: [taskScope, { project: { clientId: { in: ids } } }] };
+
+    const [open, done, mine, last, active] = await Promise.all([
+      this.prisma.task.findMany({
+        where: { AND: [onClients, { statusType: { in: [...OPEN] } }] },
+        select: { dueDate: true, assigneeId: true, project: { select: { clientId: true } } },
+      }),
+      this.prisma.task.findMany({
+        where: { AND: [onClients, { statusType: 'DONE', completedAt: { gte: monthStart } }] },
+        select: { project: { select: { clientId: true } } },
+      }),
+      this.prisma.workLog.groupBy({ by: ['clientId'], where: { userId: v.userId, clientId: { in: ids }, date: { gte: monthStart } }, _sum: { minutes: true } }),
+      this.prisma.workLog.groupBy({ by: ['clientId'], where: { clientId: { in: ids } }, _max: { date: true } }),
+      this.prisma.workLog.groupBy({ by: ['clientId'], where: { clientId: { in: ids }, date: { gte: monthStart } }, _count: { _all: true } }),
+    ]);
+    const names = await this.directory.names(open.map((t) => t.assigneeId));
+    const count = (list: Array<{ project: { clientId: string } }>) => {
+      const m = new Map<string, number>();
+      for (const t of list) m.set(t.project.clientId, (m.get(t.project.clientId) ?? 0) + 1);
+      return m;
+    };
+    const openN = count(open);
+    const overdueN = count(open.filter((t) => t.dueDate && t.dueDate < today));
+    const doneN = count(done);
+    const mineN = new Map(mine.map((r) => [r.clientId, r._sum.minutes ?? 0]));
+    const lastOn = new Map(last.map((r) => [r.clientId, r._max.date]));
+    const activeIds = new Set(active.map((r) => r.clientId));
+    const people = new Map<string, Map<string, string>>();
+    for (const t of open) {
+      if (!t.assigneeId) continue;
+      const m = people.get(t.project.clientId) ?? new Map<string, string>();
+      if (m.size < 4) m.set(t.assigneeId, names.get(t.assigneeId) ?? 'Someone');
+      people.set(t.project.clientId, m);
+    }
+    return ids.map((id) => {
+      const lastDate = lastOn.get(id);
+      return present(ClientWorkDto, {
+        clientId: id,
+        open: openN.get(id) ?? 0,
+        overdue: overdueN.get(id) ?? 0,
+        doneThisMonth: doneN.get(id) ?? 0,
+        myMinutes: mineN.get(id) ?? 0,
+        lastWorkedOn: lastDate ? ymd(lastDate) : null,
+        activeThisMonth: activeIds.has(id) || (doneN.get(id) ?? 0) > 0,
+        people: [...(people.get(id) ?? new Map<string, string>())].map(([pid, name]) => ({ id: pid, name })),
+      });
+    });
   }
 
   async get(v: AuthedViewer, scopes: Scope[], id: string) {

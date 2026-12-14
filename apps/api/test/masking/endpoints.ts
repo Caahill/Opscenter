@@ -56,6 +56,8 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
 
   { route: '/api/v1/clients' },
   { route: '/api/v1/clients', url: async () => '/api/v1/clients?search=demo' },
+  { route: '/api/v1/clients/work' },
+  { route: '/api/v1/clients/work', url: async () => '/api/v1/clients/work?search=demo' },
   { route: '/api/v1/clients/:id', url: async (c) => `/api/v1/clients/${await demoClient(c)}` },
   { route: '/api/v1/clients/:id/overview', url: async (c) => `/api/v1/clients/${await demoClient(c)}/overview` },
   { route: '/api/v1/clients/:id/contacts', url: async (c) => `/api/v1/clients/${await demoClient(c)}/contacts` },

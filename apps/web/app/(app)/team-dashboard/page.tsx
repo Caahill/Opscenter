@@ -16,7 +16,7 @@ import {
   type TeamView,
   type WorkLogView,
 } from '@opshub/shared';
-import { Button, Card, CardTitle, Chip, EmptyState, NativeSelect, PageHeader, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type ChipTone } from '@opshub/ui';
+import { Button, Card, CardTitle, Chip, EmptyState, Input, NativeSelect, PageHeader, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type ChipTone } from '@opshub/ui';
 import Link from 'next/link';
 import { api, apiIfAllowed } from '@/lib/api';
 import { hrs } from '@/features/daily-log/hrs';
@@ -149,6 +149,9 @@ function PersonStats({ c }: { c: DashCountsView }) {
   );
 }
 
+const AVATAR = ['bg-[#2563eb]', 'bg-[#7c3aed]', 'bg-[#16a34a]', 'bg-[#c2410c]', 'bg-[#0891b2]', 'bg-[#be123c]', 'bg-[#a16207]', 'bg-[#4f46e5]'];
+const hash = (s: string) => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 0);
+
 function PersonCard({ p, today, href }: { p: DashPersonView; today: string; href: string }) {
   const c = p.counts;
   const pct = p.todayGoal ? Math.min(100, Math.round((p.todayMinutes / p.todayGoal) * 100)) : 0;
@@ -164,9 +167,19 @@ function PersonCard({ p, today, href }: { p: DashPersonView; today: string; href
   return (
     <Link href={href} className="flex flex-col gap-3 rounded-xl border border-border bg-canvas p-4 hover:border-primary" data-testid="dash-person">
       <span className="flex items-start justify-between gap-2">
-        <span>
-          <b className="block">{p.name}</b>
-          <span className="text-[13px] text-muted">{p.teamName ?? 'No team'}</span>
+        <span className="flex items-center gap-3">
+          <span aria-hidden className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold text-white ${AVATAR[hash(p.userId) % AVATAR.length]}`}>
+            {p.name
+              .split(/\s+/)
+              .map((w) => w[0])
+              .join('')
+              .slice(0, 2)
+              .toUpperCase()}
+          </span>
+          <span>
+            <b className="block">{p.name}</b>
+            <span className="text-[13px] text-muted">{p.teamName ?? 'No team'}</span>
+          </span>
         </span>
         {mis ? <Chip tone={mis[1]}>{mis[0]}</Chip> : null}
       </span>
@@ -235,6 +248,7 @@ export default async function TeamDashboardPage({ searchParams }: { searchParams
   const today = todayIn(me.timezone);
   const thisWeek = mondayOf(today);
   const week = isDay(q.week) ? mondayOf(q.week) : thisWeek;
+  const end = ymd(addDays(dayDate(week), 5));
   const view: View = VIEWS.some(([v]) => v === q.view) ? (q.view as View) : 'people';
   const isAdmin = me.roles.includes('ADMIN');
 
@@ -243,11 +257,13 @@ export default async function TeamDashboardPage({ searchParams }: { searchParams
   const teamId = teams.some((t) => t.id === q.team) ? q.team! : '';
   const clientId = clients.some((c) => c.id === q.client) ? q.client! : '';
   const personId = q.person ?? '';
+  const search = (q.q ?? '').trim().slice(0, 100);
+  const status = ORDER.includes(q.status ?? '') ? q.status! : '';
 
   const filters = { ...(teamId ? { teamId } : {}), ...(personId ? { userId: personId } : {}), ...(clientId ? { clientId } : {}) };
   const d = await api<TeamDashView>(`/team-dashboard?${new URLSearchParams({ week, ...filters }).toString()}`);
   const exportUrl = `/api/v1/team-dashboard/export?${new URLSearchParams({ week, ...filters }).toString()}`;
-  const state = { week, view, team: teamId, person: personId, client: clientId };
+  const state = { week, view, team: teamId, person: personId, client: clientId, q: search, status };
   const link = (p: Partial<typeof state>) => {
     const s = { ...state, ...p };
     const out = new URLSearchParams();
@@ -256,21 +272,31 @@ export default async function TeamDashboardPage({ searchParams }: { searchParams
     if (s.team) out.set('team', s.team);
     if (s.person) out.set('person', s.person);
     if (s.client) out.set('client', s.client);
+    if (s.q) out.set('q', s.q);
+    if (s.status) out.set('status', s.status);
     const qs = out.toString();
     return `/team-dashboard${qs ? `?${qs}` : ''}`;
   };
   const person = d.people.find((p) => p.userId === personId);
   const c = d.counts;
-  const end = ymd(addDays(dayDate(week), 5));
   const chips = [
     teamId ? { label: `Team: ${teams.find((t) => t.id === teamId)?.name ?? ''}`, href: link({ team: '', person: '' }) } : null,
     person ? { label: `Person: ${person.name}`, href: link({ person: '' }) } : null,
     clientId ? { label: `Client: ${clients.find((x) => x.id === clientId)?.companyName ?? ''}`, href: link({ client: '' }) } : null,
+    search ? { label: `Search: ${search}`, href: link({ q: '' }) } : null,
+    status ? { label: `Status: ${STATUS[status]?.[0] ?? status}`, href: link({ status: '' }) } : null,
   ].filter((x): x is { label: string; href: string } => !!x);
 
-  const allTasks = d.people.flatMap((p) => p.tasks);
-  const busy = d.people.filter((p) => p.tasks.length || p.logs.length);
-  const idle = d.people.filter((p) => !p.tasks.length && !p.logs.length);
+  // Search and Status narrow what is shown; the API already sent all of it for these filters.
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  const hit = (...parts: Array<string | null | undefined>) => words.every((w) => parts.join(' ').toLowerCase().includes(w));
+  const taskOk = (t: DashTaskView) => (!status || t.statusType === status) && (!words.length || hit(t.title, t.clientName, t.assigneeName, t.queueName));
+  const people = d.people
+    .map((p) => (words.length && hit(p.name, p.teamName) ? { ...p, tasks: p.tasks.filter((t) => !status || t.statusType === status) } : { ...p, tasks: p.tasks.filter(taskOk), logs: words.length ? p.logs.filter((l) => hit(l.title, l.clientName)) : p.logs }))
+    .filter((p) => (!words.length && !status) || p.tasks.length || (words.length && hit(p.name, p.teamName)) || (!status && p.logs.length));
+  const allTasks = people.flatMap((p) => p.tasks);
+  const busy = people.filter((p) => p.tasks.length || p.logs.length);
+  const idle = people.filter((p) => !p.tasks.length && !p.logs.length);
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -278,39 +304,41 @@ export default async function TeamDashboardPage({ searchParams }: { searchParams
         title="Team dashboard"
         description="Work logged in the chosen week, and where assigned tasks stand right now."
         actions={
+          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center rounded-lg border border-border bg-canvas text-[14px]">
+            <Link aria-label="Previous week" href={link({ week: ymd(addDays(dayDate(week), -7)) })} className="px-2.5 py-2 hover:bg-surface-alt">
+              ‹
+            </Link>
+            <span className="px-2 font-medium">
+              {week === thisWeek ? 'This week · ' : ''}
+              {day(week)} - {day(end)}
+            </span>
+            {week < thisWeek ? (
+              <Link aria-label="Next week" href={link({ week: ymd(addDays(dayDate(week), 7)) })} className="px-2.5 py-2 hover:bg-surface-alt">
+                ›
+              </Link>
+            ) : (
+              <span className="px-2.5 py-2 text-muted/50">›</span>
+            )}
+          </div>
           <a href={exportUrl} download className="inline-flex min-h-9 items-center rounded-md bg-primary px-4 text-[14px] font-medium text-on-primary hover:opacity-90" title="An Excel file with a summary, one sheet per team and, with a team or person picked, one sheet per person. Same data as the Weekly report.">
-            Download week
+            ↓ Download week
           </a>
+          </div>
         }
       />
-
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[18px] font-semibold">
-          {week === thisWeek ? 'This week' : `Week of ${day(week)}`}
-          <span className="ml-2 text-[14px] font-normal text-muted">
-            {day(week)} to {day(end)}
-          </span>
-        </h2>
-        <div className="flex gap-3 text-[14px]">
-          <Link className="text-link hover:underline" href={link({ week: ymd(addDays(dayDate(week), -7)) })}>
-            ← Previous week
-          </Link>
-          {week !== thisWeek ? (
-            <Link className="text-link hover:underline" href={link({ week: thisWeek })}>
-              This week
-            </Link>
-          ) : null}
-          {week < thisWeek ? (
-            <Link className="text-link hover:underline" href={link({ week: ymd(addDays(dayDate(week), 7)) })}>
-              Next week →
-            </Link>
-          ) : null}
-        </div>
-      </div>
 
       <form className="mb-3 flex flex-wrap items-end gap-3" aria-label="Filter the dashboard">
         {week !== thisWeek ? <input type="hidden" name="week" value={week} /> : null}
         {view !== 'people' ? <input type="hidden" name="view" value={view} /> : null}
+        <Input
+          name="q"
+          type="search"
+          defaultValue={search}
+          aria-label="Search task, client, person"
+          placeholder="Search task, client, person..."
+          className="w-64"
+        />
         {teams.length > 1 ? (
           <NativeSelect name="team" aria-label="Team" defaultValue={teamId} wrapperClassName="w-48">
             <option value="">Team: All</option>
@@ -344,6 +372,14 @@ export default async function TeamDashboardPage({ searchParams }: { searchParams
               ))}
           </NativeSelect>
         ) : null}
+        <NativeSelect name="status" aria-label="Status" defaultValue={status} wrapperClassName="w-44">
+          <option value="">Status: All</option>
+          {ORDER.map((x) => (
+            <option key={x} value={x}>
+              {STATUS[x]![0]}
+            </option>
+          ))}
+        </NativeSelect>
         <Button type="submit" variant="outline">
           Show
         </Button>
@@ -356,7 +392,7 @@ export default async function TeamDashboardPage({ searchParams }: { searchParams
               {x.label} ×
             </Link>
           ))}
-          <Link href={link({ team: '', person: '', client: '' })} className="text-link hover:underline">
+          <Link href={link({ team: '', person: '', client: '', q: '', status: '' })} className="text-link hover:underline">
             Back to everyone
           </Link>
         </div>
@@ -455,20 +491,20 @@ export default async function TeamDashboardPage({ searchParams }: { searchParams
           </div>
         </div>
 
-        {!d.people.length ? <EmptyState title="Nobody matches these filters" hint="Pick another team or person." /> : null}
+        {!people.length ? <EmptyState title="Nobody matches these filters" hint="Pick another team or person." /> : null}
 
-        {view === 'people' && d.people.length ? (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {d.people.map((p) => (
+        {view === 'people' && people.length ? (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            {people.map((p) => (
               <PersonCard key={p.userId} p={p} today={d.today} href={link({ person: p.userId, view: p.tasks.some((t) => !['DONE', 'STOPPED'].includes(t.statusType)) ? 'tasks' : 'report' })} />
             ))}
           </div>
         ) : null}
 
-        {view === 'tasks' && d.people.length ? (
+        {view === 'tasks' && people.length ? (
           allTasks.length ? (
             <div className="grid gap-4">
-              {ORDER.map((s) => {
+              {ORDER.filter((x) => !status || x === status).map((s) => {
                 const list = allTasks.filter((t) => t.statusType === s && (s !== 'DONE' || (t.completedAt && t.completedAt.slice(0, 10) >= week)));
                 return list.length ? (
                   <Card key={s} className="p-4">
@@ -485,7 +521,7 @@ export default async function TeamDashboardPage({ searchParams }: { searchParams
           )
         ) : null}
 
-        {view === 'report' && d.people.length ? (
+        {view === 'report' && people.length ? (
           <div className="grid gap-4">
             {busy.map((p) => (
               <Card key={p.userId} className="p-4" data-testid="dash-report">

@@ -639,6 +639,18 @@ export const TeamPlanPersonDto = defineDto('TeamPlanPerson', {
   items: 'teamPlanPerson.items',
 });
 
+// ---- Clients list work numbers (PRD 1.5, Loop parity) ----
+export const ClientWorkDto = defineDto('ClientWork', {
+  clientId: 'clientWork.clientId',
+  open: 'clientWork.open',
+  overdue: 'clientWork.overdue',
+  doneThisMonth: 'clientWork.doneThisMonth',
+  myMinutes: 'clientWork.myMinutes',
+  lastWorkedOn: 'clientWork.lastWorkedOn',
+  activeThisMonth: 'clientWork.activeThisMonth',
+  people: 'clientWork.people',
+});
+
 // ---- Team dashboard (PRD 1.5 team dashboard) ----
 export const DashCountsDto = defineDto('DashCounts', {
   minutes: 'dashCounts.minutes',

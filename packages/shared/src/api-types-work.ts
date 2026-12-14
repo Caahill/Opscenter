@@ -282,6 +282,24 @@ export interface WorkLogView {
   createdAt: string;
 }
 
+/** One row on the Clients list (Loop parity): open work, this month's progress and time spent. */
+export interface ClientWorkView {
+  clientId: string;
+  /** Open tasks you can see on this client. */
+  open: number;
+  overdue: number;
+  /** Tasks finished since the 1st of this month. */
+  doneThisMonth: number;
+  /** Minutes you logged on this client this month. */
+  myMinutes: number;
+  /** Last day anyone logged work on this client. */
+  lastWorkedOn: string | null;
+  /** Someone logged work or finished a task on it this month. */
+  activeThisMonth: boolean;
+  /** People with open tasks on it, at most four. */
+  people: Array<{ id: string; name: string }>;
+}
+
 /** One day on the Daily Log strip. */
 export interface MisDayView {
   date: string;
