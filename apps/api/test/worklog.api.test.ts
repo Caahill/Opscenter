@@ -14,7 +14,7 @@ const del = async (email: string, url: string) => ctx.http().delete(url).set('Co
 const email = (who: string) => `${who}.mis.${RUN}@dev.local`;
 const crew = { lead: email('lead'), ana: email('ana'), ben: email('ben'), outsider: email('outsider'), teamId: '', projectId: '', activityId: '', productId: '' };
 
-// A past week: Monday 30 Nov to Saturday 5 Dec 2026 (six working days).
+// A past week: Monday 30 Nov to Saturday 5 Dec 2026. Mon to Fri are working days; Saturday is off.
 const MON = '2026-11-30';
 const TUE = '2026-12-01';
 const WED = '2026-12-02';
@@ -188,9 +188,9 @@ describe('PRD 1.5 daily log: Team MIS and the Excel file', () => {
     expect(names).not.toContain(`Omar Web ${RUN}`);
     const ben = t.people.find((p) => p.name === `Ben Seo ${RUN}`)!;
     expect(ben).toMatchObject({ entries: 0, minutes: 0, filledDays: 0 });
-    expect(ben.missingDays).toEqual([MON, TUE, WED, THU, FRI, SAT]);
+    expect(ben.missingDays).toEqual([MON, TUE, WED, THU, FRI]);
     const ana = t.people.find((p) => p.name === `Ana Seo ${RUN}`)!;
-    expect(ana.missingDays).toEqual([THU, SAT]);
+    expect(ana.missingDays).toEqual([THU]);
     expect(ana.shortDays).toEqual([TUE, WED]);
     expect(t.entries.every((e) => e.userName === `Ana Seo ${RUN}`)).toBe(true);
   });

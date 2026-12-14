@@ -32,17 +32,18 @@ describe('ISO weeks', () => {
 describe('available hours (TechSpec 9.1)', () => {
   const week = '2026-W46';
 
-  it('a full week is the weekly capacity over 6 working days, Sunday off', () => {
-    const w = memberWeek({ weeklyCapacityH: 48, week, leaves: [], holidays: [] });
-    expect(w.availableH).toBe(48);
+  it('a full week is the weekly capacity over 5 working days, weekend off', () => {
+    const w = memberWeek({ weeklyCapacityH: 40, week, leaves: [], holidays: [] });
+    expect(w.availableH).toBe(40);
     expect(w.dailyH).toBe(8);
-    expect(w.days.map((d) => d.availableH)).toEqual([8, 8, 8, 8, 8, 8, 0]);
+    expect(w.days.map((d) => d.availableH)).toEqual([8, 8, 8, 8, 8, 0, 0]);
+    expect(w.days[5]!.working).toBe(false);
     expect(w.days[6]!.working).toBe(false);
   });
 
   it('subtracts leave days, and a half day counts half', () => {
     const w = memberWeek({
-      weeklyCapacityH: 48,
+      weeklyCapacityH: 40,
       week,
       leaves: [
         { startDate: '2026-11-10', endDate: '2026-11-11', halfDay: false },
@@ -51,7 +52,7 @@ describe('available hours (TechSpec 9.1)', () => {
       holidays: [],
     });
     expect(w.leaveDays).toBe(2.5);
-    expect(w.availableH).toBe(28);
+    expect(w.availableH).toBe(20);
     expect(w.days.map((d) => d.leave)).toEqual([null, 'FULL', 'FULL', null, 'HALF', null, null]);
     expect(w.days[4]!.availableH).toBe(4);
   });
@@ -64,26 +65,26 @@ describe('available hours (TechSpec 9.1)', () => {
       holidays: [{ date: '2026-11-09', name: 'Office holiday' }],
     });
     expect(w.holidayDays).toBe(1);
-    expect(w.leaveDays).toBe(5);
+    expect(w.leaveDays).toBe(4);
     expect(w.availableH).toBe(0);
     expect(w.days[0]).toMatchObject({ holiday: 'Office holiday', availableH: 0 });
   });
 
   it('only counts the part of a leave inside the week', () => {
-    const w = memberWeek({ weeklyCapacityH: 42, week, leaves: [{ startDate: '2026-11-01', endDate: '2026-11-09', halfDay: false }], holidays: [] });
+    const w = memberWeek({ weeklyCapacityH: 40, week, leaves: [{ startDate: '2026-11-01', endDate: '2026-11-09', halfDay: false }], holidays: [] });
     expect(w.leaveDays).toBe(1);
-    expect(w.availableH).toBe(35);
+    expect(w.availableH).toBe(32);
   });
 
   it('honours a different working week', () => {
-    const w = memberWeek({ weeklyCapacityH: 40, week, leaves: [], holidays: [], workingDays: 5 });
-    expect(w.days.map((d) => d.availableH)).toEqual([8, 8, 8, 8, 8, 0, 0]);
+    const w = memberWeek({ weeklyCapacityH: 48, week, leaves: [], holidays: [], workingDays: 6 });
+    expect(w.days.map((d) => d.availableH)).toEqual([8, 8, 8, 8, 8, 8, 0]);
   });
 });
 
 describe('leave length', () => {
   it('counts working days only, and a half day as 0.5', () => {
-    expect(leaveWorkingDays({ startDate: '2026-11-13', endDate: '2026-11-16', halfDay: false })).toBe(3); // Fri, Sat, Mon
+    expect(leaveWorkingDays({ startDate: '2026-11-13', endDate: '2026-11-16', halfDay: false })).toBe(2); // Fri and Mon, weekend skipped
     expect(leaveWorkingDays({ startDate: '2026-11-15', endDate: '2026-11-15', halfDay: false })).toBe(0); // Sunday
     expect(leaveWorkingDays({ startDate: '2026-11-10', endDate: '2026-11-10', halfDay: true })).toBe(0.5);
   });

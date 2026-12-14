@@ -3,6 +3,7 @@
 // what "Download week" puts in Excel. Team Leaders see their own team; Admin sees everyone.
 import {
   addDays,
+  lastWorkingDay,
   dayDate,
   mondayOf,
   todayIn,
@@ -248,7 +249,7 @@ export default async function TeamDashboardPage({ searchParams }: { searchParams
   const today = todayIn(me.timezone);
   const thisWeek = mondayOf(today);
   const week = isDay(q.week) ? mondayOf(q.week) : thisWeek;
-  const end = ymd(addDays(dayDate(week), 5));
+  const end = lastWorkingDay(week);
   const view: View = VIEWS.some(([v]) => v === q.view) ? (q.view as View) : 'people';
   const isAdmin = me.roles.includes('ADMIN');
 

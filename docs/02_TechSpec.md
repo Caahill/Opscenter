@@ -579,7 +579,7 @@ REST, JSON, versioned under `/api/v1`. OpenAPI generated from NestJS decorators.
   - Mentions are tokens in the body: `@[Label](user:<id>)` or `#[Label](task|project|client:<id>)`. On every read, and in each live event, the label is replaced by what that reader may see, using their own scopes. Where they cannot open the record it reads "no access" and has no link. The typeahead offers only records the writer can open.
   - On write, the text around tokens goes through `maskBody`. A token label that `maskBody` would change is dropped. Mentioned members get a `MENTION` alert that names the channel but not the text.
 - Notifications: `GET /notifications/settings`, `PUT /notifications/settings` `{preferences: [{category, email, push}]}`, `POST` and `DELETE /notifications/push-subscriptions`, `POST /notifications/test` (always pushed, whatever the settings). New alerts: `ASSIGNED` (task create or reassign, planner moves), `CLIENT_MESSAGE` (to the client's PM, one per thread, with the contact label and masked subject), `MENTION`, `DUE` (worker, 08:30 IST).
-- Dashboards: `GET /dashboards/admin|pm|tl|me|accounts|hr`. Actions `dashboard.admin` (Admin), `dashboard.pm` (PM own clients), `dashboard.tl` (TL own team), `dashboard.accounts` (Accounts billing), `dashboard.hr` (HR people); `/dashboards/me` is open to everyone signed in. Every count comes from the same scoped queries as the lists behind it. "Unanswered" is an inbound client message with no reply in its thread after 4 working hours (Mon to Sat, 09:00 to 18:00 IST, `workingHoursBetween`).
+- Dashboards: `GET /dashboards/admin|pm|tl|me|accounts|hr`. Actions `dashboard.admin` (Admin), `dashboard.pm` (PM own clients), `dashboard.tl` (TL own team), `dashboard.accounts` (Accounts billing), `dashboard.hr` (HR people); `/dashboards/me` is open to everyone signed in. Every count comes from the same scoped queries as the lists behind it. "Unanswered" is an inbound client message with no reply in its thread after 4 working hours (Mon to Fri, 09:00 to 18:00 IST, `workingHoursBetween`).
 - Dev only: `GET /dev/mail` (the signed-in person's own digest emails in `LOCAL_MAIL_DIR`) and `POST /dev/mail/digest` (sends the digest now).
 
 Actions added to `packages/policy/src/actions.ts`: `client.manage`, `credential.read|manage|reveal`, `project.read|manage`, `task.read|create|update`, `pipeline.read|manage`. Records outside a role's scope answer 404, not 403, so their existence is not revealed.
@@ -764,7 +764,7 @@ As built (Phase 1D): the inbox jobs run in the API process (`apps/api/src/jobs`)
 available(user, week) = weeklyCapacityH
                         - sum(leave days in week x dailyHours)       // half day = 0.5
                         - holidays(location, week) x dailyHours
-dailyHours = weeklyCapacityH / working days per week (default 6, Mon to Sat) [Decision]
+dailyHours = weeklyCapacityH / working days per week (default 5, Mon to Fri) [Decision]
 assigned(user, week)  = sum(estimateH of open tasks with plannedDate or dueDate in week)
 utilisation           = assigned / available
 ```
@@ -898,7 +898,7 @@ The masking contract suite is a required CI check. A PR that fails it cannot mer
 | --- | --- | --- |
 | 1 | Build vs configure | Custom build |
 | 2 | Gmail backfill depth | Last 3 years |
-| 3 | Working week for capacity | Mon to Sat, 6 days |
+| 3 | Working week for capacity | Mon to Fri, 5 days (changed from Mon to Sat by Vedika on 14 Dec 2026, to match Loop) |
 | 4 | Billing currency | INR default, per-request currency field for AED, AUD, GBP, CAD, USD, SAR, NZD clients |
 | 5 | AI provider and models | Claude, Haiku first with Sonnet fallback |
 | 6 | WhatsApp provider | Meta direct unless a BSP is needed for Groups API access |

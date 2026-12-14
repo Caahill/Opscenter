@@ -54,7 +54,7 @@ beforeAll(async () => {
   const team = await p.team.create({ data: { name: `Planner ${RUN}`, department: 'SEO', leaderId: lead.id } });
   await p.user.update({ where: { id: lead.id }, data: { teamId: team.id } });
   const mk = (email: string, name: string) =>
-    p.user.create({ data: { email, name: `${name} ${RUN}`, roles: ['TEAM_MEMBER'], teamId: team.id, weeklyCapacityH: 48, location: LOCATION } });
+    p.user.create({ data: { email, name: `${name} ${RUN}`, roles: ['TEAM_MEMBER'], teamId: team.id, weeklyCapacityH: 40, location: LOCATION } });
   const ana = await mk(emails.ana, 'Ana');
   const ben = await mk(emails.ben, 'Ben');
   const outsider = await p.user.create({ data: { email: emails.outsider, name: `Otto ${RUN}`, roles: ['TEAM_MEMBER'], weeklyCapacityH: 48 } });
@@ -169,19 +169,19 @@ describe('PRD 3.1 leave records', () => {
 
 describe('PRD 3.3 capacity', () => {
   it('available hours drop with leave straight away, and over capacity is flagged', async () => {
-    await task('Big audit', { assigneeId: crew.ana, dueDate: '2031-03-03', estimateH: 30 });
+    await task('Big audit', { assigneeId: crew.ana, dueDate: '2031-03-03', estimateH: 22 });
     await task('Unestimated', { assigneeId: crew.ana, dueDate: '2031-03-04' });
     const res = await req('get', emails.lead, `/api/v1/capacity?week=${WEEK}`);
     expect(res.status).toBe(200);
     expect(res.body.teams).toHaveLength(1);
     const ana = member(res.body.teams[0].members, crew.ana);
-    // 48 h over 6 days = 8 h a day; 2 days of leave leaves 32 h; 30 h assigned.
-    expect(ana).toMatchObject({ availableH: 32, assignedH: 30, utilisationPct: 94, over: false, unestimatedCount: 1 });
+    // 40 h over 5 days = 8 h a day; 2 days of leave leaves 24 h; 22 h assigned.
+    expect(ana).toMatchObject({ availableH: 24, assignedH: 22, utilisationPct: 92, over: false, unestimatedCount: 1 });
     expect(ana.days.map((d) => d.leave)).toEqual([null, null, 'FULL', 'FULL', null, null, null]);
 
     await task('Extra', { assigneeId: crew.ana, dueDate: '2031-03-07', estimateH: 6 });
     const after = member((await req('get', emails.lead, `/api/v1/capacity?week=${WEEK}`)).body.teams[0].members, crew.ana);
-    expect(after).toMatchObject({ assignedH: 36, over: true, utilisationPct: 113 });
+    expect(after).toMatchObject({ assignedH: 28, over: true, utilisationPct: 117 });
   });
 
   it('office holidays reduce capacity for everyone at that location', async () => {
@@ -191,10 +191,10 @@ describe('PRD 3.3 capacity', () => {
 
     const res = await req('get', emails.lead, `/api/v1/capacity?week=${WEEK}`);
     const ben = member(res.body.teams[0].members, crew.ben);
-    expect(ben).toMatchObject({ availableH: 40, holidayDays: 1 });
+    expect(ben).toMatchObject({ availableH: 32, holidayDays: 1 });
     expect(ben.days[0]).toMatchObject({ holiday: `Test holiday ${RUN}`, availableH: 0 });
     // Not counted twice for Ana: her leave days are not holidays.
-    expect(member(res.body.teams[0].members, crew.ana).availableH).toBe(24);
+    expect(member(res.body.teams[0].members, crew.ana).availableH).toBe(16);
 
     const listed = await req('get', AS.ACCOUNTS, `/api/v1/holidays?year=2031&location=${LOCATION}`);
     expect(listed.body.map((h: { name: string }) => h.name)).toEqual([`Test holiday ${RUN}`]);

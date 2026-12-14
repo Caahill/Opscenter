@@ -286,7 +286,7 @@ function PlanItemDialog({ editing, weekOf, days, projects, onClose }: { editing:
             <legend className="mb-2">
               <IconLabel icon="calendar">Day</IconLabel>
             </legend>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6" role="group" aria-label="Day">
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-5" role="group" aria-label="Day">
               {days.map((d) => (
                 <button
                   key={d}

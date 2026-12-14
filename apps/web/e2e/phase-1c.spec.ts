@@ -92,12 +92,12 @@ test.describe.serial('Phase 1C: leave, capacity and the weekly planner', () => {
     await expect(cell(tlPage, NAME, day(1)).getByText('On leave')).toBeVisible();
     await expect(cell(tlPage, NAME, day(2)).getByText('On leave')).toBeVisible();
     await expect(row(tlPage, NAME).getByText('Leave 2d')).toBeVisible();
-    // 40 h over 6 days: two days of leave leave 26.7 h.
-    await expect(row(tlPage, NAME).getByText('7h of 26.7h')).toBeVisible();
+    // 40 h over 5 days: two days of leave leave 24 h.
+    await expect(row(tlPage, NAME).getByText('7h of 24h')).toBeVisible();
 
     await tlPage.goto(`/capacity?week=${WEEK}`);
     const capacityRow = tlPage.getByTestId('capacity-member').filter({ hasText: NAME });
-    await expect(capacityRow).toContainText('26.7h');
+    await expect(capacityRow).toContainText('24h');
     expect(Date.now() - started).toBeLessThan(60_000);
 
     // The Team Leader never sees the reason.
@@ -129,7 +129,7 @@ test.describe.serial('Phase 1C: leave, capacity and the weekly planner', () => {
 
     await page.reload();
     await expect(cell(page, HELPER, day(1)).getByText(`Due during leave ${RUN}`)).toBeVisible();
-    await expect(row(page, NAME).getByText('0h of 26.7h')).toBeVisible();
+    await expect(row(page, NAME).getByText('0h of 24h')).toBeVisible();
   });
 
   test('PRD 3.2: the leave alert lists tasks due during the leave, reassigned in one click', async ({ page }) => {

@@ -3,6 +3,7 @@
 // Team Leaders and Admin also get a Team view of everyone's plans.
 import {
   addDays,
+  lastWorkingDay,
   dayDate,
   mondayOf,
   todayIn,
@@ -91,7 +92,7 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
       <h2 className="text-[18px] font-semibold">
         {week === thisWeek ? 'This week' : week === ymd(addDays(dayDate(thisWeek), 7)) ? 'Next week' : `Week of ${fmtDay(week)}`}
         <span className="ml-2 text-[14px] font-normal text-muted">
-          {fmtDay(week)} to {fmtDay(ymd(addDays(dayDate(week), 5)))}
+          {fmtDay(week)} to {fmtDay(lastWorkingDay(week))}
         </span>
       </h2>
       <div className="flex gap-3 text-[14px]">
@@ -118,7 +119,7 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
     const people = await api<TeamPlanPersonView[]>(`/plans?week=${week}${teamId ? `&teamId=${teamId}` : ''}`);
     const groups = [...new Set(people.map((p) => p.teamName ?? 'No team'))].sort();
     const planned = people.filter((p) => p.items.length).length;
-    const over = today > ymd(addDays(dayDate(week), 5));
+    const over = today > lastWorkingDay(week);
     return (
       <div className="mx-auto max-w-6xl">
         {head}
