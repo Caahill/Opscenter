@@ -59,6 +59,8 @@ export const ACTIONS = [
   // Ranking reports (PRD 6.4 Reports): write and send the client email for a run. Sending also
   // follows the inbox send rules (a Team Member only where the PM turned client email on).
   'rankings.report',
+  // Run slots (PRD 6.4): book and remove a team's time for ranking runs.
+  'rankings.book',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -106,6 +108,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     // Every SEO and Advanced SEO client, not only their own (decided by Vedika, 15 Dec 2026).
     'rankings.read': 'ALL',
     'rankings.report': 'ALL',
+    'rankings.book': 'ALL',
   },
   TEAM_LEADER: {
     'user.read': 'ALL',
@@ -137,6 +140,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'mis.read': 'OWN_TEAM',
     'rankings.read': 'SEO_TEAMS',
     'rankings.report': 'SEO_TEAMS',
+    'rankings.book': 'SEO_TEAMS',
   },
   TEAM_MEMBER: {
     'user.read': 'ALL',
@@ -161,6 +165,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'worklog.write': 'ASSIGNED',
     'rankings.read': 'SEO_TEAMS',
     'rankings.report': 'SEO_TEAMS',
+    'rankings.book': 'SEO_TEAMS',
   },
   ACCOUNTS: {
     'user.read': 'ALL',

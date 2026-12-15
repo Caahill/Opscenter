@@ -114,3 +114,39 @@ export interface RankingReportView {
   /** The client's contacts to pick from: labels only, the API finds the addresses when sending. */
   recipients: Array<{ contactId: string; label: string; hasEmail: boolean }>;
 }
+
+/** A run slot. Another team's slot shows its time only, so nobody books over it. */
+export interface RankingSlotView {
+  id: string;
+  department: RankingDepartment;
+  /** The viewer's own team (or Admin and PMs): details and delete. */
+  own: boolean;
+  startsAt: string;
+  durationMinutes: number;
+  repeatDays: number | null;
+  /** upcoming, open (now) or over. */
+  state: 'upcoming' | 'open' | 'over';
+  allClients: boolean;
+  /** Client names, for the viewer's own team only. */
+  clients: Array<{ id: string; name: string }> | null;
+  clientCount: number | null;
+  note: string | null;
+  createdByName: string | null;
+}
+
+export interface RankingSlotClashView {
+  slotId: string;
+  department: RankingDepartment;
+  startsAt: string;
+  durationMinutes: number;
+}
+
+/** What the booking form needs: the teams the viewer may book for and their active clients. */
+export interface RankingSlotOptionsView {
+  teams: Array<{ department: RankingDepartment; clients: Array<{ id: string; name: string }> }>;
+}
+
+export interface RankingSlotCreatedView {
+  slot: RankingSlotView;
+  clashes: RankingSlotClashView[];
+}

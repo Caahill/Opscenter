@@ -71,3 +71,23 @@ export type UpdateRankingReportInput = z.infer<typeof UpdateRankingReportInput>;
 
 export const SendRankingReportInput = z.object({ mailboxId: z.string().min(1).max(64).optional() });
 export type SendRankingReportInput = z.infer<typeof SendRankingReportInput>;
+
+/** Book a run slot (PRD 6.4), like SERP Console's "Book a run slot". */
+export const SLOT_DURATIONS = [60, 120, 180, 240, 360] as const;
+export const CreateRankingSlotInput = z.object({
+  department: z.enum(RANKING_DEPARTMENTS),
+  startsAt: z.string().datetime({ offset: true }),
+  durationMinutes: z.number().int().refine((n) => (SLOT_DURATIONS as readonly number[]).includes(n), { message: 'Length must be 1, 2, 3, 4 or 6 hours' }),
+  /** Null once, 7 every week, 15 every 15 days. */
+  repeatDays: z.union([z.literal(7), z.literal(15)]).nullable().default(null),
+  clientIds: z.array(z.string().min(1).max(64)).max(200).default([]),
+  note: z.string().trim().max(200).optional(),
+});
+export type CreateRankingSlotInput = z.infer<typeof CreateRankingSlotInput>;
+
+export const SlotClashQuery = z.object({
+  department: z.enum(RANKING_DEPARTMENTS),
+  startsAt: z.string().datetime({ offset: true }),
+  durationMinutes: z.coerce.number().int().min(15).max(720),
+});
+export type SlotClashQuery = z.infer<typeof SlotClashQuery>;

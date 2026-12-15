@@ -89,3 +89,29 @@ export const RankingReportDto = defineDto('RankingReport', {
   attachmentName: 'rankingReport.attachmentName',
   recipients: 'rankingReport.recipients',
 });
+
+export const RankingSlotDto = defineDto('RankingSlot', {
+  id: 'rankingSlot.id',
+  department: 'rankingSlot.department',
+  own: 'rankingSlot.own',
+  startsAt: 'rankingSlot.startsAt',
+  durationMinutes: 'rankingSlot.durationMinutes',
+  repeatDays: 'rankingSlot.repeatDays',
+  state: 'rankingSlot.state',
+  allClients: 'rankingSlot.allClients',
+  clients: 'rankingSlot.clients',
+  clientCount: 'rankingSlot.clientCount',
+  note: 'rankingSlot.note',
+  createdByName: 'rankingSlot.createdByName',
+});
+
+export const RankingSlotClashDto = defineDto('RankingSlotClash', {
+  slotId: 'rankingSlotClash.slotId',
+  department: 'rankingSlotClash.department',
+  startsAt: 'rankingSlotClash.startsAt',
+  durationMinutes: 'rankingSlotClash.durationMinutes',
+});
+
+export const RankingSlotOptionsDto = defineDto('RankingSlotOptions', { teams: 'rankingSlotOptions.teams' });
+
+export const RankingSlotCreatedDto = defineDto('RankingSlotCreated', { slot: 'rankingSlotCreated.slot', clashes: 'rankingSlotCreated.clashes' });

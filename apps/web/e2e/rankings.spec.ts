@@ -34,7 +34,7 @@ test('PM sees Rankings; Accounts has no menu item and no access', async ({ page,
   await signIn(acc, 'accounts@dev.local');
   await acc.goto('/');
   await expect(acc.getByRole('link', { name: 'Rankings' })).toHaveCount(0);
-  for (const path of ['/rankings', '/rankings/runs', '/rankings/reports', '/rankings/clients']) {
+  for (const path of ['/rankings', '/rankings/runs', '/rankings/slots', '/rankings/reports', '/rankings/clients']) {
     await acc.goto(path);
     await expect(acc.getByText('You do not have access to this page.')).toBeVisible();
     await expect(acc.getByRole('navigation', { name: 'Rankings sections' })).toHaveCount(0);
@@ -70,4 +70,23 @@ test('PM writes the ranking report email and sends it with the keyword table', a
   await expect(page.getByText("The email is also in the client's inbox thread")).toBeVisible();
   await page.goto('/rankings/reports');
   await expect(page.getByRole('table', { name: 'Reports' }).getByRole('link', { name: 'View' })).toBeVisible();
+});
+
+test('SEO member books a run slot and removes it', async ({ page }) => {
+  await signIn(page, 'member.seo@dev.local');
+  await page.goto('/rankings/slots');
+  const note = `e2e slot ${Date.now()}`;
+  await page.getByRole('button', { name: 'Book a run slot' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Book a run slot' });
+  // Only one team to book for, so no team picker.
+  await expect(dialog.getByRole('combobox')).toHaveCount(2);
+  await dialog.getByRole('textbox', { name: 'Note' }).fill(note);
+  await dialog.getByRole('button', { name: 'Book slot' }).click();
+  await expect(dialog).toHaveCount(0);
+  const row = page.getByRole('table', { name: 'Run slots' }).getByRole('row').filter({ hasText: note });
+  await expect(row).toContainText('Booked by Manoj Member');
+  await expect(row).toContainText('All active clients');
+  await row.getByRole('button', { name: 'Remove' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
+  await expect(row).toHaveCount(0);
 });

@@ -1,5 +1,5 @@
 // Job registry (TechSpec 8). Each job is idempotent, so retries and reruns are safe.
-import { deliverPush, importRankingRuns, notifyLeaveImpact, sendDigests, sendDueReminders, sendRenewalAlerts, type PrismaClient, type SendMail, type SendPush } from '@opshub/db';
+import { deliverPush, importRankingRuns, tickRankingSlots, notifyLeaveImpact, sendDigests, sendDueReminders, sendRenewalAlerts, type PrismaClient, type SendMail, type SendPush } from '@opshub/db';
 import type { SerpConsoleClient } from '@opshub/integrations';
 import { SerpConsoleFeed } from '@opshub/shared';
 import { generateCycles, istDate } from './cycle-generate';
@@ -126,6 +126,11 @@ export const JOBS = {
       const feed = SerpConsoleFeed.parse(await serpConsole.finishedRuns(since));
       return { mode: serpConsole.mode, ...(await importRankingRuns(prisma, feed.runs)) };
     },
+  },
+  /** PRD 6.4 Run slots: remind the team when its slot opens; move repeating slots on. */
+  'rankings.slots': {
+    cron: '* * * * *',
+    run: async ({ prisma }: JobContext, _data: unknown) => tickRankingSlots(prisma),
   },
 } satisfies Record<string, JobDefinition>;
 

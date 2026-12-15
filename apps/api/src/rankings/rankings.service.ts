@@ -37,7 +37,7 @@ export class RankingsService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Departments the viewer may see. Empty means nothing (the guard already refused non-SEO teams). */
-  private async departments(v: AuthedViewer, scopes: Scope[]): Promise<RankingDepartment[]> {
+  async departments(v: AuthedViewer, scopes: Scope[]): Promise<RankingDepartment[]> {
     if (scopes.includes('ALL')) return [...RANKING_DEPARTMENTS];
     if (!scopes.includes('SEO_TEAMS')) return [];
     const teams = await this.prisma.team.findMany({

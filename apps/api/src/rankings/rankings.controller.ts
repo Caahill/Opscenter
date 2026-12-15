@@ -1,9 +1,13 @@
 // Ranking dashboard routes (PRD 6.4): Admin, PMs and the SEO and Advanced SEO teams (rankings.read).
-import { Body, Controller, Get, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
-import type { Scope } from '@opshub/policy';
+import { present, type Scope } from '@opshub/policy';
 import {
+  CreateRankingSlotInput,
   ListRankingsQuery,
+  SlotClashQuery,
+  type CreateRankingSlotInput as CreateSlot,
+  type SlotClashQuery as ClashQuery,
   SendRankingReportInput,
   UpdateRankingReportInput,
   type ListRankingsQuery as ListQuery,
@@ -13,7 +17,9 @@ import {
 import { CurrentViewer, GrantedScopes, Requires } from '../auth/access.decorators';
 import type { AuthedViewer } from '../common/request';
 import { ZodPipe } from '../common/zod.pipe';
+import { AckDto } from '../policy/dtos';
 import { sendXlsx } from '../worklog/worklog.controller';
+import { RankingSlotsService } from './ranking-slots.service';
 import { RankingReportsService } from './ranking-reports.service';
 import { RankingsService } from './rankings.service';
 
@@ -22,6 +28,7 @@ export class RankingsController {
   constructor(
     private readonly rankings: RankingsService,
     private readonly reports: RankingReportsService,
+    private readonly slots: RankingSlotsService,
   ) {}
 
   @Get()
@@ -87,6 +94,39 @@ export class RankingsController {
   @Requires('rankings.report')
   send(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string, @Body(new ZodPipe(SendRankingReportInput)) body: SendInput) {
     return this.reports.send(v, s, id, body);
+  }
+
+  /** Run slots tab (PRD 6.4): every team's slot times; details for the viewer's own team. */
+  @Get('slots')
+  @Requires('rankings.read')
+  slotList(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[]) {
+    return this.slots.list(v, s);
+  }
+
+  @Get('slots/options')
+  @Requires('rankings.book')
+  slotOptions(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[]) {
+    return this.slots.options(v, s);
+  }
+
+  /** The booking form checks clashes as you pick a time. */
+  @Get('slots/clashes')
+  @Requires('rankings.book')
+  slotClashes(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Query(new ZodPipe(SlotClashQuery)) q: ClashQuery) {
+    return this.slots.checkClashes(v, s, q);
+  }
+
+  @Post('slots')
+  @Requires('rankings.book')
+  book(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Body(new ZodPipe(CreateRankingSlotInput)) body: CreateSlot) {
+    return this.slots.create(v, s, body);
+  }
+
+  @Delete('slots/:id')
+  @Requires('rankings.book')
+  async unbook(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string) {
+    await this.slots.remove(v, s, id);
+    return present(AckDto, { ok: true });
   }
 
   @Get(':clientId')

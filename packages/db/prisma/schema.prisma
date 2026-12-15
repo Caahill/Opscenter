@@ -870,3 +870,25 @@ model RankingReport {
   sentById        String?
   communicationId String?
 }
+
+/// A booked time for ranking runs (PRD 6.4 Run slots, like SERP Console's): one team's window, so the
+/// SEO and Advanced SEO teams do not run at the same time. Starting the runs still happens in SERP Console.
+model RankingSlot {
+  id              String     @id @default(cuid())
+  /// SEO or ADVANCED_SEO: the team that booked it.
+  department      Department
+  /// The next (or current) occurrence.
+  startsAt        DateTime
+  durationMinutes Int        @default(180)
+  /// Null for once; 7 every week; 15 every 15 days.
+  repeatDays      Int?
+  /// Empty means every active client of the team when it starts.
+  clientIds       String[]
+  note            String?
+  createdById     String
+  /// The reminder for the occurrence at startsAt has gone out.
+  notifiedAt      DateTime?
+  createdAt       DateTime   @default(now())
+
+  @@index([startsAt])
+}

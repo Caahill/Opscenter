@@ -65,6 +65,9 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
     route: '/api/v1/rankings/runs/:checkId',
     url: async (c) => `/api/v1/rankings/runs/${(await c.prisma.rankingCheck.findFirstOrThrow({ where: { externalId: 'fake-demo-2' } })).id}`,
   },
+  { route: '/api/v1/rankings/slots', url: async () => '/api/v1/rankings/slots' },
+  { route: '/api/v1/rankings/slots/options', url: async () => '/api/v1/rankings/slots/options' },
+  { route: '/api/v1/rankings/slots/clashes', url: async () => '/api/v1/rankings/slots/clashes?department=SEO&startsAt=2030-01-01T09:00:00Z&durationMinutes=60' },
   { route: '/api/v1/rankings/reports', url: async () => '/api/v1/rankings/reports' },
   {
     route: '/api/v1/rankings/reports/:id',
