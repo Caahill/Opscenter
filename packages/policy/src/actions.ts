@@ -1,8 +1,12 @@
 // Action checks (TechSpec 5.1): which role may do what, and at which scope (5.2).
 // Add actions here as each phase introduces routes; never grant from anywhere else.
-import type { Role } from '@opshub/shared';
+import type { Department, Role } from '@opshub/shared';
 
-export const SCOPES = ['ALL', 'OWN_CLIENTS', 'OWN_TEAM', 'ASSIGNED', 'BILLING', 'PEOPLE'] as const;
+/**
+ * SEO_TEAMS: clients of the viewer's own SEO or Advanced SEO team only. A Team Leader or Member in
+ * any other team holds nothing through it (PRD 6.4 ranking dashboard).
+ */
+export const SCOPES = ['ALL', 'OWN_CLIENTS', 'OWN_TEAM', 'ASSIGNED', 'BILLING', 'PEOPLE', 'SEO_TEAMS'] as const;
 export type Scope = (typeof SCOPES)[number];
 
 export const ACTIONS = [
@@ -50,6 +54,8 @@ export const ACTIONS = [
   'dashboard.tl',
   'dashboard.accounts',
   'dashboard.hr',
+  // Ranking dashboard (PRD 6.4): Admin, PMs and the SEO and Advanced SEO teams only.
+  'rankings.read',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -94,6 +100,8 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     // Dashboards (PRD 6.2): one per role, each built from that role's own scope.
     'dashboard.pm': 'OWN_CLIENTS',
     'worklog.write': 'ASSIGNED',
+    // Every SEO and Advanced SEO client, not only their own (decided by Vedika, 15 Dec 2026).
+    'rankings.read': 'ALL',
   },
   TEAM_LEADER: {
     'user.read': 'ALL',
@@ -123,6 +131,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'worklog.write': 'ASSIGNED',
     // Team MIS for their own team (Loop gives it to the Ops Manager; Admin has it for everyone).
     'mis.read': 'OWN_TEAM',
+    'rankings.read': 'SEO_TEAMS',
   },
   TEAM_MEMBER: {
     'user.read': 'ALL',
@@ -145,6 +154,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'inbox.read': 'ASSIGNED',
     'inbox.send': 'ASSIGNED',
     'worklog.write': 'ASSIGNED',
+    'rankings.read': 'SEO_TEAMS',
   },
   ACCOUNTS: {
     'user.read': 'ALL',
@@ -175,16 +185,29 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
   },
 };
 
-/** Scopes a user holds for an action: the union across their roles. Empty means denied. */
-export function scopesFor(roles: readonly Role[], action: Action): Scope[] {
+/** Departments whose teams see the ranking dashboard (PRD 6.4). */
+export const SEO_DEPARTMENTS = ['SEO', 'ADVANCED_SEO'] as const satisfies readonly Department[];
+
+/** The viewer's SEO departments among the departments of the teams they lead or belong to. */
+export function seoDepartmentsOf(teamDepartments: readonly Department[]): Department[] {
+  return SEO_DEPARTMENTS.filter((d) => teamDepartments.includes(d));
+}
+
+/**
+ * Scopes a user holds for an action: the union across their roles. Empty means denied.
+ * Pass the departments of the viewer's teams to drop SEO_TEAMS when none of them is an SEO team;
+ * without them SEO_TEAMS is kept and the service narrows it in SQL.
+ */
+export function scopesFor(roles: readonly Role[], action: Action, teamDepartments?: readonly Department[]): Scope[] {
   const out = new Set<Scope>();
   for (const role of roles) {
     const scope = ROLE_GRANTS[role]?.[action];
     if (scope) out.add(scope);
   }
+  if (teamDepartments && out.has('SEO_TEAMS') && seoDepartmentsOf(teamDepartments).length === 0) out.delete('SEO_TEAMS');
   return [...out];
 }
 
-export function permissionsFor(roles: readonly Role[]): Action[] {
-  return ACTIONS.filter((a) => scopesFor(roles, a).length > 0);
+export function permissionsFor(roles: readonly Role[], teamDepartments?: readonly Department[]): Action[] {
+  return ACTIONS.filter((a) => scopesFor(roles, a, teamDepartments).length > 0);
 }

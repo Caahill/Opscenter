@@ -188,6 +188,7 @@ model Client {
   communications  Communication[]
   createdAt       DateTime         @default(now())
   billingRequests BillingRequest[]
+  rankingChecks   RankingCheck[]
 
   @@index([pmId])
 }
@@ -809,4 +810,37 @@ model PlanItem {
   @@index([userId, weekOf])
   @@index([weekOf])
   @@index([taskId])
+}
+
+/// Ranking dashboard (PRD 6.4): one finished keyword check of a client, copied from SERP Console by the
+/// rankings.sync job. Keyed by SERP Console's run id so reruns do not duplicate.
+model RankingCheck {
+  id           String           @id @default(cuid())
+  externalId   String           @unique
+  clientId     String
+  client       Client           @relation(fields: [clientId], references: [id])
+  /// SEO or ADVANCED_SEO: which team's dashboard shows it.
+  department   Department
+  checkedOn    DateTime         @db.Date
+  baselineOn   DateTime?        @db.Date
+  reportSentAt DateTime?
+  syncedAt     DateTime         @default(now())
+  keywords     RankingKeyword[]
+
+  @@index([clientId, checkedOn])
+  @@index([department, checkedOn])
+}
+
+/// One keyword's Google position in a check. Null position means not in the top 100.
+model RankingKeyword {
+  id               String       @id @default(cuid())
+  checkId          String
+  check            RankingCheck @relation(fields: [checkId], references: [id], onDelete: Cascade)
+  keyword          String
+  position         Int?
+  previousPosition Int?
+  baselinePosition Int?
+  rankingUrl       String?
+
+  @@unique([checkId, keyword])
 }

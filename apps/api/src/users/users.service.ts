@@ -44,8 +44,9 @@ export class UsersService {
   }
 
   async me(viewer: AuthedViewer) {
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: viewer.userId }, include: { team: true } });
-    return { user, teamName: user.team?.name ?? null, permissions: permissionsFor(user.roles as Role[]) };
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: viewer.userId }, include: { team: true, leads: { select: { department: true } } } });
+    const departments = [...(user.team ? [user.team.department] : []), ...user.leads.map((t) => t.department)];
+    return { user, teamName: user.team?.name ?? null, permissions: permissionsFor(user.roles as Role[], departments) };
   }
 
   async create(actor: AuthedViewer, input: CreateUserInput) {

@@ -57,6 +57,9 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
   { route: '/api/v1/clients' },
   { route: '/api/v1/clients', url: async () => '/api/v1/clients?search=demo' },
   { route: '/api/v1/clients/work' },
+  // Ranking dashboard (PRD 6.4).
+  { route: '/api/v1/rankings' },
+  { route: '/api/v1/rankings/:clientId', url: async (c) => `/api/v1/rankings/${await demoClient(c)}` },
   { route: '/api/v1/clients/work', url: async () => '/api/v1/clients/work?search=demo' },
   { route: '/api/v1/clients/:id', url: async (c) => `/api/v1/clients/${await demoClient(c)}` },
   { route: '/api/v1/clients/:id/overview', url: async (c) => `/api/v1/clients/${await demoClient(c)}/overview` },

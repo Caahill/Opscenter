@@ -20,3 +20,20 @@ describe('grants.expire', () => {
     expect(JOBS['search.reindex'].cron).toBe('0 3 * * *');
   });
 });
+
+describe('rankings.sync (PRD 6.4)', () => {
+  it('refuses a feed that fails validation before writing anything', async () => {
+    const findMany = vi.fn();
+    const ctx = {
+      prisma: { rankingCheck: { aggregate: vi.fn().mockResolvedValue({ _max: { syncedAt: null } }) }, client: { findMany } },
+      now: () => new Date(),
+      serpConsole: { mode: 'live', finishedRuns: vi.fn().mockResolvedValue({ runs: [{ runId: 'x', domain: 'demo.example.com' }] }) },
+    } as unknown as JobContext;
+    await expect(JOBS['rankings.sync'].run(ctx, {})).rejects.toThrow();
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it('runs every 30 minutes', () => {
+    expect(JOBS['rankings.sync'].cron).toBe('*/30 * * * *');
+  });
+});

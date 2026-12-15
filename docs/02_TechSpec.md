@@ -469,6 +469,7 @@ This is the most important part of the system. Every rule below must have an aut
 | `ASSIGNED` | Tasks where `assigneeId = user.id`, plus their parent project in read-only summary |
 | `BILLING` | Billing requests and their client company name (Accounts) |
 | `PEOPLE` | Users and leave (HR) |
+| `SEO_TEAMS` | Ranking checks of the departments (SEO, ADVANCED_SEO) of the teams the user belongs to or leads. A Team Leader or Member of any other team holds nothing through it: the access guard drops it, so the route returns 403 and `/me` leaves out `rankings.read` (PRD 6.4) |
 
 A PM sees unmasked client data only inside `OWN_CLIENTS`. On another PM's client they see masked data, matching the PRD edge case.
 
@@ -751,6 +752,8 @@ As built (Phase 1F), in the worker:
 - `due.reminders` daily at 08:30 IST: one `DUE` alert per assignee per day ("2 tasks due today, 1 overdue").
 - `notify.push` every minute: catch-up push for alerts not yet pushed (the worker's own, and any the API could not send). The API pushes the alerts it writes straight away.
 - Push uses VAPID (`PUSH_VAPID_PUBLIC_KEY`, `PUSH_VAPID_PRIVATE_KEY`). Without the keys, and in tests, a fake sender records what it would send. Push carries the alert's title, body and link only, all written masked.
+
+As built (ranking dashboard, PRD 6.4): `rankings.sync` every 30 minutes in the worker copies finished SERP Console runs into `RankingCheck` and `RankingKeyword`, keyed by SERP Console's run id, and matches each run to a client by website domain (unmatched runs are counted and skipped). `SERP_CONSOLE_MODE=fake` (default) returns invented runs for Demo Co; `live` calls `GET {SERP_CONSOLE_URL}/api/ops-hub/ranking-runs?since=` with `Authorization: Bearer {SERP_CONSOLE_TOKEN}`, an endpoint SERP Console still has to add. The feed is validated with `SerpConsoleFeed` before anything is stored. API: `GET /rankings` and `GET /rankings/:clientId` (`rankings.read`: Admin and PM `ALL`, Team Leader and Member `SEO_TEAMS`).
 
 As built (Phase 1D): the inbox jobs run in the API process (`apps/api/src/jobs`), because they need the PII key and file storage: `gmail.sync`, `gmail.poll` every 5 minutes, `gmail.watch.renew`, `gmail.backfill`, `wa.ingest` and `triage.classify`. They run on BullMQ queue `opshub-inbox`, with retries and the dead-letter queue, when Redis is reachable. Without Redis (local machines, tests) they run in-process straight away, and there is no schedule; use Admin > Mailboxes > Sync now. `search.reindex` runs in the worker, nightly at 03:00 IST.
 

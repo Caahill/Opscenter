@@ -111,3 +111,18 @@ describe('sanitizeForLog', () => {
     ).toEqual({ userId: 'u1', nested: { note: 'call [phone hidden]' } });
   });
 });
+
+describe('rankings.read (PRD 6.4)', () => {
+  it('goes to Admin and PMs for every client, and to SEO and Advanced SEO teams only', () => {
+    expect(scopesFor(['ADMIN'], 'rankings.read')).toEqual(['ALL']);
+    expect(scopesFor(['PM'], 'rankings.read')).toEqual(['ALL']);
+    expect(scopesFor(['TEAM_MEMBER'], 'rankings.read', ['SEO'])).toEqual(['SEO_TEAMS']);
+    expect(scopesFor(['TEAM_LEADER'], 'rankings.read', ['ADVANCED_SEO'])).toEqual(['SEO_TEAMS']);
+    expect(scopesFor(['TEAM_MEMBER'], 'rankings.read', ['WEB_DEV'])).toEqual([]);
+    expect(scopesFor(['TEAM_LEADER'], 'rankings.read', [])).toEqual([]);
+    expect(scopesFor(['ACCOUNTS'], 'rankings.read', ['SEO'])).toEqual([]);
+    expect(scopesFor(['HR'], 'rankings.read', ['SEO'])).toEqual([]);
+    expect(permissionsFor(['TEAM_MEMBER'], ['CONTENT'])).not.toContain('rankings.read');
+    expect(permissionsFor(['TEAM_MEMBER'], ['SEO'])).toContain('rankings.read');
+  });
+});

@@ -1,5 +1,7 @@
 // Job registry (TechSpec 8). Each job is idempotent, so retries and reruns are safe.
-import { deliverPush, notifyLeaveImpact, sendDigests, sendDueReminders, sendRenewalAlerts, type PrismaClient, type SendMail, type SendPush } from '@opshub/db';
+import { deliverPush, importRankingRuns, notifyLeaveImpact, sendDigests, sendDueReminders, sendRenewalAlerts, type PrismaClient, type SendMail, type SendPush } from '@opshub/db';
+import type { SerpConsoleClient } from '@opshub/integrations';
+import { SerpConsoleFeed } from '@opshub/shared';
 import { generateCycles, istDate } from './cycle-generate';
 
 export interface JobContext {
@@ -9,6 +11,8 @@ export interface JobContext {
   mail?: SendMail;
   push?: SendPush;
   appUrl?: string;
+  /** Ranking feed (PRD 6.4); fake unless SERP_CONSOLE_MODE=live. */
+  serpConsole?: SerpConsoleClient;
 }
 
 const istDay = (at: Date) => {
@@ -107,6 +111,20 @@ export const JOBS = {
       const { y, m, d } = istDate(now());
       const today = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       return notifyLeaveImpact(prisma, leaveId, today);
+    },
+  },
+  /**
+   * Every 30 minutes (PRD 6.4): copy finished SERP Console runs into the ranking dashboard. Rereads
+   * two days back so a report sent after its run still shows as sent. Idempotent by run id.
+   */
+  'rankings.sync': {
+    cron: '*/30 * * * *',
+    run: async ({ prisma, serpConsole }: JobContext, _data: unknown) => {
+      if (!serpConsole) throw new Error('rankings.sync needs a SERP Console client');
+      const last = await prisma.rankingCheck.aggregate({ _max: { syncedAt: true } });
+      const since = last._max.syncedAt ? new Date(last._max.syncedAt.getTime() - 2 * 86_400_000) : null;
+      const feed = SerpConsoleFeed.parse(await serpConsole.finishedRuns(since));
+      return { mode: serpConsole.mode, ...(await importRankingRuns(prisma, feed.runs)) };
     },
   },
 } satisfies Record<string, JobDefinition>;

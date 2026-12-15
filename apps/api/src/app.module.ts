@@ -68,6 +68,8 @@ import { PlanService } from './plan/plan.service';
 import { NudgeController } from './worklog/nudge.controller';
 import { NudgeService } from './worklog/nudge.service';
 import { TeamDashController } from './worklog/team-dash.controller';
+import { RankingsController } from './rankings/rankings.controller';
+import { RankingsService } from './rankings/rankings.service';
 import { TeamDashService } from './worklog/team-dash.service';
 import { WorkLogController } from './worklog/worklog.controller';
 import { WorkLogService } from './worklog/worklog.service';
@@ -104,6 +106,7 @@ export class AppModule {
         WorkLogController,
         PlanController,
         TeamDashController,
+        RankingsController,
         NudgeController,
         ...(dev ? [DevAuthController, PolicyPreviewController, InboxSimulateController, DevMailController] : []),
         ...(extra.controllers ?? []),
@@ -148,6 +151,7 @@ export class AppModule {
         WorkLogService,
         PlanService,
         TeamDashService,
+        RankingsService,
         NudgeService,
         BillingService,
         RenewalsService,

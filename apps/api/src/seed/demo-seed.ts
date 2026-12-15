@@ -2,7 +2,9 @@
 // (AGENTS.md rule 9); Demo Co reuses the policy preview's fake contacts so the masking crawler
 // can search real endpoints for them.
 import { randomUUID } from 'node:crypto';
-import { notifyLeaveImpact, type Department, type PrismaClient } from '@opshub/db';
+import { importRankingRuns, notifyLeaveImpact, type Department, type PrismaClient } from '@opshub/db';
+import { FakeSerpConsole } from '@opshub/integrations';
+import { SerpConsoleFeed } from '@opshub/shared';
 import { DEFAULT_TIMEZONE, MARKET_CALLING_CODES, OPEN_STATUS_TYPES, todayIn } from '@opshub/shared';
 import type { CryptoService } from '../crypto/crypto.service';
 import { DEMO_CLIENT, DEMO_CONTACTS, DEMO_LEAVE } from '../dev/preview-fixture';
@@ -171,6 +173,10 @@ export async function seedDemo(prisma: PrismaClient, crypto: CryptoService): Pro
       });
     }
     created++;
+  }
+  // Ranking dashboard (PRD 6.4): Demo Co's invented SERP Console checks. Idempotent by run id.
+  if (!(await prisma.rankingCheck.findFirst({ where: { externalId: { startsWith: 'fake-demo-' } } }))) {
+    await importRankingRuns(prisma, SerpConsoleFeed.parse(await new FakeSerpConsole().finishedRuns(null)).runs);
   }
   return { clients: created, leave: await seedLeaveDemo(prisma, crypto), inbox: await seedInboxDemo(prisma, crypto), billing: await seedBillingDemo(prisma), chat: await seedChatDemo(prisma) };
 }

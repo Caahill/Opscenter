@@ -28,6 +28,14 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M17 15.5V17l1 1" />
     </>
   ),
+  // Rankings: a line climbing to the top.
+  rank: (
+    <>
+      <path d="M4 20h16" />
+      <path d="m5 16 4.5-4.5 3 3L19 8" />
+      <path d="M15 8h4v4" />
+    </>
+  ),
   // Team dashboard: bars of a chart.
   pulse: (
     <>
