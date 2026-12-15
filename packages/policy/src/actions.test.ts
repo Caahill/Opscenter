@@ -136,5 +136,8 @@ describe('rankings.read (PRD 6.4)', () => {
     expect(scopesFor(['TEAM_LEADER'], 'rankings.book', ['ADVANCED_SEO'])).toEqual(['SEO_TEAMS']);
     expect(scopesFor(['TEAM_MEMBER'], 'rankings.book', ['WEB_DEV'])).toEqual([]);
     expect(scopesFor(['ACCOUNTS'], 'rankings.book', ['SEO'])).toEqual([]);
+    expect(scopesFor(['PM'], 'rankings.manage')).toEqual(['ALL']);
+    expect(scopesFor(['TEAM_MEMBER'], 'rankings.manage', ['SEO'])).toEqual(['SEO_TEAMS']);
+    expect(scopesFor(['HR'], 'rankings.manage', ['SEO'])).toEqual([]);
   });
 });

@@ -91,3 +91,14 @@ export const SlotClashQuery = z.object({
   durationMinutes: z.coerce.number().int().min(15).max(720),
 });
 export type SlotClashQuery = z.infer<typeof SlotClashQuery>;
+
+/** Ranking settings for one client in one team (PRD 6.4 Client management). */
+export const UpdateRankingClientInput = z.object({
+  department: z.enum(RANKING_DEPARTMENTS),
+  active: z.boolean(),
+  variant: z.enum(REPORT_VARIANTS),
+  contactIds: z.array(z.string().min(1).max(64)).max(20).default([]),
+  ccContactIds: z.array(z.string().min(1).max(64)).max(20).default([]),
+  notes: z.string().trim().max(1000).optional(),
+});
+export type UpdateRankingClientInput = z.infer<typeof UpdateRankingClientInput>;

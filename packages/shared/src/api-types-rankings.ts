@@ -150,3 +150,21 @@ export interface RankingSlotCreatedView {
   slot: RankingSlotView;
   clashes: RankingSlotClashView[];
 }
+
+/** Client management row: an SEO or Advanced SEO client of the viewer's team and its ranking settings. */
+export interface RankingClientView {
+  clientId: string;
+  clientName: string;
+  department: RankingDepartment;
+  /** The website runs are matched by. Null means SERP Console runs cannot be matched. */
+  website: string | null;
+  active: boolean;
+  variant: ReportVariant;
+  contactIds: string[];
+  ccContactIds: string[];
+  notes: string | null;
+  lastRunOn: string | null;
+  runs: number;
+  /** The client's contacts to pick from, by label. */
+  recipients: Array<{ contactId: string; label: string; hasEmail: boolean }>;
+}

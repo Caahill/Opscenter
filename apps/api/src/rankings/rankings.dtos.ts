@@ -115,3 +115,18 @@ export const RankingSlotClashDto = defineDto('RankingSlotClash', {
 export const RankingSlotOptionsDto = defineDto('RankingSlotOptions', { teams: 'rankingSlotOptions.teams' });
 
 export const RankingSlotCreatedDto = defineDto('RankingSlotCreated', { slot: 'rankingSlotCreated.slot', clashes: 'rankingSlotCreated.clashes' });
+
+export const RankingClientDto = defineDto('RankingClient', {
+  clientId: 'rankingClient.clientId',
+  clientName: 'rankingClient.clientName',
+  department: 'rankingClient.department',
+  website: 'rankingClient.website',
+  active: 'rankingClient.active',
+  variant: 'rankingClient.variant',
+  contactIds: 'rankingClient.contactIds',
+  ccContactIds: 'rankingClient.ccContactIds',
+  notes: 'rankingClient.notes',
+  lastRunOn: 'rankingClient.lastRunOn',
+  runs: 'rankingClient.runs',
+  recipients: 'rankingClient.recipients',
+});

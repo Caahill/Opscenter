@@ -61,6 +61,8 @@ export const ACTIONS = [
   'rankings.report',
   // Run slots (PRD 6.4): book and remove a team's time for ranking runs.
   'rankings.book',
+  // Client management (PRD 6.4): pause tracking and set each client's report defaults.
+  'rankings.manage',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -109,6 +111,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'rankings.read': 'ALL',
     'rankings.report': 'ALL',
     'rankings.book': 'ALL',
+    'rankings.manage': 'ALL',
   },
   TEAM_LEADER: {
     'user.read': 'ALL',
@@ -141,6 +144,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'rankings.read': 'SEO_TEAMS',
     'rankings.report': 'SEO_TEAMS',
     'rankings.book': 'SEO_TEAMS',
+    'rankings.manage': 'SEO_TEAMS',
   },
   TEAM_MEMBER: {
     'user.read': 'ALL',
@@ -166,6 +170,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'rankings.read': 'SEO_TEAMS',
     'rankings.report': 'SEO_TEAMS',
     'rankings.book': 'SEO_TEAMS',
+    'rankings.manage': 'SEO_TEAMS',
   },
   ACCOUNTS: {
     'user.read': 'ALL',

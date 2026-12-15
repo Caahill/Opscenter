@@ -81,11 +81,24 @@ export class RankingReportsService {
     if (check.report) return this.view(check.report, check);
     if (check.reportSentAt) throw Errors.invalidState('This report was already sent from SERP Console');
     const { start, end } = await this.period(check);
-    const email = reportEmail('REGULAR', check.client.companyName, start, end);
+    // Client management defaults: template and contacts (only contacts still on the client).
+    const setting = await this.prisma.rankingClientSetting.findUnique({ where: { clientId_department: { clientId: check.clientId, department: check.department } } });
+    const variant = (setting?.variant ?? 'REGULAR') as ReportVariant;
+    const live = setting ? new Set((await this.prisma.contact.findMany({ where: { clientId: check.clientId, id: { in: [...setting.contactIds, ...setting.ccContactIds] } }, select: { id: true } })).map((c) => c.id)) : new Set<string>();
+    const email = reportEmail(variant, check.client.companyName, start, end);
     const report = await this.prisma.rankingReport.upsert({
       where: { checkId: check.id },
       update: {},
-      create: { checkId: check.id, variant: 'REGULAR', ...email, contactIds: [], ccContactIds: [], periodStart: start, periodEnd: end, createdById: v.userId },
+      create: {
+        checkId: check.id,
+        variant,
+        ...email,
+        contactIds: (setting?.contactIds ?? []).filter((id) => live.has(id)),
+        ccContactIds: (setting?.ccContactIds ?? []).filter((id) => live.has(id)),
+        periodStart: start,
+        periodEnd: end,
+        createdById: v.userId,
+      },
     });
     return this.view(report, check);
   }

@@ -34,7 +34,7 @@ test('PM sees Rankings; Accounts has no menu item and no access', async ({ page,
   await signIn(acc, 'accounts@dev.local');
   await acc.goto('/');
   await expect(acc.getByRole('link', { name: 'Rankings' })).toHaveCount(0);
-  for (const path of ['/rankings', '/rankings/runs', '/rankings/slots', '/rankings/reports', '/rankings/clients']) {
+  for (const path of ['/rankings', '/rankings/runs', '/rankings/slots', '/rankings/reports', '/rankings/clients', '/rankings/manage']) {
     await acc.goto(path);
     await expect(acc.getByText('You do not have access to this page.')).toBeVisible();
     await expect(acc.getByRole('navigation', { name: 'Rankings sections' })).toHaveCount(0);
@@ -89,4 +89,17 @@ test('SEO member books a run slot and removes it', async ({ page }) => {
   await row.getByRole('button', { name: 'Remove' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
   await expect(row).toHaveCount(0);
+});
+
+test('SEO member saves a client note in Client management', async ({ page }) => {
+  await signIn(page, 'member.seo@dev.local');
+  await page.goto('/rankings/manage');
+  const note = `e2e note ${Date.now()}`;
+  const row = page.getByRole('table', { name: 'Client management' }).getByRole('row').filter({ hasText: 'Demo Co' });
+  await row.getByRole('button', { name: 'Edit' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Demo Co' });
+  await dialog.getByRole('textbox', { name: 'Notes' }).fill(note);
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(row).toContainText(note);
 });

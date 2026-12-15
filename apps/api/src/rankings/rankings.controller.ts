@@ -1,10 +1,12 @@
 // Ranking dashboard routes (PRD 6.4): Admin, PMs and the SEO and Advanced SEO teams (rankings.read).
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { present, type Scope } from '@opshub/policy';
 import {
   CreateRankingSlotInput,
   ListRankingsQuery,
+  UpdateRankingClientInput,
+  type UpdateRankingClientInput as UpdateClientInput,
   SlotClashQuery,
   type CreateRankingSlotInput as CreateSlot,
   type SlotClashQuery as ClashQuery,
@@ -19,6 +21,7 @@ import type { AuthedViewer } from '../common/request';
 import { ZodPipe } from '../common/zod.pipe';
 import { AckDto } from '../policy/dtos';
 import { sendXlsx } from '../worklog/worklog.controller';
+import { RankingClientsService } from './ranking-clients.service';
 import { RankingSlotsService } from './ranking-slots.service';
 import { RankingReportsService } from './ranking-reports.service';
 import { RankingsService } from './rankings.service';
@@ -29,6 +32,7 @@ export class RankingsController {
     private readonly rankings: RankingsService,
     private readonly reports: RankingReportsService,
     private readonly slots: RankingSlotsService,
+    private readonly clients: RankingClientsService,
   ) {}
 
   @Get()
@@ -127,6 +131,19 @@ export class RankingsController {
   async unbook(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string) {
     await this.slots.remove(v, s, id);
     return present(AckDto, { ok: true });
+  }
+
+  /** Client management tab (PRD 6.4): the team's clients and their ranking settings. */
+  @Get('manage')
+  @Requires('rankings.read')
+  manage(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[]) {
+    return this.clients.list(v, s);
+  }
+
+  @Put('manage/:clientId')
+  @Requires('rankings.manage')
+  updateClient(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('clientId') clientId: string, @Body(new ZodPipe(UpdateRankingClientInput)) body: UpdateClientInput) {
+    return this.clients.update(v, s, clientId, body);
   }
 
   @Get(':clientId')

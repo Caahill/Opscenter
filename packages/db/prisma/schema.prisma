@@ -189,6 +189,7 @@ model Client {
   createdAt       DateTime         @default(now())
   billingRequests BillingRequest[]
   rankingChecks   RankingCheck[]
+  rankingSettings RankingClientSetting[]
 
   @@index([pmId])
 }
@@ -891,4 +892,24 @@ model RankingSlot {
   createdAt       DateTime   @default(now())
 
   @@index([startsAt])
+}
+
+/// Ranking settings for one client in one team (PRD 6.4 Client management, like SERP Console's):
+/// tracking on or paused, the email template and contacts each new report draft starts with, and notes.
+/// Contacts are ids only (AGENTS.md rule 6). No row means tracking on with no defaults.
+model RankingClientSetting {
+  id           String     @id @default(cuid())
+  clientId     String
+  client       Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  department   Department
+  active       Boolean    @default(true)
+  /// REGULAR or GA.
+  variant      String     @default("REGULAR")
+  contactIds   String[]
+  ccContactIds String[]
+  notes        String?
+  updatedById  String
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([clientId, department])
 }

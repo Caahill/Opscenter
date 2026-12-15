@@ -16,9 +16,15 @@ export function nextOccurrence(startsAt: Date, repeatDays: number, after: Date):
 
 export const slotEnd = (s: { startsAt: Date; durationMinutes: number }) => new Date(s.startsAt.getTime() + s.durationMinutes * 60_000);
 
-/** Active clients of a team: those with a project in its department. Empty ids means all of them. */
+/** Active clients of a team: those with a project in its department and tracking not paused. Empty ids means all of them. */
 export function slotClientWhere(department: Department, clientIds: string[]) {
-  return { status: 'ACTIVE' as const, projects: { some: { department } }, ...(clientIds.length ? { id: { in: clientIds } } : {}) };
+  return {
+    status: 'ACTIVE' as const,
+    projects: { some: { department } },
+    // Paused in Rankings > Client management.
+    NOT: { rankingSettings: { some: { department, active: false } } },
+    ...(clientIds.length ? { id: { in: clientIds } } : {}),
+  };
 }
 
 export async function tickRankingSlots(prisma: PrismaClient, now = new Date()) {
