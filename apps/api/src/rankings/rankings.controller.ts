@@ -1,15 +1,28 @@
 // Ranking dashboard routes (PRD 6.4): Admin, PMs and the SEO and Advanced SEO teams (rankings.read).
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import type { Scope } from '@opshub/policy';
-import { ListRankingsQuery, type ListRankingsQuery as ListQuery } from '@opshub/shared';
+import {
+  ListRankingsQuery,
+  SendRankingReportInput,
+  UpdateRankingReportInput,
+  type ListRankingsQuery as ListQuery,
+  type SendRankingReportInput as SendInput,
+  type UpdateRankingReportInput as UpdateInput,
+} from '@opshub/shared';
 import { CurrentViewer, GrantedScopes, Requires } from '../auth/access.decorators';
 import type { AuthedViewer } from '../common/request';
 import { ZodPipe } from '../common/zod.pipe';
+import { sendXlsx } from '../worklog/worklog.controller';
+import { RankingReportsService } from './ranking-reports.service';
 import { RankingsService } from './rankings.service';
 
 @Controller('rankings')
 export class RankingsController {
-  constructor(private readonly rankings: RankingsService) {}
+  constructor(
+    private readonly rankings: RankingsService,
+    private readonly reports: RankingReportsService,
+  ) {}
 
   @Get()
   @Requires('rankings.read')
@@ -34,6 +47,46 @@ export class RankingsController {
   @Requires('rankings.read')
   runDetail(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('checkId') checkId: string) {
     return this.rankings.runDetail(v, s, checkId);
+  }
+
+  /** Reports tab (PRD 6.4): every run and where its client email stands. */
+  @Get('reports')
+  @Requires('rankings.report')
+  reportList(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Query(new ZodPipe(ListRankingsQuery)) q: ListQuery) {
+    return this.reports.list(v, s, q);
+  }
+
+  /** Opens the run's email draft, writing it from the template the first time. */
+  @Post('runs/:checkId/report')
+  @Requires('rankings.report')
+  draft(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('checkId') checkId: string) {
+    return this.reports.draft(v, s, checkId);
+  }
+
+  @Get('reports/:id')
+  @Requires('rankings.report')
+  report(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string) {
+    return this.reports.get(v, s, id);
+  }
+
+  @Patch('reports/:id')
+  @Requires('rankings.report')
+  updateReport(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string, @Body(new ZodPipe(UpdateRankingReportInput)) body: UpdateInput) {
+    return this.reports.update(v, s, id, body);
+  }
+
+  /** The Excel file that goes with the email, to check before sending. */
+  @Get('reports/:id/attachment')
+  @Requires('rankings.report')
+  async attachment(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string, @Res() res: Response) {
+    sendXlsx(res, await this.reports.attachment(v, s, id));
+  }
+
+  /** Approve and send, through the Ops Hub inbox. */
+  @Post('reports/:id/send')
+  @Requires('rankings.report')
+  send(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string, @Body(new ZodPipe(SendRankingReportInput)) body: SendInput) {
+    return this.reports.send(v, s, id, body);
   }
 
   @Get(':clientId')

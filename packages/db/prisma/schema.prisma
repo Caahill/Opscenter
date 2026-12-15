@@ -826,6 +826,7 @@ model RankingCheck {
   reportSentAt DateTime?
   syncedAt     DateTime         @default(now())
   keywords     RankingKeyword[]
+  report       RankingReport?
 
   @@index([clientId, checkedOn])
   @@index([department, checkedOn])
@@ -843,4 +844,29 @@ model RankingKeyword {
   rankingUrl       String?
 
   @@unique([checkId, keyword])
+}
+
+/// The client email for one ranking run (PRD 6.4 Reports): a draft from SERP Console's template,
+/// edited by the team, then sent through the Ops Hub inbox with the keyword table attached.
+/// Recipients are contact ids, never addresses (AGENTS.md rule 6).
+model RankingReport {
+  id              String       @id @default(cuid())
+  checkId         String       @unique
+  check           RankingCheck @relation(fields: [checkId], references: [id], onDelete: Cascade)
+  /// REGULAR or GA (the Google Analytics wording).
+  variant         String       @default("REGULAR")
+  subject         String
+  body            String
+  contactIds      String[]
+  ccContactIds    String[]
+  periodStart     DateTime     @db.Date
+  periodEnd       DateTime     @db.Date
+  /// DRAFT, SENDING (claimed by one send) or SENT.
+  status          String       @default("DRAFT")
+  createdById     String
+  updatedAt       DateTime     @updatedAt
+  createdAt       DateTime     @default(now())
+  sentAt          DateTime?
+  sentById        String?
+  communicationId String?
 }

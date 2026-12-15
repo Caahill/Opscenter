@@ -11,7 +11,7 @@ export default async function RankingsLayout({ children }: { children: ReactNode
   return (
     <div className="mx-auto max-w-7xl">
       <PageHeader title="Rankings" description="Google positions of each SEO client's keywords, from SERP Console." />
-      <RankingTabs />
+      <RankingTabs permissions={me.permissions} />
       {children}
     </div>
   );

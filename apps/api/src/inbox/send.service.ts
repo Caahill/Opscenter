@@ -66,6 +66,13 @@ export class SendService {
   }
 
   async send(v: AuthedViewer, scopes: Scope[], input: SendMessageInput, files: IncomingFile[] = []) {
+    const commId = await this.deliver(v, scopes, input, files);
+    const row = await this.prisma.communication.findUniqueOrThrow({ where: { id: commId }, include: COMM_INCLUDE });
+    return present(SendResultDto, { message: (await this.messages.present(v, [row]))[0]! });
+  }
+
+  /** Sends with every rule of send() and returns the new message id (used by ranking reports, PRD 6.4). */
+  async deliver(v: AuthedViewer, scopes: Scope[], input: SendMessageInput, files: IncomingFile[] = []): Promise<string> {
     const original = input.replyToId ? await this.scopes.requireCommunication(v, scopesFor(v.roles, 'inbox.read'), input.replyToId) : null;
     if (original && !original.clientId) throw Errors.invalidState('Link this message to a client before replying');
     const clientId = original?.clientId ?? input.clientId!;
@@ -206,8 +213,7 @@ export class SendService {
     }
 
     if (projectId) await this.activity.log({ kind: 'MESSAGE_SENT', actorId: v.userId, projectId, taskId, to: { communicationId: commId, channel: input.channel } });
-    const row = await this.prisma.communication.findUniqueOrThrow({ where: { id: commId }, include: COMM_INCLUDE });
-    return present(SendResultDto, { message: (await this.messages.present(v, [row]))[0]! });
+    return commId;
   }
 
   /** PMs send from their own mailbox or a shared one; everyone else from shared mailboxes only. */

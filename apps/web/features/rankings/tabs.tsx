@@ -3,18 +3,19 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-const TABS = [
+const TABS: Array<{ href: string; label: string; needs?: string }> = [
   { href: '/rankings', label: 'Overview' },
   { href: '/rankings/runs', label: 'Runs' },
+  { href: '/rankings/reports', label: 'Reports', needs: 'rankings.report' },
   { href: '/rankings/clients', label: 'Clients' },
 ];
 
-export function RankingTabs() {
+export function RankingTabs({ permissions }: { permissions: readonly string[] }) {
   const path = usePathname();
   const active = (href: string) => (href === '/rankings' ? path === '/rankings' : path.startsWith(href));
   return (
     <nav aria-label="Rankings sections" className="mb-5 flex gap-1 border-b border-border">
-      {TABS.map((t) => (
+      {TABS.filter((t) => !t.needs || permissions.includes(t.needs)).map((t) => (
         <Link
           key={t.href}
           href={t.href}

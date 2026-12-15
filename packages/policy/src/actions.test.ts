@@ -125,4 +125,13 @@ describe('rankings.read (PRD 6.4)', () => {
     expect(permissionsFor(['TEAM_MEMBER'], ['CONTENT'])).not.toContain('rankings.read');
     expect(permissionsFor(['TEAM_MEMBER'], ['SEO'])).toContain('rankings.read');
   });
+
+  it('rankings.report (writing and sending the client email) goes to the same people', () => {
+    expect(scopesFor(['ADMIN'], 'rankings.report')).toEqual(['ALL']);
+    expect(scopesFor(['PM'], 'rankings.report')).toEqual(['ALL']);
+    expect(scopesFor(['TEAM_MEMBER'], 'rankings.report', ['SEO'])).toEqual(['SEO_TEAMS']);
+    expect(scopesFor(['TEAM_MEMBER'], 'rankings.report', ['WEB_DEV'])).toEqual([]);
+    expect(scopesFor(['ACCOUNTS'], 'rankings.report', ['SEO'])).toEqual([]);
+    expect(scopesFor(['HR'], 'rankings.report', ['SEO'])).toEqual([]);
+  });
 });

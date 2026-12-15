@@ -69,6 +69,7 @@ import { NudgeController } from './worklog/nudge.controller';
 import { NudgeService } from './worklog/nudge.service';
 import { TeamDashController } from './worklog/team-dash.controller';
 import { RankingsController } from './rankings/rankings.controller';
+import { RankingReportsService } from './rankings/ranking-reports.service';
 import { RankingsService } from './rankings/rankings.service';
 import { TeamDashService } from './worklog/team-dash.service';
 import { WorkLogController } from './worklog/worklog.controller';
@@ -152,6 +153,7 @@ export class AppModule {
         PlanService,
         TeamDashService,
         RankingsService,
+        RankingReportsService,
         NudgeService,
         BillingService,
         RenewalsService,

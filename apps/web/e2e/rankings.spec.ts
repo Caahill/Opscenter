@@ -34,10 +34,40 @@ test('PM sees Rankings; Accounts has no menu item and no access', async ({ page,
   await signIn(acc, 'accounts@dev.local');
   await acc.goto('/');
   await expect(acc.getByRole('link', { name: 'Rankings' })).toHaveCount(0);
-  for (const path of ['/rankings', '/rankings/runs', '/rankings/clients']) {
+  for (const path of ['/rankings', '/rankings/runs', '/rankings/reports', '/rankings/clients']) {
     await acc.goto(path);
     await expect(acc.getByText('You do not have access to this page.')).toBeVisible();
     await expect(acc.getByRole('navigation', { name: 'Rankings sections' })).toHaveCount(0);
   }
   await other.close();
+});
+
+test('PM writes the ranking report email and sends it with the keyword table', async ({ page }) => {
+  await signIn(page, 'pm@dev.local');
+  await page.goto('/rankings/reports');
+  // The demo run of 15 Dec. The e2e database is kept between runs, so it may already have a draft or be sent.
+  const row = page.getByRole('table', { name: 'Reports' }).getByRole('row').filter({ hasText: 'Demo Co' }).filter({ hasNotText: 'SERP Console' }).first();
+  const open = row.getByRole('button', { name: 'Write email' }).or(row.getByRole('link', { name: /Open draft|View/ }));
+  const alreadySent = (await row.getByRole('link', { name: 'View' }).count()) > 0;
+  await open.click();
+  if (!alreadySent) {
+    await expect(page.getByRole('textbox').first()).toHaveValue(/^Demo Co Keyword Ranking Report /);
+    // The Google Analytics template has numbers to fill in, so it cannot go out as it is.
+    await page.getByRole('button', { name: 'Google Analytics' }).click();
+    await expect(page.getByText('Fill in the [bracketed] parts first.')).toBeVisible();
+    await page.getByRole('button', { name: 'Regular' }).click();
+    await expect(page.getByText('Fill in the [bracketed] parts first.')).toHaveCount(0);
+    // Other e2e tests add contacts to Demo Co: pick the first one with an email, unless one is picked already.
+    if ((await page.locator('[role=checkbox][aria-label^="To: "][aria-checked=true]').count()) === 0) {
+      await page.locator('[role=checkbox][aria-label^="To: "]:not([disabled])').first().click();
+    }
+    await page.getByRole('button', { name: 'Approve and send' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Approve and send' });
+    await expect(dialog).toContainText('Send to');
+    await expect(dialog).toContainText('Keyword Ranking Report');
+    await dialog.getByRole('button', { name: 'Send email' }).click();
+  }
+  await expect(page.getByText("The email is also in the client's inbox thread")).toBeVisible();
+  await page.goto('/rankings/reports');
+  await expect(page.getByRole('table', { name: 'Reports' }).getByRole('link', { name: 'View' })).toBeVisible();
 });

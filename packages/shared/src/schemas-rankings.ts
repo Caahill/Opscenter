@@ -50,3 +50,24 @@ export function bareDomain(input: string): string {
     .split(/[/?#]/)[0]!
     .replace(/:\d+$/, '');
 }
+
+/** Email templates for a ranking report, as in SERP Console: the regular one and the Google Analytics one. */
+export const REPORT_VARIANTS = ['REGULAR', 'GA'] as const;
+export type ReportVariant = (typeof REPORT_VARIANTS)[number];
+
+const contactIds = z.array(z.string().min(1).max(64)).max(20);
+
+/** Edit a report draft. Changing the template rewrites the subject and body from it. */
+export const UpdateRankingReportInput = z
+  .object({
+    variant: z.enum(REPORT_VARIANTS).optional(),
+    subject: z.string().trim().min(1).max(250).optional(),
+    body: z.string().trim().min(1).max(20_000).optional(),
+    contactIds: contactIds.optional(),
+    ccContactIds: contactIds.optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });
+export type UpdateRankingReportInput = z.infer<typeof UpdateRankingReportInput>;
+
+export const SendRankingReportInput = z.object({ mailboxId: z.string().min(1).max(64).optional() });
+export type SendRankingReportInput = z.infer<typeof SendRankingReportInput>;

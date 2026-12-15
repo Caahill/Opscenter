@@ -56,6 +56,9 @@ export const ACTIONS = [
   'dashboard.hr',
   // Ranking dashboard (PRD 6.4): Admin, PMs and the SEO and Advanced SEO teams only.
   'rankings.read',
+  // Ranking reports (PRD 6.4 Reports): write and send the client email for a run. Sending also
+  // follows the inbox send rules (a Team Member only where the PM turned client email on).
+  'rankings.report',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -102,6 +105,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'worklog.write': 'ASSIGNED',
     // Every SEO and Advanced SEO client, not only their own (decided by Vedika, 15 Dec 2026).
     'rankings.read': 'ALL',
+    'rankings.report': 'ALL',
   },
   TEAM_LEADER: {
     'user.read': 'ALL',
@@ -132,6 +136,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     // Team MIS for their own team (Loop gives it to the Ops Manager; Admin has it for everyone).
     'mis.read': 'OWN_TEAM',
     'rankings.read': 'SEO_TEAMS',
+    'rankings.report': 'SEO_TEAMS',
   },
   TEAM_MEMBER: {
     'user.read': 'ALL',
@@ -155,6 +160,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'inbox.send': 'ASSIGNED',
     'worklog.write': 'ASSIGNED',
     'rankings.read': 'SEO_TEAMS',
+    'rankings.report': 'SEO_TEAMS',
   },
   ACCOUNTS: {
     'user.read': 'ALL',

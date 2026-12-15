@@ -65,6 +65,22 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
     route: '/api/v1/rankings/runs/:checkId',
     url: async (c) => `/api/v1/rankings/runs/${(await c.prisma.rankingCheck.findFirstOrThrow({ where: { externalId: 'fake-demo-2' } })).id}`,
   },
+  { route: '/api/v1/rankings/reports', url: async () => '/api/v1/rankings/reports' },
+  {
+    route: '/api/v1/rankings/reports/:id',
+    url: async (c) => {
+      // A draft for the demo run, so the crawler sees the recipients list.
+      const check = await c.prisma.rankingCheck.findFirstOrThrow({ where: { externalId: 'fake-demo-2' } });
+      const user = await c.prisma.user.findFirstOrThrow({ where: { roles: { has: 'ADMIN' } } });
+      const contacts = await c.prisma.contact.findMany({ where: { clientId: check.clientId }, select: { id: true } });
+      const report = await c.prisma.rankingReport.upsert({
+        where: { checkId: check.id },
+        update: {},
+        create: { checkId: check.id, subject: 'Demo Co Keyword Ranking Report', body: 'Dear Client', contactIds: contacts.map((x) => x.id), ccContactIds: [], periodStart: check.checkedOn, periodEnd: check.checkedOn, createdById: user.id },
+      });
+      return `/api/v1/rankings/reports/${report.id}`;
+    },
+  },
   { route: '/api/v1/rankings/:clientId', url: async (c) => `/api/v1/rankings/${await demoClient(c)}` },
   { route: '/api/v1/clients/work', url: async () => '/api/v1/clients/work?search=demo' },
   { route: '/api/v1/clients/:id', url: async (c) => `/api/v1/clients/${await demoClient(c)}` },
@@ -146,6 +162,7 @@ export const MASKING_EXEMPT: Record<string, string> = {
   '/api/v1/auth/dev/users': 'seed staff list, dev only',
   '/api/v1/me/mis/export': 'Excel download of your own log; same fields as /me/worklog (worklog.api.test)',
   '/api/v1/mis/export': 'Excel download; same people and fields as /mis/team (worklog.api.test)',
+  '/api/v1/rankings/reports/:id/attachment': 'Excel download of the keyword table; same run data as /rankings/runs/:checkId (rankings-reports.api.test)',
   '/api/v1/team-dashboard/export': 'Excel download; same people and data as /team-dashboard (team-dash.api.test)',
   '/api/v1/attachments/:id': 'file download; access checked per task or project (tasks.api.test)',
   '/api/v1/chat/attachments/:id': 'file download; channel members only (collab.api.test)',

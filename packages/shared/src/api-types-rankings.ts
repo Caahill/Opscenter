@@ -1,5 +1,5 @@
 // Ranking dashboard views (PRD 6.4).
-import type { RankingDepartment } from './schemas-rankings';
+import type { RankingDepartment, ReportVariant } from './schemas-rankings';
 
 export interface RankingSummaryView {
   clientId: string;
@@ -75,4 +75,42 @@ export interface RankingOverviewView {
 export interface RankingRunDetailView {
   run: RankingRunView;
   keywordRows: RankingKeywordView[];
+}
+
+/** Reports tab row: every run, with where its client email stands. */
+export interface RankingReportRowView {
+  checkId: string;
+  reportId: string | null;
+  clientId: string;
+  clientName: string;
+  department: RankingDepartment;
+  checkedOn: string;
+  /** NO_DRAFT, DRAFT, SENT (from Ops Hub) or SENT_ELSEWHERE (sent from SERP Console). */
+  status: 'NO_DRAFT' | 'DRAFT' | 'SENT' | 'SENT_ELSEWHERE';
+  sentAt: string | null;
+}
+
+export interface RankingReportView {
+  id: string;
+  checkId: string;
+  clientId: string;
+  clientName: string;
+  department: RankingDepartment;
+  checkedOn: string;
+  periodStart: string;
+  periodEnd: string;
+  variant: ReportVariant;
+  subject: string;
+  body: string;
+  contactIds: string[];
+  ccContactIds: string[];
+  status: 'DRAFT' | 'SENDING' | 'SENT';
+  sentAt: string | null;
+  sentByName: string | null;
+  /** The sent email in the inbox. */
+  communicationId: string | null;
+  /** The Excel file that goes with the email. */
+  attachmentName: string;
+  /** The client's contacts to pick from: labels only, the API finds the addresses when sending. */
+  recipients: Array<{ contactId: string; label: string; hasEmail: boolean }>;
 }

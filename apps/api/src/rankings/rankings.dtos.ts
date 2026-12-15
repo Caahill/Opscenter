@@ -56,3 +56,36 @@ export const RankingOverviewDto = defineDto('RankingOverview', {
   daily: 'rankingOverview.daily',
   recentRuns: 'rankingOverview.recentRuns',
 });
+
+export const RankingReportRowDto = defineDto('RankingReportRow', {
+  checkId: 'rankingReportRow.checkId',
+  reportId: 'rankingReportRow.reportId',
+  clientId: 'rankingReportRow.clientId',
+  clientName: 'rankingReportRow.clientName',
+  department: 'rankingReportRow.department',
+  checkedOn: 'rankingReportRow.checkedOn',
+  status: 'rankingReportRow.status',
+  sentAt: 'rankingReportRow.sentAt',
+});
+
+export const RankingReportDto = defineDto('RankingReport', {
+  id: 'rankingReport.id',
+  checkId: 'rankingReport.checkId',
+  clientId: 'rankingReport.clientId',
+  clientName: 'rankingReport.clientName',
+  department: 'rankingReport.department',
+  checkedOn: 'rankingReport.checkedOn',
+  periodStart: 'rankingReport.periodStart',
+  periodEnd: 'rankingReport.periodEnd',
+  variant: 'rankingReport.variant',
+  subject: 'rankingReport.subject',
+  body: 'rankingReport.body',
+  contactIds: 'rankingReport.contactIds',
+  ccContactIds: 'rankingReport.ccContactIds',
+  status: 'rankingReport.status',
+  sentAt: 'rankingReport.sentAt',
+  sentByName: 'rankingReport.sentByName',
+  communicationId: 'rankingReport.communicationId',
+  attachmentName: 'rankingReport.attachmentName',
+  recipients: 'rankingReport.recipients',
+});

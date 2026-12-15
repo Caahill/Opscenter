@@ -47,7 +47,7 @@ export class RankingsService {
     return seoDepartmentsOf(teams.map((t) => t.department)) as RankingDepartment[];
   }
 
-  private async where(v: AuthedViewer, scopes: Scope[], department?: RankingDepartment): Promise<Prisma.RankingCheckWhereInput> {
+  async where(v: AuthedViewer, scopes: Scope[], department?: RankingDepartment): Promise<Prisma.RankingCheckWhereInput> {
     const allowed = await this.departments(v, scopes);
     const departments = department ? allowed.filter((d) => d === department) : allowed;
     return { department: { in: departments } };
