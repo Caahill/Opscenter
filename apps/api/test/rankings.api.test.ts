@@ -2,7 +2,7 @@
 // SEO team leaders and members see their own department's clients; everyone else is refused.
 import { importRankingRuns } from '@opshub/db';
 import { FakeSerpConsole } from '@opshub/integrations';
-import { SerpConsoleFeed, type RankingDetailView, type RankingSummaryView } from '@opshub/shared';
+import { SerpConsoleFeed, type RankingDetailView, type RankingOverviewView, type RankingRunDetailView, type RankingRunView, type RankingSummaryView } from '@opshub/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AS, RUN, startApp, type TestContext } from './helpers';
 
@@ -113,6 +113,47 @@ describe('ranking numbers', () => {
     expect(d.history).toHaveLength(2);
     expect(d.history[0]!.checkedOn < d.history[1]!.checkedOn).toBe(true);
     expect(d.history[0]!.top10).toBe(4);
+  });
+});
+
+describe('Overview and Runs tabs (SERP Console parity)', () => {
+  it('Overview totals the latest run per client and charts movement per run date', async () => {
+    const res = await get(AS.TEAM_MEMBER, `/api/v1/rankings/overview?clientId=${demoId}`);
+    expect(res.status).toBe(200);
+    const o = res.body as RankingOverviewView;
+    expect(o).toMatchObject({ clients: 1, runs: 2, keywords: 8, top3: 3, top10: 5, notRanking: 1, improved: 4, declined: 2, unchanged: 2, averagePosition: 7.9 });
+    expect(o.daily).toHaveLength(2);
+    expect(o.daily[1]).toMatchObject({ improved: 4, declined: 2, unchanged: 2 });
+    // The first run has nothing before it, so nothing moved.
+    expect(o.daily[0]).toMatchObject({ improved: 0, declined: 0, unchanged: 0 });
+    expect(o.recentRuns[0]!.clientName).toBe('Demo Co');
+  });
+
+  it('Overview for an SEO member leaves out Advanced SEO clients', async () => {
+    const o = (await get(AS.TEAM_MEMBER, '/api/v1/rankings/overview')).body as RankingOverviewView;
+    expect(o.recentRuns.map((r) => r.clientName)).not.toContain(advClient);
+    const all = (await get(AS.ADMIN, '/api/v1/rankings/overview')).body as RankingOverviewView;
+    expect(all.recentRuns.map((r) => r.clientName)).toContain(advClient);
+  });
+
+  it('Runs lists a client newest first and opens one run', async () => {
+    const runs = (await get(AS.PM_OWN, `/api/v1/rankings/runs?clientId=${demoId}`)).body as RankingRunView[];
+    expect(runs).toHaveLength(2);
+    expect(runs[0]!.checkedOn > runs[1]!.checkedOn).toBe(true);
+    const old = (await get(AS.PM_OWN, `/api/v1/rankings/runs/${runs[1]!.checkId}`)).body as RankingRunDetailView;
+    expect(old.run.checkId).toBe(runs[1]!.checkId);
+    expect(old.keywordRows).toHaveLength(8);
+    expect(old.run.reportSentAt).not.toBeNull();
+  });
+
+  it('a run outside your team is not found, and other roles are refused', async () => {
+    const adv = (await get(AS.ADMIN, `/api/v1/rankings/runs?clientId=${advId}`)).body as RankingRunView[];
+    expect((await get(AS.TEAM_MEMBER, `/api/v1/rankings/runs/${adv[0]!.checkId}`)).status).toBe(404);
+    for (const who of [AS.ACCOUNTS, AS.HR, WEB]) {
+      expect((await get(who, '/api/v1/rankings/overview')).status, who).toBe(403);
+      expect((await get(who, '/api/v1/rankings/runs')).status, who).toBe(403);
+      expect((await get(who, `/api/v1/rankings/runs/${adv[0]!.checkId}`)).status, who).toBe(403);
+    }
   });
 });
 

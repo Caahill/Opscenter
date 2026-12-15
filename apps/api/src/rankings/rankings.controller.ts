@@ -17,6 +17,25 @@ export class RankingsController {
     return this.rankings.list(v, s, q);
   }
 
+  /** Overview tab (SERP Console parity). Declared before :clientId so the paths do not collide. */
+  @Get('overview')
+  @Requires('rankings.read')
+  overview(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Query(new ZodPipe(ListRankingsQuery)) q: ListQuery) {
+    return this.rankings.overview(v, s, q);
+  }
+
+  @Get('runs')
+  @Requires('rankings.read')
+  runs(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Query(new ZodPipe(ListRankingsQuery)) q: ListQuery) {
+    return this.rankings.runs(v, s, q);
+  }
+
+  @Get('runs/:checkId')
+  @Requires('rankings.read')
+  runDetail(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('checkId') checkId: string) {
+    return this.rankings.runDetail(v, s, checkId);
+  }
+
   @Get(':clientId')
   @Requires('rankings.read')
   detail(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('clientId') clientId: string, @Query(new ZodPipe(ListRankingsQuery)) q: ListQuery) {

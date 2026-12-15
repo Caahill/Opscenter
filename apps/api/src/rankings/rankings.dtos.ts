@@ -14,6 +14,7 @@ export const RankingSummaryDto = defineDto('RankingSummary', {
   notRanking: 'rankingSummary.notRanking',
   improved: 'rankingSummary.improved',
   declined: 'rankingSummary.declined',
+  unchanged: 'rankingSummary.unchanged',
   averagePosition: 'rankingSummary.averagePosition',
 });
 
@@ -21,4 +22,37 @@ export const RankingDetailDto = defineDto('RankingDetail', {
   summary: 'rankingDetail.summary',
   keywordRows: 'rankingDetail.keywordRows',
   history: 'rankingDetail.history',
+});
+
+export const RankingRunDto = defineDto('RankingRun', {
+  checkId: 'rankingRun.checkId',
+  clientId: 'rankingRun.clientId',
+  clientName: 'rankingRun.clientName',
+  department: 'rankingRun.department',
+  checkedOn: 'rankingRun.checkedOn',
+  keywords: 'rankingRun.keywords',
+  top10: 'rankingRun.top10',
+  improved: 'rankingRun.improved',
+  declined: 'rankingRun.declined',
+  reportSentAt: 'rankingRun.reportSentAt',
+});
+
+export const RankingRunDetailDto = defineDto('RankingRunDetail', {
+  run: 'rankingRunDetail.run',
+  keywordRows: 'rankingRunDetail.keywordRows',
+});
+
+export const RankingOverviewDto = defineDto('RankingOverview', {
+  clients: 'rankingOverview.clients',
+  runs: 'rankingOverview.runs',
+  improved: 'rankingOverview.improved',
+  declined: 'rankingOverview.declined',
+  unchanged: 'rankingOverview.unchanged',
+  keywords: 'rankingOverview.keywords',
+  top3: 'rankingOverview.top3',
+  top10: 'rankingOverview.top10',
+  notRanking: 'rankingOverview.notRanking',
+  averagePosition: 'rankingOverview.averagePosition',
+  daily: 'rankingOverview.daily',
+  recentRuns: 'rankingOverview.recentRuns',
 });

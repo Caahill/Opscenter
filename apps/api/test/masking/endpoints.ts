@@ -59,6 +59,12 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
   { route: '/api/v1/clients/work' },
   // Ranking dashboard (PRD 6.4).
   { route: '/api/v1/rankings' },
+  { route: '/api/v1/rankings/overview' },
+  { route: '/api/v1/rankings/runs' },
+  {
+    route: '/api/v1/rankings/runs/:checkId',
+    url: async (c) => `/api/v1/rankings/runs/${(await c.prisma.rankingCheck.findFirstOrThrow({ where: { externalId: 'fake-demo-2' } })).id}`,
+  },
   { route: '/api/v1/rankings/:clientId', url: async (c) => `/api/v1/rankings/${await demoClient(c)}` },
   { route: '/api/v1/clients/work', url: async () => '/api/v1/clients/work?search=demo' },
   { route: '/api/v1/clients/:id', url: async (c) => `/api/v1/clients/${await demoClient(c)}` },

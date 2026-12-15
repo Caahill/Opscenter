@@ -35,6 +35,8 @@ export type SerpConsoleFeed = z.infer<typeof SerpConsoleFeed>;
 export const ListRankingsQuery = z.object({
   department: z.enum(RANKING_DEPARTMENTS).optional(),
   search: z.string().trim().max(100).optional(),
+  /** Overview and Runs: one client only. */
+  clientId: z.string().min(1).max(64).optional(),
 });
 export type ListRankingsQuery = z.infer<typeof ListRankingsQuery>;
 
