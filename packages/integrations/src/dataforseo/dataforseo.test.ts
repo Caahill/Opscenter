@@ -2,6 +2,7 @@
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { FakeDataForSeo, LiveDataForSeo } from './client';
+import { normalizeKeyword, parseDateLabel, readBaselineExcel } from './baseline-excel';
 import { readKeywordExcel, KeywordExcelError } from './keyword-excel';
 import { buildLiveRequest, mapLiveResponse, normalizeMatchDomain, normalizeSeDomain, urlFromBreadcrumb, type RankRow } from './rank-check';
 
@@ -104,5 +105,45 @@ describe('keyword Excel', () => {
     expect(() => readKeywordExcel(xlsx([['Keyword', 'Rank']]))).toThrow(KeywordExcelError);
     expect(() => readKeywordExcel(xlsx([['Keyword', 'Rank']]))).toThrow(/Keywords, URL, Location, Domain, Language/);
     expect(() => readKeywordExcel(strToU8('not a zip'))).toThrow(KeywordExcelError);
+  });
+});
+
+describe('previous ranking (baseline) Excel', () => {
+  it('reads dates written in the ways agencies write them', () => {
+    expect(parseDateLabel('31st August 2026')).toBe('2026-08-31');
+    expect(parseDateLabel('2 Sept 26')).toBe('2026-09-02');
+    expect(parseDateLabel('2026-08-31')).toBe('2026-08-31');
+    expect(parseDateLabel('05/09/2026')).toBe('2026-09-05');
+    expect(parseDateLabel('46265')).toBe('2026-08-31');
+    expect(parseDateLabel('31 February 2026')).toBeNull();
+    expect(parseDateLabel('Ranks')).toBeNull();
+    expect(normalizeKeyword('  Demo   Widgets ')).toBe('demo widgets');
+  });
+
+  it('takes the newest date column under a title block and skips location rows', () => {
+    const file = xlsx([
+      ['Demo Co Keyword Ranking Report', '', ''],
+      ['demo.example.com', '', ''],
+      ['Keyword', '1st July 2026', '31st August 2026'],
+      ['India', 'google.co.in', 'google.co.in'],
+      ['Demo widgets', '12', '7'],
+      ['buy demo widgets', 'Not in 100', 'Not in 100'],
+      ['demo  widgets', '3', '3'],
+      ['demo widget repair', '40', ''],
+    ]);
+    const b = readBaselineExcel(file);
+    expect(b).toMatchObject({ baselineOn: '2026-08-31', dateLabel: '31st August 2026', dates: ['2026-07-01', '2026-08-31'] });
+    expect(b.rows).toEqual([
+      { keyword: 'Demo widgets', position: 7, display: '7' },
+      { keyword: 'buy demo widgets', position: null, display: 'Not in 100' },
+      { keyword: 'demo widget repair', position: null, display: null },
+    ]);
+  });
+
+  it('finds the keywords left of the dates when there is no Keyword header, and refuses other files', () => {
+    const b = readBaselineExcel(xlsx([['Term', '2026-06-01', '2026-07-01'], ['demo widgets', '9', '4']]));
+    expect(b.rows).toEqual([{ keyword: 'demo widgets', position: 4, display: '4' }]);
+    expect(() => readBaselineExcel(xlsx([['Keyword', 'Rank'], ['demo', '1']]))).toThrow(KeywordExcelError);
+    expect(() => readBaselineExcel(xlsx([['Keyword', '2026-06-01']]))).toThrow(/no keywords/);
   });
 });

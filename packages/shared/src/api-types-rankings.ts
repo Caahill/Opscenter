@@ -115,6 +115,24 @@ export interface RankingReportView {
   recipients: Array<{ contactId: string; label: string; hasEmail: boolean }>;
 }
 
+/** An uploaded previous ranking (PRD 6.4). */
+export interface RankingBaselineView {
+  id: string;
+  /** The date column used, YYYY-MM-DD. */
+  baselineOn: string;
+  sourceFilename: string;
+  keywords: number;
+  uploadedAt: string;
+  uploadedByName: string | null;
+}
+
+export interface RankingBaselineUploadedView {
+  client: RankingClientView;
+  /** The date header the ranks were read from, and every date column found. */
+  dateLabel: string;
+  dates: string[];
+}
+
 /** A run slot. Another team's slot shows its time only, so nobody books over it. */
 export interface RankingSlotView {
   id: string;
@@ -167,6 +185,8 @@ export interface RankingClientView {
   runs: number;
   /** The client's contacts to pick from, by label. */
   recipients: Array<{ contactId: string; label: string; hasEmail: boolean }>;
+  /** The previous ranking runs started in Ops Hub compare with; null means the client's first run. */
+  baseline: RankingBaselineView | null;
 }
 
 /** New run (PRD 6.4): a run started in Ops Hub. */

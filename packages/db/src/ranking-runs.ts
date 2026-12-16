@@ -17,7 +17,8 @@ export type RankCheckResult = { ok: true; position: number | null; display: stri
 export type RankChecker = (row: RankCheckRow) => Promise<RankCheckResult>;
 
 export const RUN_MAX_TRIES = 3;
-const norm = (k: string) => k.trim().toLowerCase();
+/** Keywords match by name: trimmed, lower case, single spaces (as SERP Console). */
+const norm = (k: string) => k.trim().toLowerCase().replace(/\s+/g, ' ');
 
 /** Calendar day in India for a run's date (runs are a business day, like SERP Console's). */
 function istDay(at: Date): Date {
@@ -71,12 +72,17 @@ export async function finishRankingRun(prisma: PrismaClient, runId: string, at: 
   }
   const department = run.department as Department;
   const checkedOn = istDay(at);
-  const [previous, first] = await Promise.all([
+  const [previous, first, uploaded] = await Promise.all([
     prisma.rankingCheck.findFirst({ where: { clientId: run.clientId, department }, orderBy: [{ checkedOn: 'desc' }, { syncedAt: 'desc' }], include: { keywords: true } }),
     prisma.rankingCheck.findFirst({ where: { clientId: run.clientId, department }, orderBy: [{ checkedOn: 'asc' }, { syncedAt: 'asc' }], include: { keywords: true } }),
+    // An uploaded previous ranking wins over the first run (newest date, then newest upload).
+    prisma.rankingBaseline.findFirst({ where: { clientId: run.clientId, department }, orderBy: [{ baselineOn: 'desc' }, { createdAt: 'desc' }], include: { rows: true } }),
   ]);
   const prev = new Map((previous?.keywords ?? []).map((k) => [norm(k.keyword), k]));
-  const base = new Map((first?.keywords ?? []).map((k) => [norm(k.keyword), k]));
+  const base = uploaded
+    ? new Map(uploaded.rows.map((r) => [r.normalizedKeyword, r.position]))
+    : new Map((first?.keywords ?? []).map((k) => [norm(k.keyword), k.baselinePosition ?? k.position]));
+  const baselineOn = uploaded ? uploaded.baselineOn : first ? first.checkedOn : null;
   // One row per keyword; the same keyword for another location keeps the location in its name.
   const seen = new Set<string>();
   const keywords = done.flatMap((r) => {
@@ -85,15 +91,14 @@ export async function finishRankingRun(prisma: PrismaClient, runId: string, at: 
     if (seen.has(norm(name))) return [];
     seen.add(norm(name));
     const p = prev.get(norm(name));
-    const b = base.get(norm(name));
-    return [{ keyword: name, position: r.position, previousPosition: p?.position ?? null, baselinePosition: b ? (b.baselinePosition ?? b.position) : null, rankingUrl: r.rankingUrl }];
+    return [{ keyword: name, position: r.position, previousPosition: p?.position ?? null, baselinePosition: base.get(norm(name)) ?? null, rankingUrl: r.rankingUrl }];
   });
   const externalId = `ops-run:${run.id}`;
   const result = await prisma.$transaction(async (tx) => {
     const check = await tx.rankingCheck.upsert({
       where: { externalId },
       update: {},
-      create: { externalId, clientId: run.clientId, department, checkedOn, baselineOn: first ? first.checkedOn : null, keywords: { create: keywords } },
+      create: { externalId, clientId: run.clientId, department, checkedOn, baselineOn, keywords: { create: keywords } },
     });
     return tx.rankingRun.update({ where: { id: run.id }, data: { status: 'DONE', completedAt: at, checkId: check.id } });
   });

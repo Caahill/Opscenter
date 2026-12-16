@@ -65,7 +65,20 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
     route: '/api/v1/rankings/runs/:checkId',
     url: async (c) => `/api/v1/rankings/runs/${(await c.prisma.rankingCheck.findFirstOrThrow({ where: { externalId: 'fake-demo-2' } })).id}`,
   },
-  { route: '/api/v1/rankings/manage', url: async () => '/api/v1/rankings/manage' },
+  {
+    route: '/api/v1/rankings/manage',
+    url: async (c) => {
+      // A previous ranking for Demo Co, so the crawler sees the baseline block.
+      const client = await c.prisma.client.findFirstOrThrow({ where: { companyName: 'Demo Co' } });
+      const user = await c.prisma.user.findFirstOrThrow({ where: { roles: { has: 'ADMIN' } } });
+      if (!(await c.prisma.rankingBaseline.count({ where: { clientId: client.id } }))) {
+        await c.prisma.rankingBaseline.create({
+          data: { clientId: client.id, department: 'SEO', sourceFilename: 'masking old report.xlsx', baselineOn: new Date('2026-11-30'), createdById: user.id, rows: { create: [{ keyword: 'demo widgets', normalizedKeyword: 'demo widgets', position: 9, display: '9' }] } },
+        });
+      }
+      return '/api/v1/rankings/manage';
+    },
+  },
   { route: '/api/v1/rankings/slots', url: async () => '/api/v1/rankings/slots' },
   { route: '/api/v1/rankings/slots/options', url: async () => '/api/v1/rankings/slots/options' },
   { route: '/api/v1/rankings/slots/clashes', url: async () => '/api/v1/rankings/slots/clashes?department=SEO&startsAt=2030-01-01T09:00:00Z&durationMinutes=60' },

@@ -63,4 +63,26 @@ describe('rankings.run', () => {
     expect(await prisma.rankingRun.findUniqueOrThrow({ where: { id: run.id } })).toMatchObject({ status: 'FAILED', checkId: null });
     expect(await prisma.rankingRunRow.findFirst({ where: { runId: run.id } })).toMatchObject({ status: 'FAILED', attempts: 1 });
   });
+
+  it('compares with an uploaded previous ranking instead of the first run, matching keywords by name', async () => {
+    await prisma.rankingBaseline.create({
+      data: {
+        clientId,
+        department: 'SEO',
+        sourceFilename: 'old report.xlsx',
+        baselineOn: new Date('2032-12-31'),
+        createdById: userId,
+        rows: { create: [{ keyword: 'Demo  Widgets', normalizedKeyword: 'demo widgets', position: 44, display: '44' }] },
+      },
+    });
+    const run = await prisma.rankingRun.create({ data: { clientId, department: 'SEO', sourceFilename: 'k.xlsx', totalRows: 2, createdById: userId, rows: { create: [kw('demo widgets', 2), kw('demo widget sale', 3)] } } });
+    await tick();
+    const done = await prisma.rankingRun.findUniqueOrThrow({ where: { id: run.id } });
+    const check = await prisma.rankingCheck.findUniqueOrThrow({ where: { id: done.checkId! }, include: { keywords: true } });
+    expect(check.baselineOn).toEqual(new Date('2032-12-31'));
+    const byName = Object.fromEntries(check.keywords.map((k) => [k.keyword, k]));
+    expect(byName['demo widgets']).toMatchObject({ baselinePosition: 44 });
+    // Not in the uploaded file: no baseline, even though the first run had other keywords.
+    expect(byName['demo widget sale']).toMatchObject({ baselinePosition: null });
+  });
 });

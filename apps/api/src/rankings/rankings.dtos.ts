@@ -129,6 +129,7 @@ export const RankingClientDto = defineDto('RankingClient', {
   lastRunOn: 'rankingClient.lastRunOn',
   runs: 'rankingClient.runs',
   recipients: 'rankingClient.recipients',
+  baseline: 'rankingClient.baseline',
 });
 
 // New run (PRD 6.4): runs started in Ops Hub and their keywords.
@@ -167,3 +168,18 @@ export const RankingQueueDetailDto = defineDto('RankingQueueDetail', { run: 'ran
 export const RankingRunCreatedDto = defineDto('RankingRunCreated', { run: 'rankingRunCreated.run', problems: 'rankingRunCreated.problems' });
 
 export const RankingSlotStartDto = defineDto('RankingSlotStart', { started: 'rankingSlotStart.started', skipped: 'rankingSlotStart.skipped' });
+
+export const RankingBaselineDto = defineDto('RankingBaseline', {
+  id: 'rankingBaseline.id',
+  baselineOn: 'rankingBaseline.baselineOn',
+  sourceFilename: 'rankingBaseline.sourceFilename',
+  keywords: 'rankingBaseline.keywords',
+  uploadedAt: 'rankingBaseline.uploadedAt',
+  uploadedByName: 'rankingBaseline.uploadedByName',
+});
+
+export const RankingBaselineUploadedDto = defineDto('RankingBaselineUploaded', {
+  client: 'rankingBaselineUploaded.client',
+  dateLabel: 'rankingBaselineUploaded.dateLabel',
+  dates: 'rankingBaselineUploaded.dates',
+});

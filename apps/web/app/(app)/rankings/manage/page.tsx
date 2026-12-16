@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { NoAccess } from '@/components/no-access';
 import { apiIfAllowed, getMe } from '@/lib/api';
 import { rankDay, teamLabel } from '@/features/rankings/parts';
+import { PreviousRankingButton } from '@/features/rankings/baseline-upload';
 import { EditRankingClient } from '@/features/rankings/client-settings';
 
 const bare = (url: string) => url.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '');
@@ -39,6 +40,7 @@ export default async function RankingClientManagementPage() {
               <TableHead>Tracking</TableHead>
               <TableHead>Report email</TableHead>
               <TableHead>Runs</TableHead>
+              <TableHead>Compared with</TableHead>
               <TableHead>Notes</TableHead>
               <TableHead className="text-right">
                 <span className="sr-only">Action</span>
@@ -70,10 +72,27 @@ export default async function RankingClientManagementPage() {
                     <span className="text-muted">None yet</span>
                   )}
                 </TableCell>
+                <TableCell className="whitespace-nowrap text-[13px]">
+                  {r.baseline ? (
+                    <span title={r.baseline.sourceFilename}>
+                      Previous ranking {rankDay(r.baseline.baselineOn)}
+                      <span className="block text-muted">{r.baseline.keywords} keywords</span>
+                    </span>
+                  ) : (
+                    <span className="text-muted">First run</span>
+                  )}
+                </TableCell>
                 <TableCell className="max-w-[220px] truncate text-[13px] text-muted" title={r.notes ?? undefined}>
                   {r.notes || '-'}
                 </TableCell>
-                <TableCell className="text-right">{canEdit ? <EditRankingClient row={r} /> : null}</TableCell>
+                <TableCell className="whitespace-nowrap text-right">
+                  {canEdit ? (
+                    <span className="inline-flex items-center gap-3">
+                      <PreviousRankingButton row={r} />
+                      <EditRankingClient row={r} />
+                    </span>
+                  ) : null}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

@@ -57,7 +57,7 @@ function colIndex(ref: string): number {
 }
 
 /** The first worksheet as rows of cell text, keyed by row number then column number. */
-function readFirstSheet(bytes: Uint8Array): Map<number, Map<number, string>> {
+export function readFirstSheet(bytes: Uint8Array): Map<number, Map<number, string>> {
   let files: Record<string, Uint8Array>;
   try {
     files = unzipSync(bytes, { filter: (f) => f.name === 'xl/sharedStrings.xml' || f.name === 'xl/workbook.xml' || f.name === 'xl/_rels/workbook.xml.rels' || f.name.startsWith('xl/worksheets/sheet') });

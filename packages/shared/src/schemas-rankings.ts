@@ -109,3 +109,7 @@ export const CreateRankingRunInput = z.object({
   department: z.enum(RANKING_DEPARTMENTS),
 });
 export type CreateRankingRunInput = z.infer<typeof CreateRankingRunInput>;
+
+/** Upload previous ranking (PRD 6.4): the form field sent with the old report Excel. */
+export const UploadRankingBaselineInput = z.object({ department: z.enum(RANKING_DEPARTMENTS) });
+export type UploadRankingBaselineInput = z.infer<typeof UploadRankingBaselineInput>;

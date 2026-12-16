@@ -14,6 +14,8 @@ import {
   type CreateRankingSlotInput as CreateSlot,
   type SlotClashQuery as ClashQuery,
   SendRankingReportInput,
+  UploadRankingBaselineInput,
+  type UploadRankingBaselineInput as UploadBaseline,
   UpdateRankingReportInput,
   type ListRankingsQuery as ListQuery,
   type SendRankingReportInput as SendInput,
@@ -187,6 +189,27 @@ export class RankingsController {
   @Requires('rankings.manage')
   updateClient(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('clientId') clientId: string, @Body(new ZodPipe(UpdateRankingClientInput)) body: UpdateClientInput) {
     return this.clients.update(v, s, clientId, body);
+  }
+
+  /** Upload previous ranking (PRD 6.4): an old report Excel; runs compare with its newest date. */
+  @Post('manage/:clientId/baseline')
+  @Requires('rankings.manage')
+  @UseInterceptors(FileInterceptor('file', { limits: uploadLimits() }))
+  uploadBaseline(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Param('clientId') clientId: string,
+    @Body(new ZodPipe(UploadRankingBaselineInput)) body: UploadBaseline,
+    @UploadedFile() file: IncomingFile | undefined,
+  ) {
+    return this.clients.uploadBaseline(v, s, clientId, body.department, file);
+  }
+
+  @Delete('manage/:clientId/baseline/:baselineId')
+  @Requires('rankings.manage')
+  async removeBaseline(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('clientId') clientId: string, @Param('baselineId') baselineId: string) {
+    await this.clients.removeBaseline(v, s, clientId, baselineId);
+    return present(AckDto, { ok: true });
   }
 
   @Get(':clientId')

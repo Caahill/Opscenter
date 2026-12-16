@@ -123,3 +123,21 @@ test('SEO member uploads a keyword file for a new run and takes it out of line',
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
   await expect(page.locator(`a[href="${href}"]`)).toHaveCount(0);
 });
+
+// An invented old ranking report (Demo Co, example.com only): Keyword plus two date columns.
+const OLD_REPORT_XLSX = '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';
+
+test('SEO member uploads a previous ranking in Client management and removes it', async ({ page }) => {
+  await signIn(page, 'member.seo@dev.local');
+  await page.goto('/rankings/manage');
+  const row = page.getByRole('table', { name: 'Client management' }).getByRole('row').filter({ hasText: 'Demo Co' });
+  await row.getByRole('button', { name: 'Previous ranking' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Previous ranking' });
+  await dialog.getByLabel('Previous ranking Excel').setInputFiles({ name: 'Demo Co old report.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(OLD_REPORT_XLSX, 'base64') });
+  await dialog.getByRole('button', { name: 'Upload' }).click();
+  await expect(dialog.getByRole('status')).toContainText('Read 3 keywords from the column "30th November 2026"');
+  await expect(dialog).toContainText('In use: 30 Nov 2026, 3 keywords');
+  await dialog.getByRole('button', { name: 'Remove' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
+  await expect(dialog).not.toContainText('Demo Co old report.xlsx');
+});

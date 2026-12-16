@@ -170,27 +170,28 @@ model Team {
 }
 
 model Client {
-  id              String           @id @default(cuid())
-  companyName     String
-  website         String?
-  market          String // IN, AE, SA, AU, UK, CA, US, NZ ...
-  status          ClientStatus     @default(ACTIVE)
-  pmId            String // assigned PM
-  salesOwnerId    String?
-  tags            String[]
-  emailDomains    String[] // for auto-linking; restricted
-  taxIdEnc        Bytes? // GSTIN etc, encrypted
-  contractValue   Decimal? // restricted
-  projects        Project[]
-  workLogs        WorkLog[]
-  contacts        Contact[]
-  credentials     Credential[]
-  communications  Communication[]
-  createdAt       DateTime         @default(now())
-  billingRequests BillingRequest[]
-  rankingChecks   RankingCheck[]
-  rankingSettings RankingClientSetting[]
-  rankingRuns     RankingRun[]
+  id               String                 @id @default(cuid())
+  companyName      String
+  website          String?
+  market           String // IN, AE, SA, AU, UK, CA, US, NZ ...
+  status           ClientStatus           @default(ACTIVE)
+  pmId             String // assigned PM
+  salesOwnerId     String?
+  tags             String[]
+  emailDomains     String[] // for auto-linking; restricted
+  taxIdEnc         Bytes? // GSTIN etc, encrypted
+  contractValue    Decimal? // restricted
+  projects         Project[]
+  workLogs         WorkLog[]
+  contacts         Contact[]
+  credentials      Credential[]
+  communications   Communication[]
+  createdAt        DateTime               @default(now())
+  billingRequests  BillingRequest[]
+  rankingChecks    RankingCheck[]
+  rankingSettings  RankingClientSetting[]
+  rankingRuns      RankingRun[]
+  rankingBaselines RankingBaseline[]
 
   @@index([pmId])
 }
@@ -964,4 +965,35 @@ model RankingRunRow {
   lastError    String?
 
   @@index([runId, status])
+}
+
+/// A client's previous ranking (PRD 6.4 Upload previous ranking): the newest date column of an old
+/// ranking report. Runs started in Ops Hub compare each keyword with it (matched by name) instead of
+/// the client's first run. Uploads are kept; the one with the newest date is used.
+model RankingBaseline {
+  id             String               @id @default(cuid())
+  clientId       String
+  client         Client               @relation(fields: [clientId], references: [id])
+  department     Department
+  sourceFilename String
+  baselineOn     DateTime             @db.Date
+  createdById    String
+  createdAt      DateTime             @default(now())
+  rows           RankingBaselineRow[]
+
+  @@index([clientId, department, baselineOn])
+}
+
+model RankingBaselineRow {
+  id                String          @id @default(cuid())
+  baselineId        String
+  baseline          RankingBaseline @relation(fields: [baselineId], references: [id], onDelete: Cascade)
+  keyword           String
+  /// Trimmed, lower case, single spaces: how run keywords are matched.
+  normalizedKeyword String
+  position          Int?
+  /// "7", "Not in 100" or null when the cell was empty.
+  display           String?
+
+  @@unique([baselineId, normalizedKeyword])
 }
