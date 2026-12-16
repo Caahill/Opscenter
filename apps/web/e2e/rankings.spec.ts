@@ -141,3 +141,13 @@ test('SEO member uploads a previous ranking in Client management and removes it'
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
   await expect(dialog).not.toContainText('Demo Co old report.xlsx');
 });
+
+test('Rankings Status tab is for Admin only', async ({ page }) => {
+  await signIn(page, 'admin@dev.local');
+  await page.goto('/rankings/status');
+  await expect(page.getByRole('heading', { name: 'Runs with keywords not checked' })).toBeVisible();
+  await expect(page.getByText('DataForSEO')).toBeVisible();
+  await signIn(page, 'member.seo@dev.local');
+  await page.goto('/rankings');
+  await expect(page.getByRole('navigation', { name: 'Rankings sections' }).getByRole('link', { name: 'Status' })).toHaveCount(0);
+});

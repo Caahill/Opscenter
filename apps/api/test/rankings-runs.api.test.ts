@@ -1,7 +1,7 @@
 // New run (PRD 6.4, like SERP Console's): upload the keyword Excel, see the line, take a run out
 // before it starts, and Start all for a run slot. The DataForSEO checks are the worker's job
 // (apps/worker/test/ranking-runs.test.ts); nothing here calls DataForSEO.
-import type { RankingQueueDetailView, RankingQueueRunView, RankingRunCreatedView, RankingSlotStartView } from '@opshub/shared';
+import type { RankingQueueDetailView, RankingQueueRunView, RankingRunCreatedView, RankingSlotStartView, RankingStatusView } from '@opshub/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildReportXlsx, ReportSheet } from '../src/worklog/report-xlsx';
 import { AS, RUN, startApp, type TestContext } from './helpers';
@@ -124,3 +124,56 @@ describe('new run', () => {
     }
   });
 });
+
+describe('rankings status (Admin only)', () => {
+  it('shows the modes, the queue and runs with keywords that could not be checked', async () => {
+    const user = await ctx.prisma.user.findFirstOrThrow({ where: { email: AS.TEAM_MEMBER } });
+    const failed = await ctx.prisma.rankingRun.create({
+      data: {
+        clientId: demoId,
+        department: 'SEO',
+        sourceFilename: `status ${RUN}.xlsx`,
+        totalRows: 2,
+        createdById: user.id,
+        status: 'DONE',
+        completedAt: new Date(),
+        rows: {
+          create: [
+            { rowNumber: 2, keyword: 'demo widgets', targetUrl: '*demo.*', locationName: 'India', seDomain: 'google.co.in', languageName: 'English', status: 'DONE', position: 4, display: '4', attempts: 1 },
+            { rowNumber: 3, keyword: 'demo gadgets', targetUrl: '*demo.*', locationName: 'India', seDomain: 'google.co.in', languageName: 'English', status: 'FAILED', attempts: 3, lastError: 'Internal Error.' },
+          ],
+        },
+      },
+    });
+    // A run waiting over 30 minutes with nothing running: the worker looks down.
+    const waiting = await ctx.prisma.rankingRun.create({ data: { clientId: demoId, department: 'SEO', sourceFilename: `waiting ${RUN}.xlsx`, totalRows: 0, createdById: user.id, queuedAt: new Date(Date.now() - 3_600_000) } });
+    await ctx.prisma.rankingRun.updateMany({ where: { status: 'RUNNING' }, data: { status: 'DONE', completedAt: new Date() } });
+
+    const res = await get('ADMIN', '/api/v1/rankings/status');
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const st = res.body as RankingStatusView;
+    expect(st).toMatchObject({ dataForSeoMode: 'fake', serpConsoleMode: 'fake', running: 0, stuck: true });
+    expect(st.queued).toBeGreaterThanOrEqual(1);
+    expect(st.serpConsoleRuns).toBeGreaterThan(0);
+    expect(st.week.keywordsFailed).toBeGreaterThanOrEqual(1);
+    expect(st.problems.find((p) => p.runId === failed.id)).toEqual({
+      runId: failed.id,
+      clientName: 'Demo Co',
+      department: 'SEO',
+      status: 'DONE',
+      failed: 1,
+      totalRows: 2,
+      completedAt: expect.any(String),
+      lastError: 'Internal Error.',
+    });
+    await ctx.prisma.rankingRun.delete({ where: { id: waiting.id } });
+    expect(((await get('ADMIN', '/api/v1/rankings/status')).body as RankingStatusView).stuck).toBe(false);
+  });
+
+  it('is refused for everyone else', async () => {
+    for (const who of ['PM_OWN', 'PM_OTHER', 'TEAM_LEADER', 'TEAM_MEMBER', 'ACCOUNTS', 'HR', ADV, WEB]) {
+      expect((await get(who, '/api/v1/rankings/status')).status, who).toBe(403);
+    }
+  });
+});
+

@@ -98,6 +98,7 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
       return `/api/v1/rankings/reports/${report.id}`;
     },
   },
+  { route: '/api/v1/rankings/status', url: async () => '/api/v1/rankings/status' },
   { route: '/api/v1/rankings/queue', url: async () => '/api/v1/rankings/queue' },
   {
     route: '/api/v1/rankings/queue/:id',

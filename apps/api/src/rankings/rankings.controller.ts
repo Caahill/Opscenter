@@ -150,6 +150,13 @@ export class RankingsController {
     return this.queue.startSlot(v, s, id);
   }
 
+  /** Status tab (PRD 6.4, Admin only): DataForSEO and SERP Console modes, the queue and failures. */
+  @Get('status')
+  @Requires('rankings.status')
+  status() {
+    return this.queue.status();
+  }
+
   /** New run (PRD 6.4): runs started in Ops Hub, in line and recently finished. */
   @Get('queue')
   @Requires('rankings.read')

@@ -65,6 +65,8 @@ export const ACTIONS = [
   'rankings.manage',
   // New run (PRD 6.4): upload a keyword file and run it through DataForSEO; Start all for a run slot.
   'rankings.run',
+  // Rankings Status (PRD 6.4): DataForSEO and SERP Console modes, the run queue and failures. Admin only.
+  'rankings.status',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

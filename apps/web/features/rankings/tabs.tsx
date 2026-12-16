@@ -11,6 +11,7 @@ const TABS: Array<{ href: string; label: string; needs?: string }> = [
   { href: '/rankings/reports', label: 'Reports', needs: 'rankings.report' },
   { href: '/rankings/clients', label: 'Clients' },
   { href: '/rankings/manage', label: 'Client management' },
+  { href: '/rankings/status', label: 'Status', needs: 'rankings.status' },
 ];
 
 export function RankingTabs({ permissions }: { permissions: readonly string[] }) {

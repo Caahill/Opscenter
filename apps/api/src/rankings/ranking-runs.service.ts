@@ -2,16 +2,17 @@
 // worker's rankings.run job checks each keyword with DataForSEO, one run at a time in upload order.
 // A finished run becomes a RankingCheck, so it shows on Overview, Runs, Reports and Clients.
 // "Start all" on a run slot queues each of the slot's clients again with its last keyword list.
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { slotClientWhere, type RankingRun } from '@opshub/db';
 import { KeywordExcelError, readKeywordExcel } from '@opshub/integrations';
 import { present, type Scope } from '@opshub/policy';
 import type { CreateRankingRunInput, RankingDepartment } from '@opshub/shared';
 import { Errors } from '../common/errors';
+import { ENV, type Env } from '../config/env';
 import type { AuthedViewer } from '../common/request';
 import { PrismaService } from '../prisma/prisma.service';
 import type { IncomingFile } from '../projects/projects.service';
-import { RankingQueueDetailDto, RankingQueueRowDto, RankingQueueRunDto, RankingRunCreatedDto, RankingSlotStartDto } from './rankings.dtos';
+import { RankingQueueDetailDto, RankingQueueRowDto, RankingQueueRunDto, RankingRunCreatedDto, RankingSlotStartDto, RankingStatusDto } from './rankings.dtos';
 import { RankingsService } from './rankings.service';
 
 const DAY = 86_400_000;
@@ -23,6 +24,7 @@ export class RankingRunsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly rankings: RankingsService,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   private async views(runs: Array<RankingRun & { client: { companyName: string } }>) {
@@ -162,5 +164,49 @@ export class RankingRunsService {
       started.push({ clientId: c.id, clientName: c.companyName, runId: run.id, keywords: last.rows.length });
     }
     return present(RankingSlotStartDto, { started, skipped });
+  }
+
+  /** Rankings Status (Admin only, every team): is DataForSEO, SERP Console and the run queue working. */
+  async status() {
+    const now = Date.now();
+    const week = new Date(now - 7 * DAY);
+    const [sync, serpRuns, queued, running, oldest, done, failedRuns, rows, problems] = await Promise.all([
+      this.prisma.rankingCheck.aggregate({ where: { NOT: { externalId: { startsWith: 'ops-run:' } } }, _max: { syncedAt: true } }),
+      this.prisma.rankingCheck.count({ where: { NOT: { externalId: { startsWith: 'ops-run:' } } } }),
+      this.prisma.rankingRun.count({ where: { status: 'QUEUED' } }),
+      this.prisma.rankingRun.count({ where: { status: 'RUNNING' } }),
+      this.prisma.rankingRun.findFirst({ where: { status: 'QUEUED' }, orderBy: { queuedAt: 'asc' }, select: { queuedAt: true } }),
+      this.prisma.rankingRun.count({ where: { status: 'DONE', completedAt: { gte: week } } }),
+      this.prisma.rankingRun.count({ where: { status: 'FAILED', completedAt: { gte: week } } }),
+      this.prisma.rankingRunRow.groupBy({ by: ['status'], where: { status: { in: ['DONE', 'FAILED'] }, run: { completedAt: { gte: week } } }, _count: { _all: true } }),
+      this.prisma.rankingRun.findMany({
+        where: { status: { in: ['DONE', 'FAILED'] }, completedAt: { gte: new Date(now - 14 * DAY) }, rows: { some: { status: 'FAILED' } } },
+        orderBy: { completedAt: 'desc' },
+        take: 20,
+        include: { client: { select: { companyName: true } }, rows: { where: { status: 'FAILED' }, select: { lastError: true }, orderBy: { rowNumber: 'asc' } } },
+      }),
+    ]);
+    const rowCount = (status: string) => rows.find((r) => r.status === status)?._count._all ?? 0;
+    return present(RankingStatusDto, {
+      dataForSeoMode: this.env.DATAFORSEO_MODE,
+      serpConsoleMode: this.env.SERP_CONSOLE_MODE,
+      serpConsoleLastSyncAt: sync._max.syncedAt?.toISOString() ?? null,
+      serpConsoleRuns: serpRuns,
+      queued,
+      running,
+      oldestQueuedAt: oldest?.queuedAt.toISOString() ?? null,
+      stuck: !!oldest && running === 0 && now - oldest.queuedAt.getTime() > 30 * 60_000,
+      week: { runsDone: done, runsFailed: failedRuns, keywordsChecked: rowCount('DONE'), keywordsFailed: rowCount('FAILED') },
+      problems: problems.map((r) => ({
+        runId: r.id,
+        clientName: r.client.companyName,
+        department: r.department as RankingDepartment,
+        status: r.status as 'DONE' | 'FAILED',
+        failed: r.rows.length,
+        totalRows: r.totalRows,
+        completedAt: r.completedAt?.toISOString() ?? null,
+        lastError: r.rows.find((x) => x.lastError)?.lastError ?? null,
+      })),
+    });
   }
 }

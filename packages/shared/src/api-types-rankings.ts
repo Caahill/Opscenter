@@ -239,3 +239,22 @@ export interface RankingSlotStartView {
   started: Array<{ clientId: string; clientName: string; runId: string; keywords: number }>;
   skipped: Array<{ clientId: string; clientName: string; reason: string }>;
 }
+
+/** Rankings Status (PRD 6.4, Admin only): is the ranking tooling working. */
+export interface RankingStatusView {
+  dataForSeoMode: 'live' | 'fake';
+  serpConsoleMode: 'live' | 'fake';
+  /** The newest run copied from SERP Console, and how many there are. */
+  serpConsoleLastSyncAt: string | null;
+  serpConsoleRuns: number;
+  queued: number;
+  running: number;
+  /** When the oldest queued run was added. */
+  oldestQueuedAt: string | null;
+  /** True when a run has waited over 30 minutes with nothing running: the worker may be down. */
+  stuck: boolean;
+  /** Runs started in Ops Hub in the last 7 days. */
+  week: { runsDone: number; runsFailed: number; keywordsChecked: number; keywordsFailed: number };
+  /** Runs of the last 14 days where some or all keywords could not be checked, newest first. */
+  problems: Array<{ runId: string; clientName: string; department: RankingDepartment; status: 'DONE' | 'FAILED'; failed: number; totalRows: number; completedAt: string | null; lastError: string | null }>;
+}

@@ -598,6 +598,17 @@ export const FIELD_POLICY = {
   'rankingRunCreated.problems': PUBLIC,
   'rankingSlotStart.started': CLIENT_DIRECTORY,
   'rankingSlotStart.skipped': CLIENT_DIRECTORY,
+  // Rankings Status (PRD 6.4, Admin only): modes and counts; problem runs by client name and DataForSEO's error text.
+  'rankingStatus.dataForSeoMode': PUBLIC,
+  'rankingStatus.serpConsoleMode': PUBLIC,
+  'rankingStatus.serpConsoleLastSyncAt': PUBLIC,
+  'rankingStatus.serpConsoleRuns': PUBLIC,
+  'rankingStatus.queued': PUBLIC,
+  'rankingStatus.running': PUBLIC,
+  'rankingStatus.oldestQueuedAt': PUBLIC,
+  'rankingStatus.stuck': PUBLIC,
+  'rankingStatus.week': PUBLIC,
+  'rankingStatus.problems': CLIENT_DIRECTORY,
   // Client management (PRD 6.4): ranking settings; contacts by id and label only.
   'rankingClient.clientId': CLIENT_DIRECTORY,
   'rankingClient.clientName': CLIENT_DIRECTORY,

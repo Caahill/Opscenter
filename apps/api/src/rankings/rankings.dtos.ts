@@ -183,3 +183,16 @@ export const RankingBaselineUploadedDto = defineDto('RankingBaselineUploaded', {
   dateLabel: 'rankingBaselineUploaded.dateLabel',
   dates: 'rankingBaselineUploaded.dates',
 });
+
+export const RankingStatusDto = defineDto('RankingStatus', {
+  dataForSeoMode: 'rankingStatus.dataForSeoMode',
+  serpConsoleMode: 'rankingStatus.serpConsoleMode',
+  serpConsoleLastSyncAt: 'rankingStatus.serpConsoleLastSyncAt',
+  serpConsoleRuns: 'rankingStatus.serpConsoleRuns',
+  queued: 'rankingStatus.queued',
+  running: 'rankingStatus.running',
+  oldestQueuedAt: 'rankingStatus.oldestQueuedAt',
+  stuck: 'rankingStatus.stuck',
+  week: 'rankingStatus.week',
+  problems: 'rankingStatus.problems',
+});
