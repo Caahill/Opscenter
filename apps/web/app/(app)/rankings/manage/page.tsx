@@ -60,6 +60,7 @@ export default async function RankingClientManagementPage() {
                 <TableCell>{r.active ? <Chip tone="success">On</Chip> : <Chip tone="muted">Paused</Chip>}</TableCell>
                 <TableCell className="max-w-[240px] text-[13px]">
                   <span className="block">{r.variant === 'GA' ? 'Google Analytics' : 'Regular'}</span>
+                  {r.consolidated ? <span className="block text-[12px] text-muted">Consolidated Excel</span> : null}
                   <span className="block text-muted">{r.contactIds.length ? `To ${label(r, r.contactIds)}` : 'No default contacts'}</span>
                   {r.ccContactIds.length ? <span className="block text-muted">Cc {label(r, r.ccContactIds)}</span> : null}
                 </TableCell>

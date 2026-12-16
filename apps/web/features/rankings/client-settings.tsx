@@ -14,6 +14,7 @@ export function EditRankingClient({ row }: { row: RankingClientView }) {
   const [to, setTo] = useState(row.contactIds);
   const [cc, setCc] = useState(row.ccContactIds);
   const [notes, setNotes] = useState(row.notes ?? '');
+  const [consolidated, setConsolidated] = useState(row.consolidated);
   const { run, busy, error } = useAction();
 
   const reset = () => {
@@ -22,10 +23,11 @@ export function EditRankingClient({ row }: { row: RankingClientView }) {
     setTo(row.contactIds);
     setCc(row.ccContactIds);
     setNotes(row.notes ?? '');
+    setConsolidated(row.consolidated);
   };
 
   const save = async () => {
-    const r = await run(() => send('PUT', `/rankings/manage/${row.clientId}`, { department: row.department, active, variant, contactIds: to, ccContactIds: cc, notes: notes.trim() || undefined }));
+    const r = await run(() => send('PUT', `/rankings/manage/${row.clientId}`, { department: row.department, active, variant, contactIds: to, ccContactIds: cc, notes: notes.trim() || undefined, consolidated }));
     if (r) setOpen(false);
   };
 
@@ -80,6 +82,16 @@ export function EditRankingClient({ row }: { row: RankingClientView }) {
                 <option value="REGULAR">Regular</option>
                 <option value="GA">Google Analytics</option>
               </NativeSelect>
+            </label>
+            <label className="flex items-start gap-2 text-[14px]">
+              <Checkbox checked={consolidated} onCheckedChange={(v) => setConsolidated(v === true)} aria-label="Consolidated report" className="mt-0.5" />
+              <span>
+                Consolidated report
+                <span className="block text-[12px] text-muted">
+                  One Excel with every past date as a column, in place of the two-date report.
+                  {row.consolidatedHistory ? ` Last one: ${row.consolidatedHistory.fileName}, up to ${row.consolidatedHistory.newestOn}.` : ' Upload the last one the client received on the report page.'}
+                </span>
+              </span>
             </label>
             <div className="grid gap-3 sm:grid-cols-2">
               {pick('Send to', to, setTo, cc)}

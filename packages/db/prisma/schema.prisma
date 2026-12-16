@@ -176,29 +176,30 @@ model Team {
 }
 
 model Client {
-  id               String                 @id @default(cuid())
-  companyName      String
-  website          String?
-  market           String // IN, AE, SA, AU, UK, CA, US, NZ ...
-  status           ClientStatus           @default(ACTIVE)
-  pmId             String // assigned PM
-  salesOwnerId     String?
-  tags             String[]
-  emailDomains     String[] // for auto-linking; restricted
-  taxIdEnc         Bytes? // GSTIN etc, encrypted
-  contractValue    Decimal? // restricted
-  projects         Project[]
-  workLogs         WorkLog[]
-  contacts         Contact[]
-  credentials      Credential[]
-  communications   Communication[]
-  createdAt        DateTime               @default(now())
-  billingRequests  BillingRequest[]
-  rankingChecks    RankingCheck[]
-  rankingSettings  RankingClientSetting[]
-  rankingRuns      RankingRun[]
-  rankingBaselines RankingBaseline[]
-  contentItems     ContentItem[]
+  id                  String                 @id @default(cuid())
+  companyName         String
+  website             String?
+  market              String // IN, AE, SA, AU, UK, CA, US, NZ ...
+  status              ClientStatus           @default(ACTIVE)
+  pmId                String // assigned PM
+  salesOwnerId        String?
+  tags                String[]
+  emailDomains        String[] // for auto-linking; restricted
+  taxIdEnc            Bytes? // GSTIN etc, encrypted
+  contractValue       Decimal? // restricted
+  projects            Project[]
+  workLogs            WorkLog[]
+  contacts            Contact[]
+  credentials         Credential[]
+  communications      Communication[]
+  createdAt           DateTime               @default(now())
+  billingRequests     BillingRequest[]
+  rankingChecks       RankingCheck[]
+  rankingSettings     RankingClientSetting[]
+  rankingRuns         RankingRun[]
+  rankingBaselines    RankingBaseline[]
+  contentItems        ContentItem[]
+  rankingConsolidated RankingConsolidated[]
 
   @@index([pmId])
 }
@@ -870,25 +871,66 @@ model RankingKeyword {
 /// edited by the team, then sent through the Ops Hub inbox with the keyword table attached.
 /// Recipients are contact ids, never addresses (AGENTS.md rule 6).
 model RankingReport {
-  id              String       @id @default(cuid())
-  checkId         String       @unique
-  check           RankingCheck @relation(fields: [checkId], references: [id], onDelete: Cascade)
+  id              String              @id @default(cuid())
+  checkId         String              @unique
+  check           RankingCheck        @relation(fields: [checkId], references: [id], onDelete: Cascade)
   /// REGULAR or GA (the Google Analytics wording).
-  variant         String       @default("REGULAR")
+  variant         String              @default("REGULAR")
   subject         String
   body            String
   contactIds      String[]
   ccContactIds    String[]
-  periodStart     DateTime     @db.Date
-  periodEnd       DateTime     @db.Date
+  periodStart     DateTime            @db.Date
+  periodEnd       DateTime            @db.Date
   /// DRAFT, SENDING (claimed by one send) or SENT.
-  status          String       @default("DRAFT")
+  status          String              @default("DRAFT")
   createdById     String
-  updatedAt       DateTime     @updatedAt
-  createdAt       DateTime     @default(now())
+  updatedAt       DateTime            @updatedAt
+  createdAt       DateTime            @default(now())
   sentAt          DateTime?
   sentById        String?
   communicationId String?
+  /// False sends only the files added below, without the ranking Excel (like SERP Console's "not attached").
+  attachRanking   Boolean             @default(true)
+  files           RankingReportFile[]
+}
+
+/// A file added to a ranking report email (PRD 6.4 Attachments, like SERP Console's extra PDFs), e.g.
+/// the client's Google Analytics reports. PDF or Excel, at most 5 per report, sent with the email.
+model RankingReportFile {
+  id           String        @id @default(cuid())
+  reportId     String
+  report       RankingReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  fileName     String
+  contentType  String
+  size         Int
+  storageKey   String
+  uploadedById String
+  createdAt    DateTime      @default(now())
+
+  @@index([reportId])
+}
+
+/// The last consolidated Excel a client received (PRD 6.4 Consolidated report, like SERP Console's):
+/// uploaded once by the team, then replaced by each one sent from Ops Hub. The next report adds its
+/// date column in front of the old ones.
+model RankingConsolidated {
+  id           String     @id @default(cuid())
+  clientId     String
+  client       Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  department   Department
+  fileName     String
+  storageKey   String
+  newestOn     DateTime   @db.Date
+  dateColumns  Int
+  keywordCount Int
+  /// UPLOADED by the team or SENT from a report.
+  source       String
+  reportId     String?
+  updatedById  String
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([clientId, department])
 }
 
 /// A booked time for ranking runs (PRD 6.4 Run slots, like SERP Console's): one team's window, so the
@@ -927,6 +969,8 @@ model RankingClientSetting {
   contactIds   String[]
   ccContactIds String[]
   notes        String?
+  /// Send the consolidated Excel (every past date as a column) instead of the two-date report.
+  consolidated Boolean    @default(false)
   updatedById  String
   updatedAt    DateTime   @updatedAt
 

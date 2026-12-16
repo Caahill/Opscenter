@@ -87,8 +87,43 @@ export const RankingReportDto = defineDto('RankingReport', {
   sentByName: 'rankingReport.sentByName',
   communicationId: 'rankingReport.communicationId',
   attachmentName: 'rankingReport.attachmentName',
+  attachRanking: 'rankingReport.attachRanking',
+  consolidated: 'rankingReport.consolidated',
+  files: 'rankingReport.files',
   recipients: 'rankingReport.recipients',
 });
+
+export const RankingReportFileDto = defineDto('RankingReportFile', {
+  id: 'rankingReportFile.id',
+  fileName: 'rankingReportFile.fileName',
+  contentType: 'rankingReportFile.contentType',
+  size: 'rankingReportFile.size',
+  createdAt: 'rankingReportFile.createdAt',
+});
+
+export const ConsolidatedHistoryDto = defineDto('ConsolidatedHistory', {
+  fileName: 'consolidatedHistory.fileName',
+  newestOn: 'consolidatedHistory.newestOn',
+  dateColumns: 'consolidatedHistory.dateColumns',
+  keywordCount: 'consolidatedHistory.keywordCount',
+  source: 'consolidatedHistory.source',
+  updatedAt: 'consolidatedHistory.updatedAt',
+});
+
+export const ConsolidatedInfoDto = defineDto('ConsolidatedInfo', {
+  enabled: 'consolidatedInfo.enabled',
+  ready: 'consolidatedInfo.ready',
+  error: 'consolidatedInfo.error',
+  fileName: 'consolidatedInfo.fileName',
+  newColumnLabel: 'consolidatedInfo.newColumnLabel',
+  dateColumns: 'consolidatedInfo.dateColumns',
+  keywordCount: 'consolidatedInfo.keywordCount',
+  added: 'consolidatedInfo.added',
+  dropped: 'consolidatedInfo.dropped',
+  history: 'consolidatedInfo.history',
+});
+
+export const FilePreviewDto = defineDto('FilePreview', { sheets: 'filePreview.sheets' });
 
 export const RankingSlotDto = defineDto('RankingSlot', {
   id: 'rankingSlot.id',
@@ -112,9 +147,14 @@ export const RankingSlotClashDto = defineDto('RankingSlotClash', {
   durationMinutes: 'rankingSlotClash.durationMinutes',
 });
 
-export const RankingSlotOptionsDto = defineDto('RankingSlotOptions', { teams: 'rankingSlotOptions.teams' });
+export const RankingSlotOptionsDto = defineDto('RankingSlotOptions', {
+  teams: 'rankingSlotOptions.teams',
+});
 
-export const RankingSlotCreatedDto = defineDto('RankingSlotCreated', { slot: 'rankingSlotCreated.slot', clashes: 'rankingSlotCreated.clashes' });
+export const RankingSlotCreatedDto = defineDto('RankingSlotCreated', {
+  slot: 'rankingSlotCreated.slot',
+  clashes: 'rankingSlotCreated.clashes',
+});
 
 export const RankingClientDto = defineDto('RankingClient', {
   clientId: 'rankingClient.clientId',
@@ -130,6 +170,8 @@ export const RankingClientDto = defineDto('RankingClient', {
   runs: 'rankingClient.runs',
   recipients: 'rankingClient.recipients',
   baseline: 'rankingClient.baseline',
+  consolidated: 'rankingClient.consolidated',
+  consolidatedHistory: 'rankingClient.consolidatedHistory',
 });
 
 // New run (PRD 6.4): runs started in Ops Hub and their keywords.
@@ -163,11 +205,20 @@ export const RankingQueueRowDto = defineDto('RankingQueueRow', {
   error: 'rankingQueueRow.error',
 });
 
-export const RankingQueueDetailDto = defineDto('RankingQueueDetail', { run: 'rankingQueueDetail.run', rows: 'rankingQueueDetail.rows' });
+export const RankingQueueDetailDto = defineDto('RankingQueueDetail', {
+  run: 'rankingQueueDetail.run',
+  rows: 'rankingQueueDetail.rows',
+});
 
-export const RankingRunCreatedDto = defineDto('RankingRunCreated', { run: 'rankingRunCreated.run', problems: 'rankingRunCreated.problems' });
+export const RankingRunCreatedDto = defineDto('RankingRunCreated', {
+  run: 'rankingRunCreated.run',
+  problems: 'rankingRunCreated.problems',
+});
 
-export const RankingSlotStartDto = defineDto('RankingSlotStart', { started: 'rankingSlotStart.started', skipped: 'rankingSlotStart.skipped' });
+export const RankingSlotStartDto = defineDto('RankingSlotStart', {
+  started: 'rankingSlotStart.started',
+  skipped: 'rankingSlotStart.skipped',
+});
 
 export const RankingBaselineDto = defineDto('RankingBaseline', {
   id: 'rankingBaseline.id',

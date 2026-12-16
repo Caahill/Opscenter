@@ -157,6 +157,9 @@ const PATHS: Record<string, ReactNode> = {
       <circle cx="12" cy="12" r="2.8" />
     </>
   ),
+  download: <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />,
+  upload: <path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19.5h14" />,
+  file: <path d="M6.5 3.5h7l4 4v12a1 1 0 0 1-1 1h-10a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1ZM13.5 3.5v4h4M9 13h6M9 16.5h4" />,
   logout: <path d="M14 5h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h9" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   calendar: (

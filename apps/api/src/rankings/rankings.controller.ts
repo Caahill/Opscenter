@@ -1,5 +1,19 @@
 // Ranking dashboard routes (PRD 6.4): Admin, PMs and the SEO and Advanced SEO teams (rankings.read).
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+  Res,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { present, type Scope } from '@opshub/policy';
@@ -46,40 +60,64 @@ export class RankingsController {
 
   @Get()
   @Requires('rankings.read')
-  list(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Query(new ZodPipe(ListRankingsQuery)) q: ListQuery) {
+  list(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Query(new ZodPipe(ListRankingsQuery)) q: ListQuery,
+  ) {
     return this.rankings.list(v, s, q);
   }
 
   /** Overview tab (SERP Console parity). Declared before :clientId so the paths do not collide. */
   @Get('overview')
   @Requires('rankings.read')
-  overview(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Query(new ZodPipe(ListRankingsQuery)) q: ListQuery) {
+  overview(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Query(new ZodPipe(ListRankingsQuery)) q: ListQuery,
+  ) {
     return this.rankings.overview(v, s, q);
   }
 
   @Get('runs')
   @Requires('rankings.read')
-  runs(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Query(new ZodPipe(ListRankingsQuery)) q: ListQuery) {
+  runs(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Query(new ZodPipe(ListRankingsQuery)) q: ListQuery,
+  ) {
     return this.rankings.runs(v, s, q);
   }
 
   @Get('runs/:checkId')
   @Requires('rankings.read')
-  runDetail(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('checkId') checkId: string) {
+  runDetail(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Param('checkId') checkId: string,
+  ) {
     return this.rankings.runDetail(v, s, checkId);
   }
 
   /** Reports tab (PRD 6.4): every run and where its client email stands. */
   @Get('reports')
   @Requires('rankings.report')
-  reportList(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Query(new ZodPipe(ListRankingsQuery)) q: ListQuery) {
+  reportList(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Query(new ZodPipe(ListRankingsQuery)) q: ListQuery,
+  ) {
     return this.reports.list(v, s, q);
   }
 
   /** Opens the run's email draft, writing it from the template the first time. */
   @Post('runs/:checkId/report')
   @Requires('rankings.report')
-  draft(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('checkId') checkId: string) {
+  draft(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Param('checkId') checkId: string,
+  ) {
     return this.reports.draft(v, s, checkId);
   }
 
@@ -91,21 +129,132 @@ export class RankingsController {
 
   @Patch('reports/:id')
   @Requires('rankings.report')
-  updateReport(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string, @Body(new ZodPipe(UpdateRankingReportInput)) body: UpdateInput) {
+  updateReport(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Param('id') id: string,
+    @Body(new ZodPipe(UpdateRankingReportInput)) body: UpdateInput,
+  ) {
     return this.reports.update(v, s, id, body);
   }
 
   /** The Excel file that goes with the email, to check before sending. */
   @Get('reports/:id/attachment')
   @Requires('rankings.report')
-  async attachment(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string, @Res() res: Response) {
+  async attachment(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Param('id') id: string,
+    @Res() res: Response,
+  ) {
     sendXlsx(res, await this.reports.attachment(v, s, id));
+  }
+
+  /** The ranking Excel as a table (eye button). */
+  @Get('reports/:id/attachment/preview')
+  @Requires('rankings.report')
+  attachmentPreview(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Param('id') id: string,
+  ) {
+    return this.reports.attachmentPreview(v, s, id);
+  }
+
+  /** Consolidated report: what this report's Excel will hold, or why it cannot be built yet. */
+  @Get('reports/:id/consolidated')
+  @Requires('rankings.report')
+  consolidated(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Param('id') id: string,
+  ) {
+    return this.reports.consolidatedInfo(v, s, id);
+  }
+
+  /** The last consolidated Excel the client received; the next report adds its column in front. */
+  @Post('reports/:id/consolidated')
+  @Requires('rankings.report')
+  @HttpCode(200)
+  @UseInterceptors(FileInterceptor('file', { limits: uploadLimits() }))
+  uploadConsolidated(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Param('id') id: string,
+    @UploadedFile() file: IncomingFile | undefined,
+  ) {
+    return this.reports.uploadConsolidated(v, s, id, file);
+  }
+
+  /** Attachments (PRD 6.4): a PDF or Excel added to the email, e.g. a Google Analytics report. */
+  @Post('reports/:id/files')
+  @Requires('rankings.report')
+  @HttpCode(200)
+  @UseInterceptors(FileInterceptor('file', { limits: uploadLimits() }))
+  addFile(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Param('id') id: string,
+    @UploadedFile() file: IncomingFile | undefined,
+  ) {
+    return this.reports.addFile(v, s, id, file);
+  }
+
+  /** The added file; `?inline=1` shows a PDF in the browser (eye button) instead of downloading it. */
+  @Get('reports/:id/files/:fileId')
+  @Requires('rankings.report')
+  async file(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Param('id') id: string,
+    @Param('fileId') fileId: string,
+    @Query('inline') inline: string | undefined,
+    @Res() res: Response,
+  ) {
+    const f = await this.reports.file(v, s, id, fileId);
+    const ascii = f.name.replace(/[^\x20-\x7e]|["\\]/g, '_');
+    const how = inline === '1' && f.contentType === 'application/pdf' ? 'inline' : 'attachment';
+    res.setHeader('Content-Type', f.contentType);
+    res.setHeader(
+      'Content-Disposition',
+      `${how}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(f.name)}`,
+    );
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.end(f.bytes);
+  }
+
+  @Get('reports/:id/files/:fileId/preview')
+  @Requires('rankings.report')
+  filePreview(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Param('id') id: string,
+    @Param('fileId') fileId: string,
+  ) {
+    return this.reports.filePreview(v, s, id, fileId);
+  }
+
+  @Delete('reports/:id/files/:fileId')
+  @Requires('rankings.report')
+  removeFile(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Param('id') id: string,
+    @Param('fileId') fileId: string,
+  ) {
+    return this.reports.removeFile(v, s, id, fileId);
   }
 
   /** Approve and send, through the Ops Hub inbox. */
   @Post('reports/:id/send')
   @Requires('rankings.report')
-  send(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string, @Body(new ZodPipe(SendRankingReportInput)) body: SendInput) {
+  send(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Param('id') id: string,
+    @Body(new ZodPipe(SendRankingReportInput)) body: SendInput,
+  ) {
     return this.reports.send(v, s, id, body);
   }
 
@@ -125,19 +274,31 @@ export class RankingsController {
   /** The booking form checks clashes as you pick a time. */
   @Get('slots/clashes')
   @Requires('rankings.book')
-  slotClashes(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Query(new ZodPipe(SlotClashQuery)) q: ClashQuery) {
+  slotClashes(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Query(new ZodPipe(SlotClashQuery)) q: ClashQuery,
+  ) {
     return this.slots.checkClashes(v, s, q);
   }
 
   @Post('slots')
   @Requires('rankings.book')
-  book(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Body(new ZodPipe(CreateRankingSlotInput)) body: CreateSlot) {
+  book(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Body(new ZodPipe(CreateRankingSlotInput)) body: CreateSlot,
+  ) {
     return this.slots.create(v, s, body);
   }
 
   @Delete('slots/:id')
   @Requires('rankings.book')
-  async unbook(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string) {
+  async unbook(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Param('id') id: string,
+  ) {
     await this.slots.remove(v, s, id);
     return present(AckDto, { ok: true });
   }
@@ -146,7 +307,11 @@ export class RankingsController {
   @Post('slots/:id/start')
   @HttpCode(200)
   @Requires('rankings.run')
-  startSlot(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string) {
+  startSlot(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Param('id') id: string,
+  ) {
     return this.queue.startSlot(v, s, id);
   }
 
@@ -166,7 +331,11 @@ export class RankingsController {
 
   @Get('queue/:id')
   @Requires('rankings.read')
-  queueDetail(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string) {
+  queueDetail(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Param('id') id: string,
+  ) {
     return this.queue.detail(v, s, id);
   }
 
@@ -174,13 +343,22 @@ export class RankingsController {
   @Post('queue')
   @Requires('rankings.run')
   @UseInterceptors(FileInterceptor('file', { limits: uploadLimits() }))
-  startRun(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Body(new ZodPipe(CreateRankingRunInput)) body: CreateRun, @UploadedFile() file: IncomingFile | undefined) {
+  startRun(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Body(new ZodPipe(CreateRankingRunInput)) body: CreateRun,
+    @UploadedFile() file: IncomingFile | undefined,
+  ) {
     return this.queue.create(v, s, body, file);
   }
 
   @Delete('queue/:id')
   @Requires('rankings.run')
-  async cancelRun(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string) {
+  async cancelRun(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Param('id') id: string,
+  ) {
     await this.queue.remove(v, s, id);
     return present(AckDto, { ok: true });
   }
@@ -194,7 +372,12 @@ export class RankingsController {
 
   @Put('manage/:clientId')
   @Requires('rankings.manage')
-  updateClient(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('clientId') clientId: string, @Body(new ZodPipe(UpdateRankingClientInput)) body: UpdateClientInput) {
+  updateClient(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Param('clientId') clientId: string,
+    @Body(new ZodPipe(UpdateRankingClientInput)) body: UpdateClientInput,
+  ) {
     return this.clients.update(v, s, clientId, body);
   }
 
@@ -214,14 +397,24 @@ export class RankingsController {
 
   @Delete('manage/:clientId/baseline/:baselineId')
   @Requires('rankings.manage')
-  async removeBaseline(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('clientId') clientId: string, @Param('baselineId') baselineId: string) {
+  async removeBaseline(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Param('clientId') clientId: string,
+    @Param('baselineId') baselineId: string,
+  ) {
     await this.clients.removeBaseline(v, s, clientId, baselineId);
     return present(AckDto, { ok: true });
   }
 
   @Get(':clientId')
   @Requires('rankings.read')
-  detail(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('clientId') clientId: string, @Query(new ZodPipe(ListRankingsQuery)) q: ListQuery) {
+  detail(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Param('clientId') clientId: string,
+    @Query(new ZodPipe(ListRankingsQuery)) q: ListQuery,
+  ) {
     return this.rankings.detail(v, s, clientId, q.department);
   }
 }

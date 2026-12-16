@@ -109,10 +109,57 @@ export interface RankingReportView {
   sentByName: string | null;
   /** The sent email in the inbox. */
   communicationId: string | null;
-  /** The Excel file that goes with the email. */
+  /** The Excel file that goes with the email (the consolidated one for a consolidated client). */
   attachmentName: string;
+  /** False: only the added files go, without the ranking Excel. */
+  attachRanking: boolean;
+  /** The client gets the consolidated Excel (every past date as a column) instead of the two-date one. */
+  consolidated: boolean;
+  /** Files added to the email (PDF or Excel), sent with it. */
+  files: RankingReportFileView[];
   /** The client's contacts to pick from: labels only, the API finds the addresses when sending. */
   recipients: Array<{ contactId: string; label: string; hasEmail: boolean }>;
+}
+
+export interface RankingReportFileView {
+  id: string;
+  fileName: string;
+  contentType: string;
+  size: number;
+  createdAt: string;
+}
+
+/** What a report's consolidated Excel will hold, or why it cannot be built yet. */
+export interface ConsolidatedInfoView {
+  enabled: boolean;
+  ready: boolean;
+  /** Why it cannot be built (no history uploaded, history newer than the report, a file it cannot read). */
+  error: string | null;
+  fileName: string | null;
+  newColumnLabel: string | null;
+  dateColumns: number;
+  keywordCount: number;
+  /** Keywords in this run with no history yet. */
+  added: string[];
+  /** Keywords in the history this run does not track; left out. */
+  dropped: string[];
+  history: ConsolidatedHistoryView | null;
+}
+
+/** The client's last consolidated Excel, the one the next report builds on. */
+export interface ConsolidatedHistoryView {
+  fileName: string;
+  newestOn: string;
+  dateColumns: number;
+  keywordCount: number;
+  /** UPLOADED by the team, or SENT from a report. */
+  source: 'UPLOADED' | 'SENT';
+  updatedAt: string;
+}
+
+/** An attached Excel shown as a table (first 500 rows and 30 columns of each sheet). */
+export interface FilePreviewView {
+  sheets: Array<{ name: string; rows: string[][]; truncated: boolean }>;
 }
 
 /** An uploaded previous ranking (PRD 6.4). */
@@ -187,6 +234,10 @@ export interface RankingClientView {
   recipients: Array<{ contactId: string; label: string; hasEmail: boolean }>;
   /** The previous ranking runs started in Ops Hub compare with; null means the client's first run. */
   baseline: RankingBaselineView | null;
+  /** Sends the consolidated Excel instead of the two-date one. */
+  consolidated: boolean;
+  /** The last consolidated Excel the client received, if uploaded. */
+  consolidatedHistory: ConsolidatedHistoryView | null;
 }
 
 /** New run (PRD 6.4): a run started in Ops Hub. */

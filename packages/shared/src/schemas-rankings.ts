@@ -65,6 +65,10 @@ export const UpdateRankingReportInput = z
     body: z.string().trim().min(1).max(20_000).optional(),
     contactIds: contactIds.optional(),
     ccContactIds: contactIds.optional(),
+    /** False sends only the added files, without the ranking Excel. */
+    attachRanking: z.boolean().optional(),
+    /** The client's setting: consolidated Excel for this report and every later one. */
+    consolidated: z.boolean().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });
 export type UpdateRankingReportInput = z.infer<typeof UpdateRankingReportInput>;
@@ -100,6 +104,8 @@ export const UpdateRankingClientInput = z.object({
   contactIds: z.array(z.string().min(1).max(64)).max(20).default([]),
   ccContactIds: z.array(z.string().min(1).max(64)).max(20).default([]),
   notes: z.string().trim().max(1000).optional(),
+  /** Consolidated Excel instead of the two-date report; left as it is when not sent. */
+  consolidated: z.boolean().optional(),
 });
 export type UpdateRankingClientInput = z.infer<typeof UpdateRankingClientInput>;
 
@@ -113,3 +119,6 @@ export type CreateRankingRunInput = z.infer<typeof CreateRankingRunInput>;
 /** Upload previous ranking (PRD 6.4): the form field sent with the old report Excel. */
 export const UploadRankingBaselineInput = z.object({ department: z.enum(RANKING_DEPARTMENTS) });
 export type UploadRankingBaselineInput = z.infer<typeof UploadRankingBaselineInput>;
+
+/** Files on a report email (PRD 6.4 Attachments), like SERP Console: at most 5, PDF or Excel. */
+export const MAX_REPORT_FILES = 5;

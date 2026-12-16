@@ -21,6 +21,7 @@ import {
 import { useState } from 'react';
 import { formatDate } from '@/lib/format';
 import { send, useAction } from '@/lib/client';
+import { ReportAttachments } from './report-attachments';
 
 const TEMPLATES: Array<{ value: ReportVariant; label: string }> = [
   { value: 'REGULAR', label: 'Regular' },
@@ -37,19 +38,35 @@ export function ReportEditor({ report }: { report: RankingReportView }) {
   const [saved, setSaved] = useState(false);
   const { run, busy, error } = useAction();
   const sent = report.status !== 'DRAFT';
-  const label = (id: string) => report.recipients.find((c) => c.contactId === id)?.label ?? 'Contact';
-  const dirty = subject !== report.subject || body !== report.body || to.join() !== report.contactIds.join() || cc.join() !== report.ccContactIds.join();
+  const label = (id: string) =>
+    report.recipients.find((c) => c.contactId === id)?.label ?? 'Contact';
+  const dirty =
+    subject !== report.subject ||
+    body !== report.body ||
+    to.join() !== report.contactIds.join() ||
+    cc.join() !== report.ccContactIds.join();
 
   const save = () =>
     run(async () => {
-      const r = await send<RankingReportView>('PATCH', `/rankings/reports/${report.id}`, { subject, body, contactIds: to, ccContactIds: cc });
+      const r = await send<RankingReportView>('PATCH', `/rankings/reports/${report.id}`, {
+        subject,
+        body,
+        contactIds: to,
+        ccContactIds: cc,
+      });
       setSaved(true);
       return r;
     });
 
   const template = async (next: ReportVariant) => {
     if (next === variant) return;
-    const r = await run(() => send<RankingReportView>('PATCH', `/rankings/reports/${report.id}`, { variant: next, contactIds: to, ccContactIds: cc }));
+    const r = await run(() =>
+      send<RankingReportView>('PATCH', `/rankings/reports/${report.id}`, {
+        variant: next,
+        contactIds: to,
+        ccContactIds: cc,
+      }),
+    );
     if (r) {
       setVariant(r.variant);
       setSubject(r.subject);
@@ -59,7 +76,13 @@ export function ReportEditor({ report }: { report: RankingReportView }) {
 
   const approve = async () => {
     const r = await run(async () => {
-      if (dirty) await send('PATCH', `/rankings/reports/${report.id}`, { subject, body, contactIds: to, ccContactIds: cc });
+      if (dirty)
+        await send('PATCH', `/rankings/reports/${report.id}`, {
+          subject,
+          body,
+          contactIds: to,
+          ccContactIds: cc,
+        });
       return send<RankingReportView>('POST', `/rankings/reports/${report.id}/send`, {});
     });
     if (r) setConfirm(false);
@@ -70,11 +93,10 @@ export function ReportEditor({ report }: { report: RankingReportView }) {
     set(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   };
 
-  const attachment = (
-    <a href={`/api/v1/rankings/reports/${report.id}/attachment`} className="text-accent hover:underline">
-      {report.attachmentName}
-    </a>
-  );
+  const attached = [
+    ...(report.attachRanking ? [report.attachmentName] : []),
+    ...report.files.map((f) => f.fileName),
+  ];
 
   if (sent) {
     return (
@@ -95,21 +117,36 @@ export function ReportEditor({ report }: { report: RankingReportView }) {
           ) : null}
           <dt className="text-muted">Subject</dt>
           <dd>{report.subject}</dd>
-          <dt className="text-muted">Attachment</dt>
-          <dd>{attachment}</dd>
         </dl>
-        <p className="whitespace-pre-wrap rounded-md bg-surface-alt p-3 text-[14px]">{report.body}</p>
-        <p className="text-[13px] text-muted">The email is also in the client&apos;s inbox thread, so replies come back to Ops Hub.</p>
+        <p className="whitespace-pre-wrap rounded-md bg-surface-alt p-3 text-[14px]">
+          {report.body}
+        </p>
+        <p className="text-[13px] text-muted">
+          The email is also in the client&apos;s inbox thread, so replies come back to Ops Hub.
+        </p>
+        <ReportAttachments report={report} />
       </Card>
     );
   }
 
-  const recipients = (title: string, list: string[], set: (v: string[]) => void, other: string[]) => (
+  const recipients = (
+    title: string,
+    list: string[],
+    set: (v: string[]) => void,
+    other: string[],
+  ) => (
     <fieldset className="grid gap-2">
       <legend className="mb-1 text-[13px] font-medium">{title}</legend>
-      {report.recipients.length === 0 ? <p className="text-[13px] text-muted">This client has no contacts yet. Add one on the client page.</p> : null}
+      {report.recipients.length === 0 ? (
+        <p className="text-[13px] text-muted">
+          This client has no contacts yet. Add one on the client page.
+        </p>
+      ) : null}
       {report.recipients.map((c) => (
-        <label key={c.contactId} className={`flex items-center gap-2 text-[14px] ${!c.hasEmail || other.includes(c.contactId) ? 'text-muted' : ''}`}>
+        <label
+          key={c.contactId}
+          className={`flex items-center gap-2 text-[14px] ${!c.hasEmail || other.includes(c.contactId) ? 'text-muted' : ''}`}
+        >
           <Checkbox
             checked={list.includes(c.contactId)}
             disabled={!c.hasEmail || other.includes(c.contactId)}
@@ -125,49 +162,57 @@ export function ReportEditor({ report }: { report: RankingReportView }) {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-      <Card className="grid gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle>Email draft</CardTitle>
-          <div role="group" aria-label="Template" className="inline-flex rounded-md border border-border p-0.5">
-            {TEMPLATES.map((t) => (
-              <button
-                key={t.value}
-                type="button"
-                disabled={busy}
-                aria-pressed={variant === t.value}
-                onClick={() => template(t.value)}
-                className={`rounded px-3 py-1 text-[13px] font-medium ${variant === t.value ? 'bg-primary text-on-primary' : 'text-muted hover:text-ink'}`}
-              >
-                {t.label}
-              </button>
-            ))}
+      <div className="grid min-w-0 content-start gap-4">
+        <Card className="grid gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle>Email draft</CardTitle>
+            <div
+              role="group"
+              aria-label="Template"
+              className="inline-flex rounded-md border border-border p-0.5"
+            >
+              {TEMPLATES.map((t) => (
+                <button
+                  key={t.value}
+                  type="button"
+                  disabled={busy}
+                  aria-pressed={variant === t.value}
+                  onClick={() => template(t.value)}
+                  className={`rounded px-3 py-1 text-[13px] font-medium ${variant === t.value ? 'bg-primary text-on-primary' : 'text-muted hover:text-ink'}`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-        <Field label="Subject">
-          <Input
-            value={subject}
-            onChange={(e) => {
-              setSaved(false);
-              setSubject(e.target.value);
-            }}
-          />
-        </Field>
-        <Field label="Body">
-          <Textarea
-            rows={16}
-            value={body}
-            onChange={(e) => {
-              setSaved(false);
-              setBody(e.target.value);
-            }}
-          />
-        </Field>
-        {variant === 'GA' ? <p className="text-[13px] text-muted">Replace the [bracketed] numbers with the client&apos;s Google Analytics figures before sending.</p> : null}
-        <p className="text-[14px]">
-          <span className="text-muted">Attachment: </span>
-          {attachment}
-        </p>
-      </Card>
+          <Field label="Subject">
+            <Input
+              value={subject}
+              onChange={(e) => {
+                setSaved(false);
+                setSubject(e.target.value);
+              }}
+            />
+          </Field>
+          <Field label="Body">
+            <Textarea
+              rows={16}
+              value={body}
+              onChange={(e) => {
+                setSaved(false);
+                setBody(e.target.value);
+              }}
+            />
+          </Field>
+          {variant === 'GA' ? (
+            <p className="text-[13px] text-muted">
+              Replace the [bracketed] numbers with the client&apos;s Google Analytics figures before
+              sending.
+            </p>
+          ) : null}
+        </Card>
+        <ReportAttachments report={report} />
+      </div>
       <div className="grid content-start gap-4">
         <Card className="grid gap-4">
           {recipients('To', to, setTo, cc)}
@@ -177,11 +222,18 @@ export function ReportEditor({ report }: { report: RankingReportView }) {
           <Button variant="outline" disabled={busy || !dirty} onClick={save}>
             {saved && !dirty ? 'Saved' : 'Save draft'}
           </Button>
-          <Button disabled={busy || to.length === 0 || /\[[a-z ]+\]/i.test(body)} onClick={() => setConfirm(true)}>
+          <Button
+            disabled={busy || to.length === 0 || /\[[a-z ]+\]/i.test(body)}
+            onClick={() => setConfirm(true)}
+          >
             Approve and send
           </Button>
-          {to.length === 0 ? <p className="text-[12px] text-muted">Pick at least one contact to send to.</p> : null}
-          {/\[[a-z ]+\]/i.test(body) ? <p className="text-[12px] text-muted">Fill in the [bracketed] parts first.</p> : null}
+          {to.length === 0 ? (
+            <p className="text-[12px] text-muted">Pick at least one contact to send to.</p>
+          ) : null}
+          {/\[[a-z ]+\]/i.test(body) ? (
+            <p className="text-[12px] text-muted">Fill in the [bracketed] parts first.</p>
+          ) : null}
           {error && !confirm ? <p className="text-[13px] text-error">{error}</p> : null}
         </div>
       </div>
@@ -190,7 +242,9 @@ export function ReportEditor({ report }: { report: RankingReportView }) {
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>Approve and send</DialogTitle>
-            <DialogDescription>This email goes to the client now. It cannot be unsent.</DialogDescription>
+            <DialogDescription>
+              This email goes to the client now. It cannot be unsent.
+            </DialogDescription>
           </DialogHeader>
           <dl className="grid gap-2 text-[14px] sm:grid-cols-[110px_1fr]">
             <dt className="text-muted">Send to</dt>
@@ -199,10 +253,12 @@ export function ReportEditor({ report }: { report: RankingReportView }) {
             <dd>{cc.length ? cc.map(label).join(', ') : '-'}</dd>
             <dt className="text-muted">Subject</dt>
             <dd>{subject}</dd>
-            <dt className="text-muted">Attachment</dt>
-            <dd>{report.attachmentName}</dd>
+            <dt className="text-muted">Attached</dt>
+            <dd>{attached.length ? attached.join(', ') : 'Nothing'}</dd>
           </dl>
-          <p className="max-h-56 overflow-auto whitespace-pre-wrap rounded-md bg-surface-alt p-3 text-[13px]">{body}</p>
+          <p className="max-h-56 overflow-auto whitespace-pre-wrap rounded-md bg-surface-alt p-3 text-[13px]">
+            {body}
+          </p>
           {error ? <p className="text-[13px] text-error">{error}</p> : null}
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirm(false)} disabled={busy}>

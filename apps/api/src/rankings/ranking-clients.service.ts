@@ -11,6 +11,7 @@ import type { AuthedViewer } from '../common/request';
 import { PrismaService } from '../prisma/prisma.service';
 import type { IncomingFile } from '../projects/projects.service';
 import { RankingBaselineDto, RankingBaselineUploadedDto, RankingClientDto } from './rankings.dtos';
+import { historyView } from './ranking-reports.service';
 import { RankingsService } from './rankings.service';
 
 @Injectable()
@@ -20,11 +21,19 @@ export class RankingClientsService {
     private readonly rankings: RankingsService,
   ) {}
 
-  async list(v: AuthedViewer, scopes: Scope[], only?: { clientId: string; department: RankingDepartment }) {
+  async list(
+    v: AuthedViewer,
+    scopes: Scope[],
+    only?: { clientId: string; department: RankingDepartment },
+  ) {
     const mine = await this.rankings.departments(v, scopes);
     const departments = only ? mine.filter((d) => d === only.department) : mine;
     const clients = await this.prisma.client.findMany({
-      where: { status: 'ACTIVE', projects: { some: { department: { in: departments } } }, ...(only ? { id: only.clientId } : {}) },
+      where: {
+        status: 'ACTIVE',
+        projects: { some: { department: { in: departments } } },
+        ...(only ? { id: only.clientId } : {}),
+      },
       orderBy: { companyName: 'asc' },
       select: {
         id: true,
@@ -48,51 +57,82 @@ export class RankingClientsService {
       orderBy: [{ baselineOn: 'desc' }, { createdAt: 'desc' }],
       include: { _count: { select: { rows: true } } },
     });
-    const uploaders = await this.prisma.user.findMany({ where: { id: { in: [...new Set(baselines.map((b) => b.createdById))] } }, select: { id: true, name: true } });
+    const histories = await this.prisma.rankingConsolidated.findMany({
+      where: { clientId: { in: clients.map((c) => c.id) }, department: { in: departments } },
+    });
+    const uploaders = await this.prisma.user.findMany({
+      where: { id: { in: [...new Set(baselines.map((b) => b.createdById))] } },
+      select: { id: true, name: true },
+    });
     const rows = clients.flatMap((c) =>
-      [...new Set(c.projects.map((p) => p.department as RankingDepartment))].sort().map((department) => {
-        const s = c.rankingSettings.find((x) => x.department === department);
-        const r = runs.find((x) => x.clientId === c.id && x.department === department);
-        const b = baselines.find((x) => x.clientId === c.id && x.department === department);
-        return present(RankingClientDto, {
-          clientId: c.id,
-          clientName: c.companyName,
-          department,
-          website: c.website,
-          active: s?.active ?? true,
-          variant: (s?.variant ?? 'REGULAR') as ReportVariant,
-          contactIds: s?.contactIds ?? [],
-          ccContactIds: s?.ccContactIds ?? [],
-          notes: s?.notes ?? null,
-          lastRunOn: r?._max.checkedOn?.toISOString().slice(0, 10) ?? null,
-          runs: r?._count._all ?? 0,
-          recipients: c.contacts.map((x) => ({ contactId: x.id, label: x.label, hasEmail: x.emailEnc !== null })),
-          baseline: b
-            ? present(RankingBaselineDto, {
-                id: b.id,
-                baselineOn: b.baselineOn.toISOString().slice(0, 10),
-                sourceFilename: b.sourceFilename,
-                keywords: b._count.rows,
-                uploadedAt: b.createdAt.toISOString(),
-                uploadedByName: uploaders.find((u) => u.id === b.createdById)?.name ?? null,
-              })
-            : null,
-        });
-      }),
+      [...new Set(c.projects.map((p) => p.department as RankingDepartment))]
+        .sort()
+        .map((department) => {
+          const s = c.rankingSettings.find((x) => x.department === department);
+          const r = runs.find((x) => x.clientId === c.id && x.department === department);
+          const b = baselines.find((x) => x.clientId === c.id && x.department === department);
+          const h = histories.find((x) => x.clientId === c.id && x.department === department);
+          return present(RankingClientDto, {
+            clientId: c.id,
+            clientName: c.companyName,
+            department,
+            website: c.website,
+            active: s?.active ?? true,
+            variant: (s?.variant ?? 'REGULAR') as ReportVariant,
+            contactIds: s?.contactIds ?? [],
+            ccContactIds: s?.ccContactIds ?? [],
+            notes: s?.notes ?? null,
+            lastRunOn: r?._max.checkedOn?.toISOString().slice(0, 10) ?? null,
+            runs: r?._count._all ?? 0,
+            recipients: c.contacts.map((x) => ({
+              contactId: x.id,
+              label: x.label,
+              hasEmail: x.emailEnc !== null,
+            })),
+            baseline: b
+              ? present(RankingBaselineDto, {
+                  id: b.id,
+                  baselineOn: b.baselineOn.toISOString().slice(0, 10),
+                  sourceFilename: b.sourceFilename,
+                  keywords: b._count.rows,
+                  uploadedAt: b.createdAt.toISOString(),
+                  uploadedByName: uploaders.find((u) => u.id === b.createdById)?.name ?? null,
+                })
+              : null,
+            consolidated: s?.consolidated ?? false,
+            consolidatedHistory: h ? historyView(h) : null,
+          });
+        }),
     );
     return rows;
   }
 
-  async update(v: AuthedViewer, scopes: Scope[], clientId: string, input: UpdateRankingClientInput) {
+  async update(
+    v: AuthedViewer,
+    scopes: Scope[],
+    clientId: string,
+    input: UpdateRankingClientInput,
+  ) {
     const [row] = await this.list(v, scopes, { clientId, department: input.department });
     if (!row) throw Errors.notFound('Client');
     const to = [...new Set(input.contactIds)];
     const cc = [...new Set(input.ccContactIds)].filter((id) => !to.includes(id));
     const ids = [...to, ...cc];
-    if (ids.length && (await this.prisma.contact.count({ where: { id: { in: ids }, clientId } })) !== ids.length) {
+    if (
+      ids.length &&
+      (await this.prisma.contact.count({ where: { id: { in: ids }, clientId } })) !== ids.length
+    ) {
       throw Errors.validation("contactIds: must be this client's contacts");
     }
-    const data = { active: input.active, variant: input.variant, contactIds: to, ccContactIds: cc, notes: input.notes || null, updatedById: v.userId };
+    const data = {
+      active: input.active,
+      variant: input.variant,
+      contactIds: to,
+      ccContactIds: cc,
+      notes: input.notes || null,
+      ...(input.consolidated !== undefined ? { consolidated: input.consolidated } : {}),
+      updatedById: v.userId,
+    };
     await this.prisma.rankingClientSetting.upsert({
       where: { clientId_department: { clientId, department: input.department } },
       update: data,
@@ -102,7 +142,13 @@ export class RankingClientsService {
   }
 
   /** Upload previous ranking: reads the newest date column of an old report; runs then compare with it. */
-  async uploadBaseline(v: AuthedViewer, scopes: Scope[], clientId: string, department: RankingDepartment, file: IncomingFile | undefined) {
+  async uploadBaseline(
+    v: AuthedViewer,
+    scopes: Scope[],
+    clientId: string,
+    department: RankingDepartment,
+    file: IncomingFile | undefined,
+  ) {
     const [row] = await this.list(v, scopes, { clientId, department });
     if (!row) throw Errors.notFound('Client');
     if (!file) throw Errors.validation('file: add the previous ranking Excel (.xlsx)');
@@ -120,17 +166,30 @@ export class RankingClientsService {
         sourceFilename: file.originalname.slice(0, 200),
         baselineOn: new Date(`${parsed.baselineOn}T00:00:00.000Z`),
         createdById: v.userId,
-        rows: { create: parsed.rows.map((r) => ({ keyword: r.keyword.slice(0, 500), normalizedKeyword: normalizeKeyword(r.keyword).slice(0, 500), position: r.position, display: r.display })) },
+        rows: {
+          create: parsed.rows.map((r) => ({
+            keyword: r.keyword.slice(0, 500),
+            normalizedKeyword: normalizeKeyword(r.keyword).slice(0, 500),
+            position: r.position,
+            display: r.display,
+          })),
+        },
       },
     });
     const [client] = await this.list(v, scopes, { clientId, department });
-    return present(RankingBaselineUploadedDto, { client, dateLabel: parsed.dateLabel, dates: parsed.dates });
+    return present(RankingBaselineUploadedDto, {
+      client,
+      dateLabel: parsed.dateLabel,
+      dates: parsed.dates,
+    });
   }
 
   /** Removes an uploaded previous ranking; the one before it (or the first run) is used again. */
   async removeBaseline(v: AuthedViewer, scopes: Scope[], clientId: string, baselineId: string) {
     const mine = await this.rankings.departments(v, scopes);
-    const gone = await this.prisma.rankingBaseline.deleteMany({ where: { id: baselineId, clientId, department: { in: mine } } });
+    const gone = await this.prisma.rankingBaseline.deleteMany({
+      where: { id: baselineId, clientId, department: { in: mine } },
+    });
     if (!gone.count) throw Errors.notFound('Previous ranking');
   }
 }
