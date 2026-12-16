@@ -170,9 +170,18 @@ export class ContentService {
     if (before.kind === 'BLOG' && input.kind === undefined && input.qty !== undefined && input.qty !== 1) {
       throw Errors.validation('qty: a blog row is one blog; add more rows instead');
     }
+    // Pages have no steps: the row is Done when every page is.
+    const pageDone = before.kind !== 'BLOG' && (input.done !== undefined || input.qty !== undefined) ? Math.min(input.done ?? before.done, qty) : undefined;
+    let steps: Partial<Record<ContentStep, string>> | undefined;
+    if (pageDone !== undefined) {
+      steps = stepsOf(before.steps);
+      if (pageDone >= qty) steps.completed = steps.completed ?? new Date().toISOString();
+      else delete steps.completed;
+    }
     const r = await this.prisma.contentItem.update({
       where: { id },
       data: {
+        steps,
         section: input.section,
         kind: input.kind,
         client: input.clientId ? { connect: { id: input.clientId } } : undefined,
@@ -205,13 +214,12 @@ export class ContentService {
     return present(ContentItemDto, view(r));
   }
 
-  /** Pages: one more page done. The last one ticks Written and Done. */
+  /** Pages: one more page done. The last one marks the row Done. */
   async plusOne(id: string) {
     const before = await this.load(id);
     if (before.kind === 'BLOG') throw Errors.invalidState('Blogs are ticked by step');
     const done = Math.min(before.qty, before.done + 1);
     const steps = stepsOf(before.steps);
-    if (done > 0) steps.written = steps.written ?? new Date().toISOString();
     if (done === before.qty) steps.completed = steps.completed ?? new Date().toISOString();
     const r = await this.prisma.contentItem.update({ where: { id }, data: { done, steps }, include });
     return present(ContentItemDto, view(r));
@@ -248,7 +256,7 @@ export class ContentService {
   }
 }
 
-const STEP_NAMES: Record<ContentStep, string> = { written: 'Written', images: 'Images', approval: 'Approved', uploaded: 'Uploaded', indexed: 'Indexed', completed: 'Done' };
+const STEP_NAMES: Record<ContentStep, string> = { written: 'Written', images: 'Images', approval: 'Approved', uploaded: 'Uploaded', completed: 'Done' };
 
 /** The month as an Excel file, one sheet per tab, built from the rows as this viewer may see them. */
 export function contentWorkbook(month: string, items: ContentItemView[]) {

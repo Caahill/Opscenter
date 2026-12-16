@@ -29,13 +29,15 @@ export const CONTENT_KIND_LABELS: Record<ContentKind, string> = {
   CONTENT_CHANGES: 'Content changes',
 };
 
-/** The steps, in order. `label` is the pill; `next` is the button that ticks it; `title` the hover text. */
+/**
+ * A blog's steps, in order. `label` is the pill; `next` is the button that ticks it; `title` the hover text.
+ * No Index step (taken out by Vedika on 16 Dec 2026). Pages have no steps: a count and Done.
+ */
 export const CONTENT_STEPS = [
   { key: 'written', label: 'Written', next: 'Written', title: 'Blog Creation' },
   { key: 'images', label: 'Images', next: 'Images ready', title: 'Images for Blog' },
   { key: 'approval', label: 'Approval', next: 'Client approved', title: 'Client approval' },
   { key: 'uploaded', label: 'Upload', next: 'Uploaded', title: 'Uploading' },
-  { key: 'indexed', label: 'Index', next: 'Indexed', title: 'Indexing' },
   { key: 'completed', label: 'Done', next: 'Completed', title: 'Completed' },
 ] as const;
 export type ContentStep = (typeof CONTENT_STEPS)[number]['key'];

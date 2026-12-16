@@ -46,6 +46,7 @@ export function ContentForm({
   const [section, setSection] = useState<ContentSection>(item?.section ?? defaultSection);
   const [kind, setKind] = useState<ContentKind>(item?.kind ?? (defaultSection === 'PAGES' ? 'WEB_PAGES' : 'BLOG'));
   const [qty, setQty] = useState(String(item?.qty ?? 1));
+  const [done, setDone] = useState(String(item?.done ?? 0));
   const [writerId, setWriterId] = useState(item?.writerId ?? '');
   const [askedById, setAskedById] = useState(item?.askedById ?? askedBy ?? '');
   const [words, setWords] = useState(item?.words ?? '');
@@ -73,7 +74,7 @@ export function ContentForm({
       hold,
     };
     const ok = item
-      ? await run(() => send('PATCH', `/content/${item.id}`, { ...fields, clientId, ...(blogRow ? {} : { qty: Number(qty) }) }))
+      ? await run(() => send('PATCH', `/content/${item.id}`, { ...fields, clientId, ...(blogRow ? {} : { qty: Number(qty), done: Math.min(Number(done), Number(qty)) }) }))
       : await run(() => send('POST', '/content', { ...fields, month: view.month, clientId, qty: Number(qty) }));
     if (ok) onOpenChange(false);
   };
@@ -124,6 +125,11 @@ export function ContentForm({
           <Row label="How many">
             <Input aria-label="How many" type="number" min={1} max={200} value={blogRow ? '1' : qty} disabled={blogRow} onChange={(e) => setQty(e.target.value)} />
           </Row>
+          {item && !blogRow ? (
+            <Row label="Pages done">
+              <Input aria-label="Pages done" type="number" min={0} max={Number(qty) || 0} value={done} onChange={(e) => setDone(e.target.value)} />
+            </Row>
+          ) : null}
           <Row label="Writer">
             <NativeSelect aria-label="Writer" value={writerId} onChange={(e) => setWriterId(e.target.value)}>
               <option value="">No one yet</option>

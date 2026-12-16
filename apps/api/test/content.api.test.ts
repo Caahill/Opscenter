@@ -80,12 +80,24 @@ describe('content tracker: the month', () => {
     expect(pages).toMatchObject({ qty: 2, done: 0 });
     let r = (await post(WRITER, `/api/v1/content/${pages!.id}/plus`)).body as ContentItemView;
     expect(r.done).toBe(1);
-    expect(r.steps.completed).toBeUndefined();
+    // Pages have no steps: +1 only counts.
+    expect(r.steps).toEqual({});
     r = (await post(WRITER, `/api/v1/content/${pages!.id}/plus`)).body as ContentItemView;
     expect(r).toMatchObject({ done: 2 });
     expect(r.steps.completed).toEqual(expect.any(String));
     r = (await post(WRITER, `/api/v1/content/${pages!.id}/plus`)).body as ContentItemView;
     expect(r.done).toBe(2);
+    // Changing the done count in the form keeps Done in step.
+    r = (await patch(WRITER, `/api/v1/content/${pages!.id}`, { done: 1 })).body as ContentItemView;
+    expect(r.done).toBe(1);
+    expect(r.steps.completed).toBeUndefined();
+    r = (await patch(WRITER, `/api/v1/content/${pages!.id}`, { done: 2 })).body as ContentItemView;
+    expect(r.steps.completed).toEqual(expect.any(String));
+  });
+
+  it('has no Index step any more', async () => {
+    const [row] = (await post('ADMIN', '/api/v1/content', { month: '2030-09', clientId: demoId, section: 'SEO_PACKAGE', kind: 'BLOG', qty: 1 })).body as ContentItemView[];
+    expect((await post(WRITER, `/api/v1/content/${row!.id}/step`, { step: 'indexed', on: true })).status).toBe(400);
   });
 
   it('edits a row, puts it on hold and removes it', async () => {

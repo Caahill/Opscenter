@@ -21,14 +21,20 @@ import { ContentForm } from './content-form';
 import { dayMonth, doneUnits, isDone, isLate, monthName, nextStep, shiftMonth, shortMonth, stepInfo, tally, units, waitingDays } from './content-parts';
 
 type Quick = '' | 'wait' | 'hold' | 'late';
-const STAGES: Array<{ key: ContentStep | 'done'; label: string }> = [
+type Stage = ContentStep | 'done' | 'pending';
+const BLOG_STAGES: Array<{ key: Stage; label: string }> = [
   { key: 'written', label: 'To write' },
   { key: 'images', label: 'Images' },
   { key: 'approval', label: 'With client' },
   { key: 'uploaded', label: 'To upload' },
-  { key: 'indexed', label: 'Indexing' },
   { key: 'done', label: 'Completed' },
 ];
+// Pages have no steps (Vedika, 16 Dec 2026): only how many are left and how many are done.
+const PAGE_STAGES: Array<{ key: Stage; label: string }> = [
+  { key: 'pending', label: 'Pages to do' },
+  { key: 'done', label: 'Completed' },
+];
+const pageStatus = (r: ContentItemView) => (isDone(r) ? 'Completed' : r.done > 0 ? 'In progress' : 'Not started');
 
 function initials(name: string) {
   return name
@@ -43,16 +49,38 @@ function ItemLine({ r, label, today }: { r: ContentItemView; label: string; toda
   const { run, busy, error } = useAction();
   const next = nextStep(r);
   const wait = waitingDays(r);
+  if (r.kind !== 'BLOG') {
+    const status = pageStatus(r);
+    return (
+      <div className="grid gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="w-24 shrink-0 text-[13px] text-muted">{label}</span>
+          <span className="text-[14px] font-medium">
+            {r.done}/{r.qty} done
+          </span>
+          <span className="ml-auto flex shrink-0 items-center justify-end gap-2 md:w-44">
+            {!isDone(r) && !r.hold ? (
+              <Button size="sm" variant="tertiary" disabled={busy} title="One more page done" onClick={() => run(() => send('POST', `/content/${r.id}/plus`))}>
+                +1 done
+              </Button>
+            ) : null}
+            {r.hold ? <Chip tone="muted">On hold</Chip> : <Chip tone={status === 'Completed' ? 'success' : status === 'In progress' ? 'warning' : 'neutral'}>{status}</Chip>}
+          </span>
+        </div>
+        {isLate(r, today) ? <p className="text-[12px] text-error">Was due {dayMonth(r.dueDate!)}</p> : null}
+        {error ? (
+          <p className="text-[12px] text-error" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    );
+  }
   return (
     <div className="grid gap-1">
       <div className="flex flex-wrap items-center gap-2 md:flex-nowrap">
         <span className="w-24 shrink-0 text-[13px] text-muted">
           {label}
-          {r.kind !== 'BLOG' && r.qty > 1 ? (
-            <span className="ml-1 font-medium text-body">
-              {r.done}/{r.qty}
-            </span>
-          ) : null}
         </span>
         <span className="flex min-w-0 flex-wrap gap-1" role="group" aria-label="Steps">
           {CONTENT_STEPS.map((s) => {
@@ -79,11 +107,6 @@ function ItemLine({ r, label, today }: { r: ContentItemView; label: string; toda
           })}
         </span>
         <span className="ml-auto flex shrink-0 items-center justify-end gap-2 md:w-44">
-          {r.kind !== 'BLOG' && r.qty > 1 && !isDone(r) ? (
-            <Button size="sm" variant="ghost" disabled={busy} title="One more page done" onClick={() => run(() => send('POST', `/content/${r.id}/plus`))}>
-              +1
-            </Button>
-          ) : null}
           {r.hold ? (
             <Chip tone="muted">On hold</Chip>
           ) : next ? (
@@ -175,7 +198,7 @@ export function ContentTracker({ view, meId, today, askedByDefault }: { view: Co
   const [asker, setAsker] = useState('');
   const [q, setQ] = useState('');
   const [quick, setQuick] = useState<Quick>('');
-  const [stage, setStage] = useState<ContentStep | 'done' | ''>('');
+  const [stage, setStage] = useState<Stage | ''>('');
   const [adding, setAdding] = useState<ContentSection | null>(null);
   const [editing, setEditing] = useState<ContentItemView | null>(null);
   const { run, busy, error } = useAction();
@@ -191,7 +214,7 @@ export function ContentTracker({ view, meId, today, askedByDefault }: { view: Co
         (quick !== 'wait' || waitingDays(r) >= CONTENT_WAIT_DAYS) &&
         (quick !== 'hold' || r.hold) &&
         (quick !== 'late' || isLate(r, today)) &&
-        (!stage || (stage === 'done' ? isDone(r) : !r.hold && nextStep(r) === stage)),
+        (!stage || (stage === 'done' ? isDone(r) : stage === 'pending' ? !r.hold && !isDone(r) && r.kind !== 'BLOG' : !r.hold && r.kind === 'BLOG' && nextStep(r) === stage)),
     );
   };
 
@@ -199,8 +222,13 @@ export function ContentTracker({ view, meId, today, askedByDefault }: { view: Co
   const live = tabRows.filter((r) => !r.hold);
   const all = tally(view.items);
   const tabTally = tally(tabRows);
-  const stageCount = (k: ContentStep | 'done') =>
-    k === 'done' ? live.reduce((n, r) => n + doneUnits(r), 0) : live.filter((r) => nextStep(r) === k).reduce((n, r) => n + units(r) - doneUnits(r), 0);
+  const stages = tab === 'pages' ? PAGE_STAGES : BLOG_STAGES;
+  const stageCount = (k: Stage) =>
+    k === 'done'
+      ? live.reduce((n, r) => n + doneUnits(r), 0)
+      : k === 'pending'
+        ? live.filter((r) => r.kind !== 'BLOG').reduce((n, r) => n + units(r) - doneUnits(r), 0)
+        : live.filter((r) => r.kind === 'BLOG' && nextStep(r) === k).length;
   const waitLong = live.filter((r) => waitingDays(r) >= CONTENT_WAIT_DAYS).length;
   const late = tabRows.filter((r) => isLate(r, today)).length;
   const carry = filtered(base(inTab(view.carry)));
@@ -276,8 +304,8 @@ export function ContentTracker({ view, meId, today, askedByDefault }: { view: Co
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-        {STAGES.map((s) => (
+      <div className={cn('grid grid-cols-2 gap-2', tab === 'pages' ? 'sm:grid-cols-2' : 'sm:grid-cols-3 lg:grid-cols-5')}>
+        {stages.map((s) => (
           <button
             key={s.key}
             type="button"
