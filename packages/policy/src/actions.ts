@@ -5,8 +5,10 @@ import { EXTRA_ACCESS, type Department, type Role } from '@opshub/shared';
 /**
  * SEO_TEAMS: clients of the viewer's own SEO or Advanced SEO team only. A Team Leader or Member in
  * any other team holds nothing through it (PRD 6.4 ranking dashboard).
+ * SALES_TEAM: the Pre-Sales team only. Billing requests they raised themselves, on any active client
+ * (PRD 4.4 invoice requests). Dropped for a Team Leader or Member in any other team.
  */
-export const SCOPES = ['ALL', 'OWN_CLIENTS', 'OWN_TEAM', 'ASSIGNED', 'BILLING', 'PEOPLE', 'SEO_TEAMS'] as const;
+export const SCOPES = ['ALL', 'OWN_CLIENTS', 'OWN_TEAM', 'ASSIGNED', 'BILLING', 'PEOPLE', 'SEO_TEAMS', 'SALES_TEAM'] as const;
 export type Scope = (typeof SCOPES)[number];
 
 export const ACTIONS = [
@@ -155,6 +157,9 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'rankings.manage': 'SEO_TEAMS',
     'rankings.run': 'SEO_TEAMS',
     'content.tracker': 'SEO_TEAMS',
+    // Pre-Sales (the sales team) asks Accounts for invoices and approves them (PRD 4.4).
+    'billing.read': 'SALES_TEAM',
+    'billing.create': 'SALES_TEAM',
   },
   TEAM_MEMBER: {
     'user.read': 'ALL',
@@ -183,6 +188,8 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'rankings.manage': 'SEO_TEAMS',
     'rankings.run': 'SEO_TEAMS',
     'content.tracker': 'SEO_TEAMS',
+    'billing.read': 'SALES_TEAM',
+    'billing.create': 'SALES_TEAM',
   },
   ACCOUNTS: {
     'user.read': 'ALL',
@@ -233,6 +240,7 @@ export function scopesFor(roles: readonly Role[], action: Action, teamDepartment
     if (scope) out.add(scope);
   }
   if (teamDepartments && out.has('SEO_TEAMS') && seoDepartmentsOf(teamDepartments).length === 0) out.delete('SEO_TEAMS');
+  if (teamDepartments && out.has('SALES_TEAM') && !teamDepartments.includes('PRE_SALES')) out.delete('SALES_TEAM');
   // Access Admin gave this one person (only actions listed in EXTRA_ACCESS can be given this way).
   if (extraAccess?.includes(action) && (EXTRA_ACCESS as readonly string[]).includes(action)) out.add('ALL');
   return [...out];

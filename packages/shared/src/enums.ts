@@ -68,7 +68,8 @@ export type TriageState = (typeof TRIAGE_STATES)[number];
 export const BILLING_REASONS = values('ADDITIONAL_TASK', 'RENEWAL', 'NEW_PACKAGE');
 export type BillingReason = (typeof BILLING_REASONS)[number];
 
-export const BILLING_STATUSES = values('REQUESTED', 'INVOICED', 'PAID', 'CANCELLED');
+// AWAITING_APPROVAL: Accounts uploaded the invoice; the person who asked approves it before it is emailed.
+export const BILLING_STATUSES = values('REQUESTED', 'AWAITING_APPROVAL', 'INVOICED', 'PAID', 'CANCELLED');
 export type BillingStatus = (typeof BILLING_STATUSES)[number];
 
 export const CLIENT_STATUSES = values('ACTIVE', 'PAUSED', 'CHURNED');

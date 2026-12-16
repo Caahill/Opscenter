@@ -35,6 +35,12 @@ const REQUEST_FIELDS = {
   raisedById: 'billingRequest.raisedById',
   raisedByName: 'billingRequest.raisedByName',
   pmName: 'billingRequest.pmName',
+  invoiceFileName: 'billingRequest.invoiceFileName',
+  invoiceUploadedAt: 'billingRequest.invoiceUploadedAt',
+  invoiceUploadedByName: 'billingRequest.invoiceUploadedByName',
+  approvedAt: 'billingRequest.approvedAt',
+  approvedByName: 'billingRequest.approvedByName',
+  sentAt: 'billingRequest.sentAt',
   taskCount: 'billingRequest.taskCount',
   messageCount: 'billingRequest.messageCount',
   createdAt: 'billingRequest.createdAt',
@@ -72,6 +78,12 @@ function requestData(r: BillingRow, names: Map<string, string>) {
     raisedById: r.raisedById,
     raisedByName: names.get(r.raisedById) ?? null,
     pmName: names.get(r.client.pmId) ?? null,
+    invoiceFileName: r.invoiceFileName,
+    invoiceUploadedAt: r.invoiceUploadedAt,
+    invoiceUploadedByName: r.invoiceUploadedById ? (names.get(r.invoiceUploadedById) ?? null) : null,
+    approvedAt: r.approvedAt,
+    approvedByName: r.approvedById ? (names.get(r.approvedById) ?? null) : null,
+    sentAt: r.sentAt,
     taskCount: r.taskIds.length,
     messageCount: r._count.messages,
     createdAt: r.createdAt,
@@ -80,7 +92,7 @@ function requestData(r: BillingRow, names: Map<string, string>) {
 }
 
 export const presentBillingRequest = (r: BillingRow, names: Map<string, string>) =>
-  present(BillingRequestDto, requestData(r, names), { clientPmId: r.client.pmId, entityId: r.id });
+  present(BillingRequestDto, requestData(r, names), { clientPmId: r.client.pmId, requestedById: r.raisedById, entityId: r.id });
 
 export const BillingTaskDto = defineDto('BillingTask', {
   id: 'billingTask.id',
@@ -102,7 +114,7 @@ export function presentBillingDetail(
   names: Map<string, string>,
   parts: { tasks: Task[]; messages: BillingMessage[]; billingContact: Presentable | null; can: string[] },
 ) {
-  const ctx = { clientPmId: r.client.pmId, entityId: r.id };
+  const ctx = { clientPmId: r.client.pmId, requestedById: r.raisedById, entityId: r.id };
   return present(
     BillingRequestDetailDto,
     {
@@ -117,6 +129,9 @@ export function presentBillingDetail(
     ctx,
   );
 }
+
+/** Where someone may raise a billing request (PRD 4.4): client names and their projects' departments. */
+export const BillingOptionsDto = defineDto('BillingOptions', { clients: 'billingOptions.clients' });
 
 export const RenewalDto = defineDto('Renewal', {
   projectId: 'renewal.projectId',

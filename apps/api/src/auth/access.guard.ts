@@ -17,7 +17,7 @@ export class AccessGuard implements CanActivate {
     private readonly prisma: PrismaService,
   ) {}
 
-  /** Departments of the teams a viewer belongs to or leads; only looked up for SEO_TEAMS grants. */
+  /** Departments of the teams a viewer belongs to or leads; only looked up for SEO_TEAMS and SALES_TEAM grants. */
   private async teamDepartments(userId: string, teamId: string | null): Promise<Department[]> {
     const teams = await this.prisma.team.findMany({
       where: { OR: [{ leaderId: userId }, ...(teamId ? [{ id: teamId }] : [])] },
@@ -43,7 +43,7 @@ export class AccessGuard implements CanActivate {
 
     const extra = resolved.viewer.extraAccess;
     let held = scopesFor(resolved.viewer.roles, rule.action, undefined, extra);
-    if (held.includes('SEO_TEAMS')) {
+    if (held.includes('SEO_TEAMS') || held.includes('SALES_TEAM')) {
       held = scopesFor(resolved.viewer.roles, rule.action, await this.teamDepartments(resolved.viewer.userId, resolved.viewer.teamId), extra);
     }
     const granted = rule.scopes === 'ANY' ? held : held.filter((s) => rule.scopes.includes(s));

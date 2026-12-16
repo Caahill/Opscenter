@@ -65,7 +65,7 @@ const GROUPS: NavGroup[] = [
       { href: '/rankings', label: 'Rankings', icon: 'rank', needs: 'rankings.read' },
       { href: '/content', label: 'Content Tracker', icon: 'log', needs: 'content.tracker' },
       { href: '/inbox', label: 'Inbox', icon: 'inbox', needs: 'inbox.read' },
-      { href: '/billing', label: 'Billing', icon: 'billing', needs: 'renewal.read' },
+      { href: '/billing', label: 'Billing', icon: 'billing', needs: 'billing.read' },
       { href: '/search', label: 'Search', icon: 'search', needs: 'client.read' },
     ],
   },

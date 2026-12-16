@@ -106,6 +106,8 @@ enum BillingReason {
 
 enum BillingStatus {
   REQUESTED
+  /// Accounts uploaded the invoice; the person who asked approves it before it is emailed.
+  AWAITING_APPROVAL
   INVOICED
   PAID
   CANCELLED
@@ -470,28 +472,38 @@ model Communication {
 }
 
 model BillingRequest {
-  id           String           @id @default(cuid())
-  clientId     String
-  client       Client           @relation(fields: [clientId], references: [id])
-  projectId    String
-  project      Project          @relation(fields: [projectId], references: [id])
-  reason       BillingReason
-  description  String
-  amount       Decimal // visible to the client's PM, Admin and Accounts
-  currency     String           @default("INR")
-  status       BillingStatus    @default(REQUESTED)
-  invoiceNo    String?
-  invoicedAt   DateTime?
-  paidAt       DateTime?
-  cancelledAt  DateTime?
-  cancelReason String?
-  raisedById   String
-  taskIds      String[]
+  id                  String           @id @default(cuid())
+  clientId            String
+  client              Client           @relation(fields: [clientId], references: [id])
+  projectId           String
+  project             Project          @relation(fields: [projectId], references: [id])
+  reason              BillingReason
+  description         String
+  amount              Decimal // visible to the client's PM, Admin and Accounts
+  currency            String           @default("INR")
+  status              BillingStatus    @default(REQUESTED)
+  invoiceNo           String?
+  invoicedAt          DateTime?
+  paidAt              DateTime?
+  cancelledAt         DateTime?
+  cancelReason        String?
+  raisedById          String
+  /// Invoice PDF (storage key), uploaded by Accounts and approved by the person who asked.
+  invoiceFileKey      String?
+  invoiceFileName     String?
+  invoiceUploadedById String?
+  invoiceUploadedAt   DateTime?
+  approvedById        String?
+  approvedAt          DateTime?
+  /// Emailed to the client's billing contact; the Communication row of that email.
+  sentAt              DateTime?
+  communicationId     String?
+  taskIds             String[]
   /// RENEWAL only: projectId and the end date being renewed, so a term is billed once.
-  renewalKey   String?          @unique
-  messages     BillingMessage[]
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @default(now()) @updatedAt
+  renewalKey          String?          @unique
+  messages            BillingMessage[]
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @default(now()) @updatedAt
 
   @@index([status, createdAt])
   @@index([clientId])

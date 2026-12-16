@@ -798,8 +798,12 @@ As built (Phase 1C), in `packages/shared/src/capacity.ts`:
 
 ```mermaid
 stateDiagram-v2
-    [*] --> REQUESTED: PM raises (manual, billable task, renewal)
-    REQUESTED --> INVOICED: Accounts adds invoice no.
+    [*] --> REQUESTED: PM or Pre-Sales raises (manual, billable task, renewal)
+    REQUESTED --> AWAITING_APPROVAL: Accounts uploads invoice PDF
+    AWAITING_APPROVAL --> REQUESTED: whoever asked sends it back
+    AWAITING_APPROVAL --> INVOICED: whoever asked approves (emailed)
+    AWAITING_APPROVAL --> CANCELLED: Accounts
+    REQUESTED --> INVOICED: Accounts adds invoice no. (no email)
     INVOICED --> PAID: Accounts marks paid
     REQUESTED --> CANCELLED: PM or Accounts
     INVOICED --> CANCELLED: Accounts (credit note)
@@ -827,6 +831,14 @@ As built (Phase 1E):
   - Its `renewalKey` (project and term end) is unique, so a term is renewed once.
   - A new `BillingMessage` table holds request messages, scrubbed with `maskBody`.
 - **Field policy.** `billingRequest.*` and `billingMessage.*` are full for Admin, the client's PM and Accounts, none for others; `billingRequest.amount` keeps its 5.3 row. No billing DTO has the project value.
+- **Invoice approval (PRD 4.4, migration `invoice_approval`).**
+  - Status `AWAITING_APPROVAL`; columns `invoiceFileKey`, `invoiceFileName`, `invoiceUploadedById`, `invoiceUploadedAt`, `approvedById`, `approvedAt`, `sentAt`, `communicationId` (additive).
+  - `GET /billing-requests/options` (`billing.create`): active clients with their projects (Pre-Sales every active client, PM their own).
+  - `POST /billing-requests/:id/invoice` (`billing.update`, Accounts or Admin; multipart `file` plus `invoiceNo`, `invoicedAt`): the file must start with `%PDF-`; stored under `billing/<id>/`; the requester is notified. A corrected PDF may replace it while waiting.
+  - `GET /billing-requests/:id/invoice` (`billing.read`, same row scope): the PDF.
+  - `POST /billing-requests/:id/approve` and `POST /billing-requests/:id/changes` (`billing.read`; only `raisedById` or Admin): approve claims the row (`approvedAt` null to set) so it sends once, then `SendService.deliver` emails the PDF to the client's `BILLING` contacts by contact id from the shared mailbox (`checkedBy: 'billing-approval'` skips only the role check on messaging the client); a failed send clears the approval. Changes moves it back to Requested and posts the note on the thread.
+  - Scope `SALES_TEAM`: Team Leader and Member on the Pre-Sales team get `billing.read` and `billing.create`, dropped on any other team. `billingWhere` gives them rows they raised; PMs also see rows they raised.
+  - Field policy: `RecordContext.requestedById`; whoever raised a request is treated as the client's PM for that request only, so they see its amount and invoice fields.
 - **`renewal.alerts`** lives in `packages/db` and runs in the worker at 09:00 IST. It works on the term end (renewal date, else end date), alerts at 30 and 7 days with catch-up, and keys each alert per person, project, term and stage.
 
 ---

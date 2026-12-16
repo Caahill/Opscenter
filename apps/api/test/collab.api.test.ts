@@ -391,7 +391,7 @@ describe('PRD 6.1 / 6.2 role dashboards', () => {
   it('Accounts sees billing totals by status, never project values', async () => {
     const res = await req('get', AS.ACCOUNTS, '/api/v1/dashboards/accounts');
     expect(res.status).toBe(200);
-    expect(res.body.byStatus.map((s: { status: string }) => s.status)).toEqual(['REQUESTED', 'INVOICED', 'PAID', 'CANCELLED']);
+    expect(res.body.byStatus.map((s: { status: string }) => s.status)).toEqual(['REQUESTED', 'AWAITING_APPROVAL', 'INVOICED', 'PAID', 'CANCELLED']);
     expect(JSON.stringify(res.body)).not.toMatch(/"value"|contractValue/);
   });
 

@@ -190,6 +190,7 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
   { route: '/api/v1/billing-requests' },
   { route: '/api/v1/billing-requests', url: async (c) => `/api/v1/billing-requests?clientId=${await demoClient(c)}` },
   { route: '/api/v1/billing-requests/:id', url: async (c) => `/api/v1/billing-requests/${await demoBilling(c)}` },
+  { route: '/api/v1/billing-requests/options' },
   { route: '/api/v1/renewals' },
   { route: '/api/v1/renewals', url: async () => '/api/v1/renewals?within=365' },
 
@@ -209,6 +210,7 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
 
 /** GET routes that cannot return client data as JSON, with the reason. */
 export const MASKING_EXEMPT: Record<string, string> = {
+  '/api/v1/billing-requests/:id/invoice': 'invoice PDF download; same row scope as /billing-requests/:id (invoice.api.test)',
   '/healthz': 'static status',
   '/api/v1/auth/google': 'redirect to Google',
   '/api/v1/auth/callback': 'redirect after sign-in',

@@ -71,14 +71,18 @@ export class SendService {
     return present(SendResultDto, { message: (await this.messages.present(v, [row]))[0]! });
   }
 
-  /** Sends with every rule of send() and returns the new message id (used by ranking reports, PRD 6.4). */
-  async deliver(v: AuthedViewer, scopes: Scope[], input: SendMessageInput, files: IncomingFile[] = []): Promise<string> {
+  /**
+   * Sends with every rule of send() and returns the new message id (used by ranking reports, PRD 6.4).
+   * `checkedBy` names a caller that already decided this person may send this one message (an approved
+   * invoice to the client's billing contact, PRD 4.4); it skips only the role check on messaging the client.
+   */
+  async deliver(v: AuthedViewer, scopes: Scope[], input: SendMessageInput, files: IncomingFile[] = [], checkedBy?: 'billing-approval'): Promise<string> {
     const original = input.replyToId ? await this.scopes.requireCommunication(v, scopesFor(v.roles, 'inbox.read'), input.replyToId) : null;
     if (original && !original.clientId) throw Errors.invalidState('Link this message to a client before replying');
     const clientId = original?.clientId ?? input.clientId!;
     const client = await this.prisma.client.findUnique({ where: { id: clientId } });
     if (!client) throw Errors.notFound('Client');
-    await this.assertMaySend(v, scopes, client.id, original);
+    if (checkedBy !== 'billing-approval') await this.assertMaySend(v, scopes, client.id, original);
     const full = v.roles.includes('ADMIN') || client.pmId === v.userId;
     if (input.addresses.length && !full) throw Errors.forbidden("Choose recipients from the client's contacts");
 

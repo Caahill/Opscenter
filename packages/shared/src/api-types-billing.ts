@@ -38,6 +38,14 @@ export interface BillingRequestView {
   raisedById: string;
   raisedByName: string | null;
   pmName: string | null;
+  /** The invoice PDF Accounts uploaded, waiting for or past the requester's approval. */
+  invoiceFileName: string | null;
+  invoiceUploadedAt: string | null;
+  invoiceUploadedByName: string | null;
+  approvedAt: string | null;
+  approvedByName: string | null;
+  /** When the invoice was emailed to the client's billing contact. */
+  sentAt: string | null;
   taskCount: number;
   messageCount: number;
   createdAt: string;
@@ -49,8 +57,16 @@ export interface BillingRequestDetailView extends BillingRequestView {
   messages: BillingMessageView[];
   /** The client's billing contact (Accounts sees it in full; PRD OQ4 default). */
   billingContact: ContactView | null;
-  /** What the viewer may do: PROCESS (Accounts, Admin), EDIT and CANCEL (the client's PM while Requested). */
+  /**
+   * What the viewer may do: PROCESS and UPLOAD (Accounts, Admin); APPROVE (the person who asked, or Admin,
+   * while it waits for approval); EDIT and CANCEL (the person who asked or the client's PM, while Requested).
+   */
   can: string[];
+}
+
+/** Clients and projects someone may raise a billing request on (Pre-Sales: every active client). */
+export interface BillingOptionsView {
+  clients: Array<{ id: string; name: string; projects: Array<{ id: string; department: Department; packageName: string | null }> }>;
 }
 
 export interface RenewalView {

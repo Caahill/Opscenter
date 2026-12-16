@@ -1,4 +1,4 @@
-import { BILLING_REASON_LABELS, BILLING_STATUS_LABELS, BILLING_STATUSES, DEPARTMENT_LABELS, type BillingRequestView, type BillingStatus, type MeView, type RenewalView } from '@opshub/shared';
+import { BILLING_REASON_LABELS, BILLING_STATUS_LABELS, BILLING_STATUSES, DEPARTMENT_LABELS, type BillingOptionsView, type BillingRequestView, type BillingStatus, type MeView, type RenewalView } from '@opshub/shared';
 import { Card, Chip, EmptyState, Masked, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -6,8 +6,9 @@ import { api } from '@/lib/api';
 import { AutoRefresh } from '@/components/auto-refresh';
 import { formatDate, formatMoney, plural } from '@/lib/format';
 import { RenewalActions } from './renewal-actions';
+import { RequestInvoice } from './request-invoice';
 
-const TONE: Record<BillingStatus, 'accent' | 'warning' | 'success' | 'muted'> = { REQUESTED: 'warning', INVOICED: 'accent', PAID: 'success', CANCELLED: 'muted' };
+const TONE: Record<BillingStatus, 'accent' | 'warning' | 'success' | 'muted'> = { REQUESTED: 'warning', AWAITING_APPROVAL: 'warning', INVOICED: 'accent', PAID: 'success', CANCELLED: 'muted' };
 
 /** PRD 4.4 Accounts workspace (and the PM's own requests): billing requests by status, and renewals due. */
 export default async function BillingPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
@@ -17,16 +18,23 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const tab = raw === 'renewals' || (BILLING_STATUSES as readonly string[]).includes(raw ?? '') ? raw! : 'REQUESTED';
   const [requests, renewals] = await Promise.all([
     tab !== 'renewals' ? api<BillingRequestView[]>(`/billing-requests?status=${tab}`) : Promise.resolve([] as BillingRequestView[]),
-    tab === 'renewals' ? api<RenewalView[]>('/renewals') : Promise.resolve([] as RenewalView[]),
+    tab === 'renewals' && me.permissions.includes('renewal.read') ? api<RenewalView[]>('/renewals') : Promise.resolve([] as RenewalView[]),
   ]);
   const accounts = me.roles.includes('ACCOUNTS');
+  const canAsk = me.permissions.includes('billing.create');
+  const options = canAsk ? await api<BillingOptionsView>('/billing-requests/options') : null;
 
   return (
     <>
       <AutoRefresh seconds={60} />
       <PageHeader
         title="Billing"
-        description={accounts ? 'Billing requests from PMs, by status. Record invoice numbers and payments, and message the PM on any request.' : 'Billing requests for your clients, and retainers coming up for renewal.'}
+        description={
+          accounts
+            ? 'Invoice requests from Sales and PMs, by status. Upload the invoice for approval, record payments, and message whoever asked.'
+            : 'Invoices you asked for. Accounts makes the invoice, you approve it, then it is emailed to the client.'
+        }
+        actions={options ? <RequestInvoice options={options} /> : undefined}
       />
       <nav className="mb-4 flex flex-wrap gap-2" aria-label="Billing views">
         {BILLING_STATUSES.map((s) => (
@@ -34,9 +42,11 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             <Chip tone={tab === s ? 'accent' : 'neutral'}>{BILLING_STATUS_LABELS[s]}</Chip>
           </Link>
         ))}
-        <Link href="/billing?tab=renewals">
-          <Chip tone={tab === 'renewals' ? 'accent' : 'neutral'}>Renewals due</Chip>
-        </Link>
+        {me.permissions.includes('renewal.read') ? (
+          <Link href="/billing?tab=renewals">
+            <Chip tone={tab === 'renewals' ? 'accent' : 'neutral'}>Renewals due</Chip>
+          </Link>
+        ) : null}
       </nav>
 
       {tab === 'renewals' ? (

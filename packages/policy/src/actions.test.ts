@@ -47,7 +47,17 @@ describe('billing (PRD access matrix: billing requests)', () => {
     expect(scopesFor(['PM'], 'billing.create')).toEqual(['OWN_CLIENTS']);
     expect(scopesFor(['ACCOUNTS'], 'billing.create')).toEqual([]);
     expect(scopesFor(['ACCOUNTS'], 'billing.update')).toEqual(['BILLING']);
-    for (const role of ['TEAM_LEADER', 'TEAM_MEMBER', 'HR'] as const) expect(scopesFor([role], 'billing.read')).toEqual([]);
+    for (const role of ['TEAM_LEADER', 'TEAM_MEMBER'] as const) expect(scopesFor([role], 'billing.read', ['SEO'])).toEqual([]);
+    expect(scopesFor(['HR'], 'billing.read')).toEqual([]);
+  });
+
+  it('Pre-Sales asks for invoices on their own requests; no other team does (PRD 4.4)', () => {
+    for (const role of ['TEAM_LEADER', 'TEAM_MEMBER'] as const) {
+      expect(scopesFor([role], 'billing.create', ['PRE_SALES'])).toEqual(['SALES_TEAM']);
+      expect(scopesFor([role], 'billing.read', ['PRE_SALES'])).toEqual(['SALES_TEAM']);
+      expect(scopesFor([role], 'billing.update', ['PRE_SALES'])).toEqual([]);
+      expect(scopesFor([role], 'billing.create', ['CONTENT', 'WEB_DEV'])).toEqual([]);
+    }
   });
 });
 
