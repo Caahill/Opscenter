@@ -144,6 +144,18 @@ describe('rankings.read (PRD 6.4)', () => {
     expect(scopesFor(['TEAM_MEMBER'], 'rankings.run', ['WEB_DEV'])).toEqual([]);
     expect(scopesFor(['ACCOUNTS'], 'rankings.run')).toEqual([]);
     expect(scopesFor(['ADMIN'], 'rankings.status')).toEqual(['ALL']);
+  });
+
+  it('Content Tracker: SEO teams by role, anyone else only when Admin gives it to them', () => {
+    expect(scopesFor(['ADMIN'], 'content.tracker')).toEqual(['ALL']);
+    expect(scopesFor(['TEAM_MEMBER'], 'content.tracker', ['ADVANCED_SEO'])).toEqual(['SEO_TEAMS']);
+    expect(scopesFor(['TEAM_MEMBER'], 'content.tracker', ['CONTENT'])).toEqual([]);
+    expect(scopesFor(['TEAM_MEMBER'], 'content.tracker', ['CONTENT'], ['content.tracker'])).toEqual(['ALL']);
+    expect(scopesFor(['PM'], 'content.tracker', [], ['content.tracker'])).toEqual(['ALL']);
+    for (const role of ['PM', 'ACCOUNTS', 'HR'] as const) expect(scopesFor([role], 'content.tracker', ['SEO']), role).toEqual([]);
+    // Only actions in EXTRA_ACCESS can be given to a person.
+    expect(scopesFor(['TEAM_MEMBER'], 'billing.read', [], ['billing.read'])).toEqual([]);
+    expect(permissionsFor(['HR'], [], ['content.tracker'])).toContain('content.tracker');
     for (const role of ['PM', 'TEAM_LEADER', 'TEAM_MEMBER', 'ACCOUNTS', 'HR'] as const) expect(scopesFor([role], 'rankings.status', ['SEO']), role).toEqual([]);
   });
 });

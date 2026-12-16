@@ -41,9 +41,10 @@ export class AccessGuard implements CanActivate {
     req.sessionId = resolved.sessionId;
     if (rule.kind === 'authenticated') return true;
 
-    let held = scopesFor(resolved.viewer.roles, rule.action);
+    const extra = resolved.viewer.extraAccess;
+    let held = scopesFor(resolved.viewer.roles, rule.action, undefined, extra);
     if (held.includes('SEO_TEAMS')) {
-      held = scopesFor(resolved.viewer.roles, rule.action, await this.teamDepartments(resolved.viewer.userId, resolved.viewer.teamId));
+      held = scopesFor(resolved.viewer.roles, rule.action, await this.teamDepartments(resolved.viewer.userId, resolved.viewer.teamId), extra);
     }
     const granted = rule.scopes === 'ANY' ? held : held.filter((s) => rule.scopes.includes(s));
     if (granted.length === 0) throw Errors.forbidden();

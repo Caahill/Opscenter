@@ -1,5 +1,5 @@
 'use client';
-import { ROLE_LABELS, ROLES, type Role, type TeamView, type UserView } from '@opshub/shared';
+import { EXTRA_ACCESS, EXTRA_ACCESS_LABELS, ROLE_LABELS, ROLES, type ExtraAccess, type Role, type TeamView, type UserView } from '@opshub/shared';
 import { Button, Card, Chip, Input, Label, NativeSelect } from '@opshub/ui';
 import { useState, type FormEvent } from 'react';
 import { send, useAction } from '@/lib/client';
@@ -77,10 +77,11 @@ function UserRow({ user, teams, isMe }: { user: UserView; teams: TeamView[]; isM
   const [roles, setRoles] = useState<Role[]>(user.roles);
   const [teamId, setTeamId] = useState(user.teamId ?? '');
   const [capacity, setCapacity] = useState(user.weeklyCapacityH);
+  const [extra, setExtra] = useState<string[]>(user.extraAccess);
   const team = teams.find((t) => t.id === user.teamId);
 
   const save = () =>
-    run(() => send('PATCH', `/users/${user.id}`, { roles, teamId: teamId || null, weeklyCapacityH: Number(capacity) })).then(
+    run(() => send('PATCH', `/users/${user.id}`, { roles, teamId: teamId || null, weeklyCapacityH: Number(capacity), extraAccess: extra })).then(
       (ok) => ok && setEditing(false),
     );
 
@@ -101,6 +102,11 @@ function UserRow({ user, teams, isMe }: { user: UserView; teams: TeamView[]; isM
           ))}
           {team ? <Chip>{team.name}</Chip> : null}
           <Chip tone="muted">{user.weeklyCapacityH} h/wk</Chip>
+          {user.extraAccess.map((a) => (
+            <Chip key={a} tone="success">
+              {EXTRA_ACCESS_LABELS[a as ExtraAccess] ?? a}
+            </Chip>
+          ))}
           {user.active ? null : <Chip tone="warning">Deactivated</Chip>}
           <Button variant="tertiary" onClick={() => setEditing((v) => !v)}>
             {editing ? 'Close' : 'Edit'}
@@ -131,6 +137,21 @@ function UserRow({ user, teams, isMe }: { user: UserView; teams: TeamView[]; isM
           <Button disabled={busy || roles.length === 0} onClick={save}>
             Save
           </Button>
+          <fieldset className="flex flex-wrap items-center gap-4 md:col-span-4">
+            <legend className="sr-only">Extra access</legend>
+            <span className="text-[13px] text-muted">Extra access:</span>
+            {EXTRA_ACCESS.map((a) => (
+              <label key={a} className="flex items-center gap-2 text-[14px]">
+                <input
+                  type="checkbox"
+                  checked={extra.includes(a)}
+                  onChange={(e) => setExtra((xs) => (e.target.checked ? [...xs, a] : xs.filter((x) => x !== a)))}
+                />
+                {EXTRA_ACCESS_LABELS[a]}
+              </label>
+            ))}
+            <span className="text-[13px] text-muted">The SEO and Advanced SEO teams have the Content Tracker already.</span>
+          </fieldset>
         </div>
       ) : null}
       {error ? <p className="mt-2 text-[14px] text-error">{error}</p> : null}

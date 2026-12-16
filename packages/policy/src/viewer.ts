@@ -5,6 +5,8 @@ export interface Viewer {
   userId: string;
   roles: readonly Role[];
   teamId: string | null;
+  /** Access Admin gave this person on top of their roles (EXTRA_ACCESS). */
+  extraAccess?: readonly string[];
 }
 
 /** Facts about the record that change what a viewer may see. */

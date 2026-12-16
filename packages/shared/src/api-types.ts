@@ -23,6 +23,8 @@ export interface UserView {
   location: string;
   active: boolean;
   createdAt: string;
+  /** Access given by Admin on top of the roles, e.g. 'content.tracker'. */
+  extraAccess: string[];
 }
 
 export interface MeView extends UserView {

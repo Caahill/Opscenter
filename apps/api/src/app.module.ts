@@ -63,6 +63,8 @@ import { PrismaModule } from './prisma/prisma.service';
 import { TeamsController, TeamsService } from './teams/teams.controller';
 import { UsersController } from './users/users.controller';
 import { UsersService } from './users/users.service';
+import { ContentController } from './content/content.controller';
+import { ContentService } from './content/content.service';
 import { PlanController } from './plan/plan.controller';
 import { PlanService } from './plan/plan.service';
 import { NudgeController } from './worklog/nudge.controller';
@@ -109,6 +111,7 @@ export class AppModule {
         DashboardsController,
         WorkLogController,
         PlanController,
+        ContentController,
         TeamDashController,
         RankingsController,
         NudgeController,
@@ -156,6 +159,7 @@ export class AppModule {
         PlanService,
         TeamDashService,
         RankingsService,
+        ContentService,
         RankingReportsService,
         RankingSlotsService,
         RankingClientsService,

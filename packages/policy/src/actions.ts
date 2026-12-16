@@ -1,6 +1,6 @@
 // Action checks (TechSpec 5.1): which role may do what, and at which scope (5.2).
 // Add actions here as each phase introduces routes; never grant from anywhere else.
-import type { Department, Role } from '@opshub/shared';
+import { EXTRA_ACCESS, type Department, type Role } from '@opshub/shared';
 
 /**
  * SEO_TEAMS: clients of the viewer's own SEO or Advanced SEO team only. A Team Leader or Member in
@@ -67,6 +67,9 @@ export const ACTIONS = [
   'rankings.run',
   // Rankings Status (PRD 6.4): DataForSEO and SERP Console modes, the run queue and failures. Admin only.
   'rankings.status',
+  // Content Tracker (PRD 1.5, from Loop): monthly blog and page requests from SEO and Advanced SEO to the
+  // Content team. SEO teams by role; anyone else only when Admin gives it to them (EXTRA_ACCESS).
+  'content.tracker',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -151,6 +154,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'rankings.book': 'SEO_TEAMS',
     'rankings.manage': 'SEO_TEAMS',
     'rankings.run': 'SEO_TEAMS',
+    'content.tracker': 'SEO_TEAMS',
   },
   TEAM_MEMBER: {
     'user.read': 'ALL',
@@ -178,6 +182,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'rankings.book': 'SEO_TEAMS',
     'rankings.manage': 'SEO_TEAMS',
     'rankings.run': 'SEO_TEAMS',
+    'content.tracker': 'SEO_TEAMS',
   },
   ACCOUNTS: {
     'user.read': 'ALL',
@@ -221,16 +226,18 @@ export function seoDepartmentsOf(teamDepartments: readonly Department[]): Depart
  * Pass the departments of the viewer's teams to drop SEO_TEAMS when none of them is an SEO team;
  * without them SEO_TEAMS is kept and the service narrows it in SQL.
  */
-export function scopesFor(roles: readonly Role[], action: Action, teamDepartments?: readonly Department[]): Scope[] {
+export function scopesFor(roles: readonly Role[], action: Action, teamDepartments?: readonly Department[], extraAccess?: readonly string[]): Scope[] {
   const out = new Set<Scope>();
   for (const role of roles) {
     const scope = ROLE_GRANTS[role]?.[action];
     if (scope) out.add(scope);
   }
   if (teamDepartments && out.has('SEO_TEAMS') && seoDepartmentsOf(teamDepartments).length === 0) out.delete('SEO_TEAMS');
+  // Access Admin gave this one person (only actions listed in EXTRA_ACCESS can be given this way).
+  if (extraAccess?.includes(action) && (EXTRA_ACCESS as readonly string[]).includes(action)) out.add('ALL');
   return [...out];
 }
 
-export function permissionsFor(roles: readonly Role[], teamDepartments?: readonly Department[]): Action[] {
-  return ACTIONS.filter((a) => scopesFor(roles, a, teamDepartments).length > 0);
+export function permissionsFor(roles: readonly Role[], teamDepartments?: readonly Department[], extraAccess?: readonly string[]): Action[] {
+  return ACTIONS.filter((a) => scopesFor(roles, a, teamDepartments, extraAccess).length > 0);
 }

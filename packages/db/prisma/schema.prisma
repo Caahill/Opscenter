@@ -137,6 +137,8 @@ model User {
   timezone        String         @default("Asia/Kolkata")
   location        String         @default("IN") // office holidays apply by location (TechSpec 9.1)
   active          Boolean        @default(true)
+  // Access Admin gave this person on top of their roles (EXTRA_ACCESS in packages/shared), e.g. content.tracker.
+  extraAccess     String[]       @default([])
   createdAt       DateTime       @default(now())
   sessions        Session[]
   assignedTasks   Task[]         @relation("TaskAssignee")
@@ -144,6 +146,8 @@ model User {
   workLogs        WorkLog[]
   planItems       PlanItem[]
   notifications   Notification[]
+  contentWriting  ContentItem[]  @relation("ContentWriter")
+  contentAsked    ContentItem[]  @relation("ContentAskedBy")
 }
 
 // Server-side sessions: deactivation and the 12 h idle timeout take effect on the next request.
@@ -192,6 +196,7 @@ model Client {
   rankingSettings  RankingClientSetting[]
   rankingRuns      RankingRun[]
   rankingBaselines RankingBaseline[]
+  contentItems     ContentItem[]
 
   @@index([pmId])
 }
@@ -996,4 +1001,65 @@ model RankingBaselineRow {
   display           String?
 
   @@unique([baselineId, normalizedKeyword])
+}
+
+// Content Tracker (PRD 1.5, from Loop): each client's blogs and pages for a month, asked for by the SEO and
+// Advanced SEO teams and written by the Content team. A blog is one row; pages are one row with a count.
+enum ContentSection {
+  SEO_PACKAGE
+  SEO_NON_PACKAGE
+  ADV_PACKAGE
+  ADV_NON_PACKAGE
+  PAGES
+  STOPPED
+}
+
+enum ContentKind {
+  BLOG
+  WEB_PAGES
+  NEW_PAGES
+  CONTENT_CHANGES
+}
+
+model ContentItem {
+  id          String         @id @default(cuid())
+  /**
+   * Month the work counts for, as YYYY-MM.
+   */
+  month       String         @db.Char(7)
+  section     ContentSection
+  clientId    String
+  client      Client         @relation(fields: [clientId], references: [id])
+  kind        ContentKind
+  /**
+   * Pages: how many in this row. Blogs: always 1.
+   */
+  qty         Int            @default(1)
+  /**
+   * Pages done so far (the +1 button).
+   */
+  done        Int            @default(0)
+  words       String?
+  writerId    String?
+  writer      User?          @relation("ContentWriter", fields: [writerId], references: [id])
+  askedById   String?
+  askedBy     User?          @relation("ContentAskedBy", fields: [askedById], references: [id])
+  dueDate     DateTime?      @db.Date
+  /**
+   * When each step was ticked: written, images, approval, uploaded, indexed, completed (ISO times).
+   */
+  steps       Json           @default("{}")
+  /**
+   * On hold: not counted in this month's target.
+   */
+  hold        Boolean        @default(false)
+  note        String?
+  link        String?
+  sort        Int            @default(0)
+  createdById String
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([month, section])
+  @@index([clientId])
 }

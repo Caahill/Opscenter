@@ -99,6 +99,18 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
     },
   },
   { route: '/api/v1/rankings/status', url: async () => '/api/v1/rankings/status' },
+  {
+    route: '/api/v1/content',
+    url: async (c) => {
+      // A Demo Co blog with a comment, so the crawler sees a row (comments are masked below Admin and PM).
+      const clientId = await demoClient(c);
+      const user = await c.prisma.user.findFirstOrThrow({ where: { roles: { has: 'ADMIN' } } });
+      if (!(await c.prisma.contentItem.count({ where: { month: '2030-01', clientId } }))) {
+        await c.prisma.contentItem.create({ data: { month: '2030-01', section: 'SEO_PACKAGE', clientId, kind: 'BLOG', note: 'Sent to client', link: 'https://docs.example.com/demo', createdById: user.id } });
+      }
+      return '/api/v1/content?month=2030-01';
+    },
+  },
   { route: '/api/v1/rankings/queue', url: async () => '/api/v1/rankings/queue' },
   {
     route: '/api/v1/rankings/queue/:id',
@@ -204,6 +216,7 @@ export const MASKING_EXEMPT: Record<string, string> = {
   '/api/v1/me/mis/export': 'Excel download of your own log; same fields as /me/worklog (worklog.api.test)',
   '/api/v1/mis/export': 'Excel download; same people and fields as /mis/team (worklog.api.test)',
   '/api/v1/rankings/reports/:id/attachment': 'Excel download of the keyword table; same run data as /rankings/runs/:checkId (rankings-reports.api.test)',
+  '/api/v1/content/export': 'Excel download; built from the same presented rows as /content (content.api.test)',
   '/api/v1/team-dashboard/export': 'Excel download; same people and data as /team-dashboard (team-dash.api.test)',
   '/api/v1/attachments/:id': 'file download; access checked per task or project (tasks.api.test)',
   '/api/v1/chat/attachments/:id': 'file download; channel members only (collab.api.test)',
