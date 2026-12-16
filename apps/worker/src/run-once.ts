@@ -1,6 +1,6 @@
 // pnpm jobs:run <job> [arg] - runs one job immediately, without Redis (QuickStart 7).
 import { PrismaClient } from '@opshub/db';
-import { serpConsoleFromEnv } from '@opshub/integrations';
+import { dataForSeoFromEnv, serpConsoleFromEnv } from '@opshub/integrations';
 import { env } from './env';
 import { mailerFromEnv, pushFromEnv, sendMailWith, sendPushWith } from './senders';
 import { isJobName, JOBS } from './jobs';
@@ -13,7 +13,7 @@ async function main() {
   }
   const prisma = new PrismaClient();
   try {
-    const result = await JOBS[name].run({ prisma, now: () => new Date(), mail: sendMailWith(mailerFromEnv()), push: sendPushWith(pushFromEnv()), appUrl: env.APP_URL, serpConsole: serpConsoleFromEnv(env) }, { arg: process.argv[3] });
+    const result = await JOBS[name].run({ prisma, now: () => new Date(), mail: sendMailWith(mailerFromEnv()), push: sendPushWith(pushFromEnv()), appUrl: env.APP_URL, serpConsole: serpConsoleFromEnv(env), dataForSeo: dataForSeoFromEnv(env) }, { arg: process.argv[3] });
     console.warn(`${name}:`, result);
   } finally {
     await prisma.$disconnect();

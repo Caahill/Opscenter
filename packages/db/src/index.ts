@@ -10,3 +10,4 @@ export * from './renewal-alerts';
 export * from './notify-delivery';
 export * from './rankings-import';
 export * from './ranking-slots';
+export * from './ranking-runs';

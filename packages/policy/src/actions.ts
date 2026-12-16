@@ -63,6 +63,8 @@ export const ACTIONS = [
   'rankings.book',
   // Client management (PRD 6.4): pause tracking and set each client's report defaults.
   'rankings.manage',
+  // New run (PRD 6.4): upload a keyword file and run it through DataForSEO; Start all for a run slot.
+  'rankings.run',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -112,6 +114,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'rankings.report': 'ALL',
     'rankings.book': 'ALL',
     'rankings.manage': 'ALL',
+    'rankings.run': 'ALL',
   },
   TEAM_LEADER: {
     'user.read': 'ALL',
@@ -145,6 +148,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'rankings.report': 'SEO_TEAMS',
     'rankings.book': 'SEO_TEAMS',
     'rankings.manage': 'SEO_TEAMS',
+    'rankings.run': 'SEO_TEAMS',
   },
   TEAM_MEMBER: {
     'user.read': 'ALL',
@@ -171,6 +175,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'rankings.report': 'SEO_TEAMS',
     'rankings.book': 'SEO_TEAMS',
     'rankings.manage': 'SEO_TEAMS',
+    'rankings.run': 'SEO_TEAMS',
   },
   ACCOUNTS: {
     'user.read': 'ALL',

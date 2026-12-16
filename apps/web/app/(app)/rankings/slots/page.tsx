@@ -6,6 +6,7 @@ import { NoAccess } from '@/components/no-access';
 import { apiIfAllowed, getMe } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { teamLabel } from '@/features/rankings/parts';
+import { StartAllButton } from '@/features/rankings/run-actions';
 import { BookSlotButton, RemoveSlotButton } from '@/features/rankings/slot-actions';
 
 const REPEAT: Record<string, string> = { '7': 'Every week', '15': 'Every 15 days' };
@@ -31,7 +32,7 @@ export default async function RankingSlotsPage() {
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-2xl text-[14px] text-muted">
-          Book your team&apos;s time for ranking runs. Everyone gets a reminder when the slot opens. Start the runs in SERP Console then.
+          Book your team&apos;s time for ranking runs. Everyone gets a reminder when the slot opens. Press Start all then to run every client of the slot again with its last keywords.
         </p>
         {options && options.teams.length ? <BookSlotButton teams={options.teams} /> : null}
       </div>
@@ -81,7 +82,12 @@ export default async function RankingSlotsPage() {
                   <TableCell>
                     <State s={s} />
                   </TableCell>
-                  <TableCell className="text-right">{s.own && me.permissions.includes('rankings.book') ? <RemoveSlotButton id={s.id} /> : null}</TableCell>
+                  <TableCell className="whitespace-nowrap text-right">
+                    <span className="inline-flex items-center gap-3">
+                      {s.own && s.state !== 'over' && me.permissions.includes('rankings.run') ? <StartAllButton slotId={s.id} /> : null}
+                      {s.own && me.permissions.includes('rankings.book') ? <RemoveSlotButton id={s.id} /> : null}
+                    </span>
+                  </TableCell>
                 </TableRow>
               );
             })}

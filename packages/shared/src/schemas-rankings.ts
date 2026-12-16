@@ -102,3 +102,10 @@ export const UpdateRankingClientInput = z.object({
   notes: z.string().trim().max(1000).optional(),
 });
 export type UpdateRankingClientInput = z.infer<typeof UpdateRankingClientInput>;
+
+/** New run (PRD 6.4): the form fields sent with the keyword Excel. */
+export const CreateRankingRunInput = z.object({
+  clientId: z.string().min(1),
+  department: z.enum(RANKING_DEPARTMENTS),
+});
+export type CreateRankingRunInput = z.infer<typeof CreateRankingRunInput>;

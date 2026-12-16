@@ -1,6 +1,6 @@
 // Job registry (TechSpec 8). Each job is idempotent, so retries and reruns are safe.
-import { deliverPush, importRankingRuns, tickRankingSlots, notifyLeaveImpact, sendDigests, sendDueReminders, sendRenewalAlerts, type PrismaClient, type SendMail, type SendPush } from '@opshub/db';
-import type { SerpConsoleClient } from '@opshub/integrations';
+import { deliverPush, importRankingRuns, processRankingRuns, tickRankingSlots, notifyLeaveImpact, sendDigests, sendDueReminders, sendRenewalAlerts, type PrismaClient, type SendMail, type SendPush } from '@opshub/db';
+import type { DataForSeoClient, SerpConsoleClient } from '@opshub/integrations';
 import { SerpConsoleFeed } from '@opshub/shared';
 import { generateCycles, istDate } from './cycle-generate';
 
@@ -13,6 +13,8 @@ export interface JobContext {
   appUrl?: string;
   /** Ranking feed (PRD 6.4); fake unless SERP_CONSOLE_MODE=live. */
   serpConsole?: SerpConsoleClient;
+  /** Ranking checks for runs started in Ops Hub (PRD 6.4 New run). */
+  dataForSeo?: DataForSeoClient;
 }
 
 const istDay = (at: Date) => {
@@ -131,6 +133,14 @@ export const JOBS = {
   'rankings.slots': {
     cron: '* * * * *',
     run: async ({ prisma }: JobContext, _data: unknown) => tickRankingSlots(prisma),
+  },
+  /** PRD 6.4 New run: check the next batch of keywords of the oldest queued run with DataForSEO. */
+  'rankings.run': {
+    cron: '* * * * *',
+    run: async ({ prisma, dataForSeo, now }: JobContext, _data: unknown) => {
+      if (!dataForSeo) throw new Error('rankings.run needs a DataForSEO client');
+      return { mode: dataForSeo.mode, ...(await processRankingRuns(prisma, (row) => dataForSeo.rank(row), { now })) };
+    },
   },
 } satisfies Record<string, JobDefinition>;
 

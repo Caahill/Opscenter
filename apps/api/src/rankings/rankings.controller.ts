@@ -1,8 +1,11 @@
 // Ranking dashboard routes (PRD 6.4): Admin, PMs and the SEO and Advanced SEO teams (rankings.read).
-import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { present, type Scope } from '@opshub/policy';
 import {
+  CreateRankingRunInput,
+  type CreateRankingRunInput as CreateRun,
   CreateRankingSlotInput,
   ListRankingsQuery,
   UpdateRankingClientInput,
@@ -21,7 +24,10 @@ import type { AuthedViewer } from '../common/request';
 import { ZodPipe } from '../common/zod.pipe';
 import { AckDto } from '../policy/dtos';
 import { sendXlsx } from '../worklog/worklog.controller';
+import { uploadLimits } from '../projects/projects.controller';
+import type { IncomingFile } from '../projects/projects.service';
 import { RankingClientsService } from './ranking-clients.service';
+import { RankingRunsService } from './ranking-runs.service';
 import { RankingSlotsService } from './ranking-slots.service';
 import { RankingReportsService } from './ranking-reports.service';
 import { RankingsService } from './rankings.service';
@@ -33,6 +39,7 @@ export class RankingsController {
     private readonly reports: RankingReportsService,
     private readonly slots: RankingSlotsService,
     private readonly clients: RankingClientsService,
+    private readonly queue: RankingRunsService,
   ) {}
 
   @Get()
@@ -130,6 +137,42 @@ export class RankingsController {
   @Requires('rankings.book')
   async unbook(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string) {
     await this.slots.remove(v, s, id);
+    return present(AckDto, { ok: true });
+  }
+
+  /** Start all (PRD 6.4): queue every client of the slot with its last keyword list. */
+  @Post('slots/:id/start')
+  @HttpCode(200)
+  @Requires('rankings.run')
+  startSlot(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string) {
+    return this.queue.startSlot(v, s, id);
+  }
+
+  /** New run (PRD 6.4): runs started in Ops Hub, in line and recently finished. */
+  @Get('queue')
+  @Requires('rankings.read')
+  queueList(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[]) {
+    return this.queue.list(v, s);
+  }
+
+  @Get('queue/:id')
+  @Requires('rankings.read')
+  queueDetail(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string) {
+    return this.queue.detail(v, s, id);
+  }
+
+  /** Upload the keyword Excel; the run joins the line straight away. */
+  @Post('queue')
+  @Requires('rankings.run')
+  @UseInterceptors(FileInterceptor('file', { limits: uploadLimits() }))
+  startRun(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Body(new ZodPipe(CreateRankingRunInput)) body: CreateRun, @UploadedFile() file: IncomingFile | undefined) {
+    return this.queue.create(v, s, body, file);
+  }
+
+  @Delete('queue/:id')
+  @Requires('rankings.run')
+  async cancelRun(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string) {
+    await this.queue.remove(v, s, id);
     return present(AckDto, { ok: true });
   }
 

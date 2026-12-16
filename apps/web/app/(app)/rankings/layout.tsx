@@ -10,7 +10,7 @@ export default async function RankingsLayout({ children }: { children: ReactNode
   if (!me.permissions.includes('rankings.read')) return <div className="mx-auto max-w-7xl">{children}</div>;
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader title="Rankings" description="Google positions of each SEO client's keywords, from SERP Console." />
+      <PageHeader title="Rankings" description="Google positions of each SEO client's keywords." />
       <RankingTabs permissions={me.permissions} />
       {children}
     </div>

@@ -168,3 +168,54 @@ export interface RankingClientView {
   /** The client's contacts to pick from, by label. */
   recipients: Array<{ contactId: string; label: string; hasEmail: boolean }>;
 }
+
+/** New run (PRD 6.4): a run started in Ops Hub. */
+export interface RankingQueueRunView {
+  id: string;
+  clientId: string;
+  clientName: string;
+  department: RankingDepartment;
+  sourceFilename: string;
+  /** QUEUED, RUNNING, DONE or FAILED. */
+  status: 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED';
+  totalRows: number;
+  done: number;
+  failed: number;
+  /** Runs ahead of a queued one; null once it has started. */
+  inLine: number | null;
+  fromSlot: boolean;
+  createdByName: string | null;
+  queuedAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  /** The finished run on the Runs tab. */
+  checkId: string | null;
+}
+
+export interface RankingQueueRowView {
+  rowNumber: number;
+  keyword: string;
+  locationName: string;
+  status: 'PENDING' | 'DONE' | 'FAILED';
+  /** "7" or "Not in 100". */
+  rank: string | null;
+  rankingUrl: string | null;
+  attempts: number;
+  error: string | null;
+}
+
+export interface RankingQueueDetailView {
+  run: RankingQueueRunView;
+  rows: RankingQueueRowView[];
+}
+
+export interface RankingRunCreatedView {
+  run: RankingQueueRunView;
+  /** Rows of the file that were left out, with the reason. */
+  problems: Array<{ rowNumber: number; reason: string }>;
+}
+
+export interface RankingSlotStartView {
+  started: Array<{ clientId: string; clientName: string; runId: string; keywords: number }>;
+  skipped: Array<{ clientId: string; clientName: string; reason: string }>;
+}

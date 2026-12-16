@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 const TABS: Array<{ href: string; label: string; needs?: string }> = [
   { href: '/rankings', label: 'Overview' },
   { href: '/rankings/runs', label: 'Runs' },
+  { href: '/rankings/new', label: 'New run' },
   { href: '/rankings/slots', label: 'Run slots' },
   { href: '/rankings/reports', label: 'Reports', needs: 'rankings.report' },
   { href: '/rankings/clients', label: 'Clients' },

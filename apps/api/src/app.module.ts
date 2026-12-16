@@ -71,6 +71,7 @@ import { TeamDashController } from './worklog/team-dash.controller';
 import { RankingsController } from './rankings/rankings.controller';
 import { RankingReportsService } from './rankings/ranking-reports.service';
 import { RankingClientsService } from './rankings/ranking-clients.service';
+import { RankingRunsService } from './rankings/ranking-runs.service';
 import { RankingSlotsService } from './rankings/ranking-slots.service';
 import { RankingsService } from './rankings/rankings.service';
 import { TeamDashService } from './worklog/team-dash.service';
@@ -158,6 +159,7 @@ export class AppModule {
         RankingReportsService,
         RankingSlotsService,
         RankingClientsService,
+        RankingRunsService,
         NudgeService,
         BillingService,
         RenewalsService,

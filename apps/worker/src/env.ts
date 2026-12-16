@@ -25,6 +25,10 @@ export const env = {
   SERP_CONSOLE_MODE: process.env.SERP_CONSOLE_MODE || 'fake',
   SERP_CONSOLE_URL: process.env.SERP_CONSOLE_URL || '',
   SERP_CONSOLE_TOKEN: process.env.SERP_CONSOLE_TOKEN || '',
+  // Ranking runs started in Ops Hub (PRD 6.4 New run): fake answers unless DATAFORSEO_MODE=live.
+  DATAFORSEO_MODE: process.env.DATAFORSEO_MODE || 'fake',
+  DATAFORSEO_LOGIN: process.env.DATAFORSEO_LOGIN || '',
+  DATAFORSEO_PASSWORD: process.env.DATAFORSEO_PASSWORD || '',
 };
 
 export const logger = pino({

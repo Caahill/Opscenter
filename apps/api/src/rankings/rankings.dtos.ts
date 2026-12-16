@@ -130,3 +130,40 @@ export const RankingClientDto = defineDto('RankingClient', {
   runs: 'rankingClient.runs',
   recipients: 'rankingClient.recipients',
 });
+
+// New run (PRD 6.4): runs started in Ops Hub and their keywords.
+export const RankingQueueRunDto = defineDto('RankingQueueRun', {
+  id: 'rankingQueueRun.id',
+  clientId: 'rankingQueueRun.clientId',
+  clientName: 'rankingQueueRun.clientName',
+  department: 'rankingQueueRun.department',
+  sourceFilename: 'rankingQueueRun.sourceFilename',
+  status: 'rankingQueueRun.status',
+  totalRows: 'rankingQueueRun.totalRows',
+  done: 'rankingQueueRun.done',
+  failed: 'rankingQueueRun.failed',
+  inLine: 'rankingQueueRun.inLine',
+  fromSlot: 'rankingQueueRun.fromSlot',
+  createdByName: 'rankingQueueRun.createdByName',
+  queuedAt: 'rankingQueueRun.queuedAt',
+  startedAt: 'rankingQueueRun.startedAt',
+  completedAt: 'rankingQueueRun.completedAt',
+  checkId: 'rankingQueueRun.checkId',
+});
+
+export const RankingQueueRowDto = defineDto('RankingQueueRow', {
+  rowNumber: 'rankingQueueRow.rowNumber',
+  keyword: 'rankingQueueRow.keyword',
+  locationName: 'rankingQueueRow.locationName',
+  status: 'rankingQueueRow.status',
+  rank: 'rankingQueueRow.rank',
+  rankingUrl: 'rankingQueueRow.rankingUrl',
+  attempts: 'rankingQueueRow.attempts',
+  error: 'rankingQueueRow.error',
+});
+
+export const RankingQueueDetailDto = defineDto('RankingQueueDetail', { run: 'rankingQueueDetail.run', rows: 'rankingQueueDetail.rows' });
+
+export const RankingRunCreatedDto = defineDto('RankingRunCreated', { run: 'rankingRunCreated.run', problems: 'rankingRunCreated.problems' });
+
+export const RankingSlotStartDto = defineDto('RankingSlotStart', { started: 'rankingSlotStart.started', skipped: 'rankingSlotStart.skipped' });

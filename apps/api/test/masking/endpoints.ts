@@ -85,6 +85,29 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
       return `/api/v1/rankings/reports/${report.id}`;
     },
   },
+  { route: '/api/v1/rankings/queue', url: async () => '/api/v1/rankings/queue' },
+  {
+    route: '/api/v1/rankings/queue/:id',
+    url: async (c) => {
+      // A demo run in line, so the crawler sees its keyword rows.
+      const client = await c.prisma.client.findFirstOrThrow({ where: { companyName: 'Demo Co' } });
+      const user = await c.prisma.user.findFirstOrThrow({ where: { roles: { has: 'ADMIN' } } });
+      const existing = await c.prisma.rankingRun.findFirst({ where: { clientId: client.id, sourceFilename: 'masking-crawl.xlsx' } });
+      const run =
+        existing ??
+        (await c.prisma.rankingRun.create({
+          data: {
+            clientId: client.id,
+            department: 'SEO',
+            sourceFilename: 'masking-crawl.xlsx',
+            totalRows: 1,
+            createdById: user.id,
+            rows: { create: [{ rowNumber: 2, keyword: 'demo widgets', fullUrl: 'demo.example.com', targetUrl: '*demo.*', locationName: 'India', seDomain: 'google.co.in', languageName: 'English' }] },
+          },
+        }));
+      return `/api/v1/rankings/queue/${run.id}`;
+    },
+  },
   { route: '/api/v1/rankings/:clientId', url: async (c) => `/api/v1/rankings/${await demoClient(c)}` },
   { route: '/api/v1/clients/work', url: async () => '/api/v1/clients/work?search=demo' },
   { route: '/api/v1/clients/:id', url: async (c) => `/api/v1/clients/${await demoClient(c)}` },

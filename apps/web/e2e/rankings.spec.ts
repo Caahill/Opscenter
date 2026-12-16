@@ -34,7 +34,7 @@ test('PM sees Rankings; Accounts has no menu item and no access', async ({ page,
   await signIn(acc, 'accounts@dev.local');
   await acc.goto('/');
   await expect(acc.getByRole('link', { name: 'Rankings' })).toHaveCount(0);
-  for (const path of ['/rankings', '/rankings/runs', '/rankings/slots', '/rankings/reports', '/rankings/clients', '/rankings/manage']) {
+  for (const path of ['/rankings', '/rankings/runs', '/rankings/new', '/rankings/slots', '/rankings/reports', '/rankings/clients', '/rankings/manage']) {
     await acc.goto(path);
     await expect(acc.getByText('You do not have access to this page.')).toBeVisible();
     await expect(acc.getByRole('navigation', { name: 'Rankings sections' })).toHaveCount(0);
@@ -102,4 +102,24 @@ test('SEO member saves a client note in Client management', async ({ page }) => 
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(row).toContainText(note);
+});
+
+// An invented keyword file (example.com only): 4 rows to check, row 6 has no Location.
+const KEYWORD_XLSX = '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';
+
+test('SEO member uploads a keyword file for a new run and takes it out of line', async ({ page }) => {
+  await signIn(page, 'member.seo@dev.local');
+  await page.goto('/rankings/new');
+  await page.getByRole('combobox', { name: 'Client' }).selectOption({ label: 'Demo Co' });
+  await page.getByLabel('Keyword Excel').setInputFiles({ name: 'Demo Co keywords.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(KEYWORD_XLSX, 'base64') });
+  await page.getByRole('button', { name: 'Upload and start run' }).click();
+  const status = page.getByRole('status');
+  await expect(status).toContainText('Run added for Demo Co with 4 keywords');
+  await expect(status).toContainText('Row 6: Missing Location');
+  const row = page.getByRole('table', { name: 'Ranking runs in line' }).getByRole('row').filter({ hasText: 'Demo Co keywords.xlsx' }).filter({ has: page.getByRole('button', { name: 'Remove' }) }).first();
+  await expect(row).toContainText(/In line|Next in line/);
+  const href = await row.getByRole('link', { name: 'Demo Co' }).getAttribute('href');
+  await row.getByRole('button', { name: 'Remove' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
+  await expect(page.locator(`a[href="${href}"]`)).toHaveCount(0);
 });

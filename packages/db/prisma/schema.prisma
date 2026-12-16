@@ -190,6 +190,7 @@ model Client {
   billingRequests BillingRequest[]
   rankingChecks   RankingCheck[]
   rankingSettings RankingClientSetting[]
+  rankingRuns     RankingRun[]
 
   @@index([pmId])
 }
@@ -912,4 +913,55 @@ model RankingClientSetting {
   updatedAt    DateTime   @updatedAt
 
   @@unique([clientId, department])
+}
+
+/// A ranking run started in Ops Hub (PRD 6.4 New run): the team's keyword Excel, checked keyword by
+/// keyword with DataForSEO by the worker's rankings.run job. When it finishes it becomes a RankingCheck,
+/// so Overview, Runs, Reports and Clients show it like a SERP Console run.
+model RankingRun {
+  id             String          @id @default(cuid())
+  clientId       String
+  client         Client          @relation(fields: [clientId], references: [id])
+  department     Department
+  sourceFilename String
+  /// QUEUED, RUNNING, DONE (some rows may have failed) or FAILED (none worked).
+  status         String          @default("QUEUED")
+  totalRows      Int
+  createdById    String
+  /// The run slot it was started from, if any.
+  slotId         String?
+  queuedAt       DateTime        @default(now())
+  startedAt      DateTime?
+  completedAt    DateTime?
+  /// The RankingCheck it became.
+  checkId        String?         @unique
+  rows           RankingRunRow[]
+
+  @@index([status, queuedAt])
+  @@index([clientId, department])
+}
+
+/// One keyword row of a run, as in the team's Excel template.
+model RankingRunRow {
+  id           String     @id @default(cuid())
+  runId        String
+  run          RankingRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  rowNumber    Int
+  keyword      String
+  fullUrl      String?
+  targetUrl    String
+  concatenate  String?
+  locationName String
+  seDomain     String
+  languageName String
+  /// PENDING, DONE or FAILED (after 3 tries, or an error that a retry cannot fix).
+  status       String     @default("PENDING")
+  position     Int?
+  /// "7" or "Not in 100".
+  display      String?
+  rankingUrl   String?
+  attempts     Int        @default(0)
+  lastError    String?
+
+  @@index([runId, status])
 }

@@ -50,7 +50,7 @@ export async function tickRankingSlots(prisma: PrismaClient, now = new Date()) {
             kind: 'RANKING_SLOT_OPEN',
             category: 'TEAM',
             title: `Your run slot has started: ${clients} ${clients === 1 ? 'client' : 'clients'} ready`,
-            body: 'Start the runs in SERP Console now.',
+            body: 'Open Run slots and press Start all to run its clients.',
             link: '/rankings/slots',
             data: { slotId: slot.id },
             dedupeKey,
