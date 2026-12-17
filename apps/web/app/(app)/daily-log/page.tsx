@@ -3,6 +3,7 @@
 import { addDays, dayDate, todayIn, ymd, type MeView, type MisDayView, type MisOptionsView, type WorkLogView } from '@opshub/shared';
 import { Card, CardTitle, Chip, EmptyState, PageHeader, Progress, type ChipTone } from '@opshub/ui';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { api } from '@/lib/api';
 import { EditEntry, LeaveButtons } from './day-actions';
 import { hrs } from '@/features/daily-log/hrs';
@@ -46,6 +47,7 @@ const shiftMonth = (m: string, by: number) => {
 export default async function DailyLogPage({ searchParams }: { searchParams: Promise<{ week?: string; day?: string; view?: string; month?: string; min?: string }> }) {
   const q = await searchParams;
   const me = await api<MeView>('/me');
+  if (me.roles.includes('ADMIN') || !me.permissions.includes('worklog.write')) redirect('/');
   const today = todayIn(me.timezone);
   const monthView = q.view === 'month';
   const month = isMonth(q.month) ? q.month : (isDay(q.day) ? q.day : today).slice(0, 7);

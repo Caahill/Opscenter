@@ -84,7 +84,7 @@ type Grants = Partial<Record<Action, Scope>>;
 
 /** PRD access matrix, translated into action -> scope per role. */
 export const ROLE_GRANTS: Record<Role, Grants> = {
-  ADMIN: Object.fromEntries(ACTIONS.map((a) => [a, 'ALL'])) as Grants,
+  ADMIN: Object.fromEntries(ACTIONS.filter((a) => a !== 'mis.read').map((a) => [a, 'ALL'])) as Grants,
   PM: {
     'user.read': 'ALL',
     'team.read': 'ALL',

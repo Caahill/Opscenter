@@ -100,7 +100,10 @@ export function Shell({ me, devAuth, unread, chatUnread, children }: { me: MeVie
     const t = setTimeout(() => setToast(null), 6000);
     return () => clearTimeout(t);
   }, [toast]);
-  const allowed = (i: NavItem) => !i.needs || me.permissions.includes(i.needs);
+  const isAdmin = me.roles.includes('ADMIN');
+  const allowed = (i: NavItem) =>
+    (!isAdmin || (i.href !== '/daily-log' && i.href !== '/team-dashboard' && i.href !== '/team-mis')) &&
+    (!i.needs || me.permissions.includes(i.needs));
   const admin = ADMIN.filter(allowed);
 
   async function logout() {

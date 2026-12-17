@@ -59,7 +59,7 @@ export default async function MyTasksPage({ searchParams }: { searchParams: Prom
   const filter: Filter = FILTERS.some((f) => f.id === q.filter) ? (q.filter as Filter) : 'all';
   const me = await api<MeView>('/me');
   const canAssign = me.permissions.includes('task.assign');
-  const canLog = me.permissions.includes('worklog.write');
+  const canLog = me.permissions.includes('worklog.write') && !me.roles.includes('ADMIN');
   const today = todayIn(me.timezone);
   const [summary, tasks, alerts, users, teams, projects, misDays, todayLog] = await Promise.all([
     api<TaskSummaryView>('/me/task-summary'),

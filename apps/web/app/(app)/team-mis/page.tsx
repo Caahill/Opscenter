@@ -3,6 +3,7 @@
 import { addDays, dayDate, isWorkingDay, todayIn, ymd, type MeView, type MisPersonView, type TeamView, type WorkLogView } from '@opshub/shared';
 import { Card, CardTitle, Chip, EmptyState, NativeSelect, PageHeader, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
 import { api } from '@/lib/api';
+import { redirect } from 'next/navigation';
 import { hrs } from '@/features/daily-log/hrs';
 
 const PERIODS = [
@@ -43,6 +44,7 @@ const STATUS: Record<string, string> = { ACTIVE: 'In progress', DONE: 'Done' };
 export default async function TeamMisPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const q = await searchParams;
   const me = await api<MeView>('/me');
+  if (!me.permissions.includes('mis.read')) redirect('/');
   const today = todayIn(me.timezone);
   const period: Period = PERIODS.some(([id]) => id === q.period) ? (q.period as Period) : 'week';
   const [from, to] = range(period, today, q.from, q.to);

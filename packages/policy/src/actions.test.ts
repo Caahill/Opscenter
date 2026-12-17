@@ -17,6 +17,11 @@ describe('action grants', () => {
     }
   });
 
+  it('Admin does not have MIS permissions', () => {
+    expect(scopesFor(['ADMIN'], 'worklog.write')).toEqual(['ALL']);
+    expect(scopesFor(['ADMIN'], 'mis.read')).toEqual([]);
+  });
+
   it('HR has no client access', () => {
     expect(scopesFor(['HR'], 'client.read')).toEqual([]);
   });

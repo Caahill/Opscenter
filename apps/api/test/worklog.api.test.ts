@@ -62,9 +62,9 @@ describe('PRD 1.5 daily log: who may use it', () => {
     expect(res.body.defaultProductId).toBe(crew.productId);
   });
 
-  it('gives Team MIS to Admin and Team Leaders only', async () => {
-    for (const who of [AS.ADMIN, AS.TEAM_LEADER]) expect((await get(who, `/api/v1/mis/team?from=${MON}&to=${SAT}`)).status, who).toBe(200);
-    for (const who of [AS.PM_OWN, AS.TEAM_MEMBER, AS.ACCOUNTS, AS.HR]) {
+  it('gives Team MIS to Team Leaders only', async () => {
+    expect((await get(AS.TEAM_LEADER, `/api/v1/mis/team?from=${MON}&to=${SAT}`)).status).toBe(200);
+    for (const who of [AS.ADMIN, AS.PM_OWN, AS.TEAM_MEMBER, AS.ACCOUNTS, AS.HR]) {
       expect((await get(who, `/api/v1/mis/team?from=${MON}&to=${SAT}`)).status, who).toBe(403);
       expect((await get(who, `/api/v1/mis/export?from=${MON}&to=${SAT}`)).status, who).toBe(403);
     }
@@ -195,10 +195,8 @@ describe('PRD 1.5 daily log: Team MIS and the Excel file', () => {
     expect(t.entries.every((e) => e.userName === `Ana Seo ${RUN}`)).toBe(true);
   });
 
-  it('lets Admin see anyone and filter to one person', async () => {
+  it('Team Leaders cannot see people outside their own team', async () => {
     const outsiderId = await ctx.userId(crew.outsider);
-    const t = await team(AS.ADMIN, `&userId=${outsiderId}`);
-    expect(t.people.map((p) => p.name)).toEqual([`Omar Web ${RUN}`]);
     expect((await team(crew.lead, `&userId=${outsiderId}`)).people).toEqual([]);
   });
 

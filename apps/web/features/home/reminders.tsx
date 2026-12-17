@@ -194,6 +194,7 @@ export function Reminders({ me }: { me: MeView }) {
   }, [me.id, firstName, canDash]);
 
   useEffect(() => {
+    if (me.roles.includes('ADMIN')) return;
     if (!me.permissions.includes('worklog.write')) return;
     const first = setTimeout(() => void check(), 3000);
     const every = setInterval(() => void check(), 60_000);

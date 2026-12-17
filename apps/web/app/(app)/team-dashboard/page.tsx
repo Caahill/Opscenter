@@ -19,6 +19,7 @@ import {
 } from '@opshub/shared';
 import { Button, Card, CardTitle, Chip, EmptyState, Input, NativeSelect, PageHeader, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type ChipTone } from '@opshub/ui';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { api, apiIfAllowed } from '@/lib/api';
 import { hrs } from '@/features/daily-log/hrs';
 
@@ -246,6 +247,7 @@ function PersonCard({ p, today, href }: { p: DashPersonView; today: string; href
 export default async function TeamDashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const q = await searchParams;
   const me = await api<MeView>('/me');
+  if (!me.permissions.includes('mis.read')) redirect('/');
   const today = todayIn(me.timezone);
   const thisWeek = mondayOf(today);
   const week = isDay(q.week) ? mondayOf(q.week) : thisWeek;
