@@ -24,8 +24,10 @@ async function project(pmId: string) {
   });
 }
 
+// Alerts with tasks link to the leave; everyone else who is told gets a plain note with no link.
 const alerts = (leaveId: string) =>
-  prisma.notification.findMany({ where: { dedupeKey: `leave:${leaveId}` }, orderBy: { userId: 'asc' } });
+  prisma.notification.findMany({ where: { dedupeKey: `leave:${leaveId}`, link: { not: null } }, orderBy: { userId: 'asc' } });
+const notes = (leaveId: string) => prisma.notification.findMany({ where: { dedupeKey: `leave:${leaveId}`, link: null } });
 
 beforeAll(async () => {
   prisma = new PrismaClient({ datasources: { db: { url: inject('testDatabaseUrl') } } });
@@ -54,7 +56,7 @@ describe('leave.impact', () => {
     const leave = await prisma.leave.create({
       data: { userId: ids.member, startDate: day('2031-03-09'), endDate: day('2031-03-12'), kind: 'PLANNED', createdById: ids.hr },
     });
-    expect(await JOBS['leave.impact'].run(ctx, { leaveId: leave.id })).toMatchObject({ tasks: 2, notified: 2 });
+    expect(await JOBS['leave.impact'].run(ctx, { leaveId: leave.id })).toMatchObject({ tasks: 2 });
     await JOBS['leave.impact'].run(ctx, { arg: leave.id }); // rerun: no duplicates
 
     const rows = await alerts(leave.id);
@@ -64,6 +66,10 @@ describe('leave.impact', () => {
     expect(tl.body).toBe('2 tasks are due during the leave. Reassign them from the alert.');
     expect(tl.link).toBe(`/leave/${leave.id}`);
     expect(rows.find((r) => r.userId === ids.pmA)!.body).toBe('2 tasks on your projects are due during the leave. Reassign them from the alert.');
+    // Other PMs are told too, with a note only; HR who recorded it is not.
+    const told = await notes(leave.id);
+    expect(told.find((r) => r.userId === ids.pmB)).toMatchObject({ title: `member ${RUN} is on leave 9 Mar to 12 Mar`, body: 'For your information, so you can plan around it.' });
+    expect(told.some((r) => r.userId === ids.hr || r.userId === ids.member)).toBe(false);
   });
 
   it('moves the alert when the dates change, and drops it when the leave is deleted', async () => {
@@ -85,6 +91,7 @@ describe('leave.impact', () => {
     await prisma.leave.delete({ where: { id: leave.id } });
     expect(await JOBS['leave.impact'].run(ctx, { leaveId: leave.id })).toMatchObject({ skipped: 'missing' });
     expect(await alerts(leave.id)).toEqual([]);
+    expect(await notes(leave.id)).toEqual([]);
   });
 
   it('raises nothing for leave that has already ended', async () => {
