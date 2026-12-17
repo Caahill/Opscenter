@@ -312,3 +312,53 @@ describe('PRD 3.2 leave impact alert', () => {
     expect(hr.body).not.toHaveProperty('tasks');
   });
 });
+
+describe('PRD 3.2 who is told about an absence', () => {
+  const told = {
+    social: uniqueEmail('told.social'),
+    web: uniqueEmail('told.web'),
+    content: uniqueEmail('told.content'),
+    sales: uniqueEmail('told.sales'),
+    salesMate: uniqueEmail('told.salesmate'),
+    ads: uniqueEmail('told.ads'),
+  };
+  const ids: Record<keyof typeof told, string> = { social: '', web: '', content: '', sales: '', salesMate: '', ads: '' };
+  const heard = async (email: string, name: string) => {
+    const res = await req('get', email, '/api/v1/notifications');
+    expect(res.status).toBe(200);
+    return (res.body.items as Array<{ title: string; body: string | null; link: string | null }>).find((n) => n.title.startsWith(`${name} ${RUN} is on leave`));
+  };
+
+  beforeAll(async () => {
+    const p = ctx.prisma;
+    const team = async (department: 'SOCIAL_MEDIA' | 'WEB_DEV' | 'CONTENT' | 'PRE_SALES' | 'GOOGLE_ADS') => (await p.team.create({ data: { name: `Told ${department} ${RUN}`, department } })).id;
+    const [social, web, content, sales, ads] = [await team('SOCIAL_MEDIA'), await team('WEB_DEV'), await team('CONTENT'), await team('PRE_SALES'), await team('GOOGLE_ADS')];
+    const mk = async (key: keyof typeof told, name: string, teamId: string) => {
+      ids[key] = (await p.user.create({ data: { email: told[key], name: `${name} ${RUN}`, roles: ['TEAM_MEMBER'], teamId } })).id;
+    };
+    await mk('social', 'Dina Design', social);
+    await mk('web', 'Will Web', web);
+    await mk('content', 'Cara Content', content);
+    await mk('sales', 'Sam Sales', sales);
+    await mk('salesMate', 'Sid Sales', sales);
+    await mk('ads', 'Ada Ads', ads);
+  });
+
+  it('tells Admin, PMs and the SEO, Content and Web teams, but not Sales, when someone else is away', async () => {
+    const res = await req('post', AS.HR, '/api/v1/leave', { userId: ids.social, startDate: '2031-04-14', endDate: '2031-04-14', kind: 'SICK' });
+    expect(res.status).toBe(201);
+    for (const email of [AS.ADMIN, AS.PM_OWN, told.web, told.content, emails.ana]) {
+      const n = await heard(email, 'Dina Design');
+      expect(n, email).toMatchObject({ title: `Dina Design ${RUN} is on leave 14 Apr`, link: null });
+      expect(JSON.stringify(n)).not.toContain('SICK');
+    }
+    for (const email of [told.sales, told.salesMate, told.ads, told.social]) expect(await heard(email, 'Dina Design'), email).toBeUndefined();
+  });
+
+  it('keeps a Sales absence inside the Sales team', async () => {
+    const res = await req('post', AS.HR, '/api/v1/leave', { userId: ids.sales, startDate: '2031-04-15', endDate: '2031-04-16', kind: 'PLANNED' });
+    expect(res.status).toBe(201);
+    expect(await heard(told.salesMate, 'Sam Sales')).toMatchObject({ title: `Sam Sales ${RUN} is on leave 15 Apr to 16 Apr` });
+    for (const email of [AS.ADMIN, AS.PM_OWN, told.web, told.content, emails.ana, told.sales]) expect(await heard(email, 'Sam Sales'), email).toBeUndefined();
+  });
+});

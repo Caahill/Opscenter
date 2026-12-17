@@ -264,7 +264,7 @@ P0 ships in v1, P1 follows soon after, P2 is designed for but not built. Each re
 1. **P0 Leave records.** HR enters leave (full or half day, planned, unplanned or sick) for any member; a half day records whether it is the 1st or 2nd half. The kind and reason are visible to HR and Admin only.
     - Accept when leave entered by HR reduces that member's available hours on every planner and capacity view within one minute.
     - **Out today** (added after the team testing round, Nov 2026): everyone sees which people in their own team are away today, with half days marked. Names only: never the kind or reason. TLs, PMs, HR and Admin also see everyone within their existing leave scope.
-2. **P0 Leave impact alert.** When leave is entered, the member's Team Leader and the PMs of affected projects get a list of tasks due during the leave, with a one-click reassign.
+2. **P0 Leave impact alert.** When leave is entered, the member's Team Leader and the PMs of affected projects get a list of tasks due during the leave, with a one-click reassign. Others are told too, with names and dates only (Vedika, 17 Dec 2026): when someone in Sales is away, only the Sales team; when anyone else is away, Admin, every PM and the SEO, Advanced SEO, Content and Web teams, never Sales.
 3. **P0 Capacity view.** For PMs and TLs: per member and per team, assigned estimate hours against available hours per week, with over-capacity shown in red. Assigning a task to an over-capacity member shows a warning.
 4. **P1 Holiday calendars.** Office holidays per location (India first) reduce capacity for everyone.
 5. **P2 Skill-based suggestions.** Suggest an assignee by skill and free capacity.

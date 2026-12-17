@@ -419,7 +419,7 @@ Task descriptions are scrubbed with `maskBody` on write, as are comments, so pas
 | `User.location` (default `IN`) | Which office holidays reduce a person's capacity (section 9.1) |
 | `Leave`: relation to `User`, `createdAt`, `updatedAt`, indexes on (`userId`, `startDate`) and the date range | Leave lists and capacity queries by week |
 | `Holiday`: unique (`date`, `location`), `createdAt` | One holiday per day per office |
-| `Notification` (`userId`, `kind`, `title`, `body`, `link`, `data`, `dedupeKey`, `readAt`), unique (`userId`, `dedupeKey`) | In-app leave impact alerts (PRD 3.2), one per person per leave. Phase 1F adds the digest, push and settings |
+| `Notification` (`userId`, `kind`, `title`, `body`, `link`, `data`, `dedupeKey`, `readAt`), unique (`userId`, `dedupeKey`) | In-app leave impact alerts (PRD 3.2), one per person per leave. People told only for planning (Sales for a Sales absence; otherwise Admin, PMs and the SEO, Advanced SEO, Content and Web teams) get a note with no link and no tasks. Phase 1F adds the digest, push and settings |
 | Phase 1F: `Notification.category`, `emailedAt`, `pushedAt` | Category per alert kind (PRD 5.3) for the settings; the digest and push each claim a notification once |
 | Phase 1F: `NotificationPreference` (`userId`, `category`, `email`, `push`) | A person's choices; missing rows use `DEFAULT_PREFERENCES` (`packages/shared/src/schemas-chat.ts`). In app is always on |
 | Phase 1F: `PushSubscription` (`endpoint` unique, `p256dh`, `auth`, `lastUsedAt`) | Web push devices. A device the push service reports gone (404 or 410) is deleted |
