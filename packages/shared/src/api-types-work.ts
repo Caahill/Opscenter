@@ -112,6 +112,8 @@ export interface CommentView {
 export interface AttachmentView {
   id: string;
   taskId?: string | null;
+  /** The phase (stage) the file belongs to (PRD 1.1 Phases). */
+  stageId?: string | null;
   fileName?: string;
   contentType?: string;
   size?: number;
@@ -134,6 +136,8 @@ export interface ProjectView {
   id: string;
   clientId?: string;
   clientName?: string;
+  /** The client's website, shown on board cards. */
+  clientWebsite?: string | null;
   department?: Department;
   pipelineId?: string;
   stageId?: string;
@@ -177,6 +181,8 @@ export interface ProjectDetailView extends ProjectView {
 export interface TaskView {
   id: string;
   projectId?: string;
+  /** The phase (stage) the task belongs to (PRD 1.1 Phases). */
+  stageId?: string | null;
   clientId?: string;
   clientName?: string;
   department?: Department;

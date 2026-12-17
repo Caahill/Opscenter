@@ -87,10 +87,21 @@ export class ProjectsController {
     return this.projects.setChecklistItem(v, s, id, itemId, body.done);
   }
 
+  /**
+   * PRD 1.1 Phases: anyone working on the project (task.update in scope) adds files, filed under a
+   * phase. `stageId` in the form picks the phase; without it the file goes in the current stage.
+   */
   @Post(':id/attachments')
-  @Requires('project.manage')
+  @Requires('task.update')
   @UseInterceptors(FileInterceptor('file', { limits: uploadLimits() }))
-  attach(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string, @UploadedFile() file: IncomingFile | undefined) {
-    return this.projects.addAttachment(v, s, id, file);
+  attach(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Param('id') id: string,
+    @UploadedFile() file: IncomingFile | undefined,
+    @Body() body: { stageId?: unknown },
+  ) {
+    const stageId = typeof body?.stageId === 'string' && body.stageId ? body.stageId : null;
+    return this.projects.addAttachment(v, s, id, file, null, stageId);
   }
 }

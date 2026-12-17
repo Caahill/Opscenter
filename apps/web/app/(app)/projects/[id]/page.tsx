@@ -3,8 +3,8 @@ import { Card, Chip, Field, Label, Masked, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { api, apiIfAllowed } from '@/lib/api';
 import { HealthChip, StatusChip } from '@/components/chips';
-import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
-import { Attachments } from '@/features/attachments/attachments';
+import { formatDate, formatDateTime, formatMoney, siteHref, siteLabel } from '@/lib/format';
+import { Phases } from '@/features/projects/phases';
 import { BillingCard } from './billing-card';
 import { HandoffForm, StageChecklist, StageStepper, StatusControls } from './project-controls';
 import { ProjectTasks } from './project-tasks';
@@ -54,6 +54,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const billing = me.permissions.includes('billing.read') ? ((await apiIfAllowed<BillingRequestView[]>(`/billing-requests?projectId=${id}`)) ?? []) : null;
   const currentChecklist = (p.checklist ?? []).filter((c) => c.stageId === p.stageId);
   const handoffTargets = p.department ? (HANDOFF[p.department] ?? []) : [];
+  const site = siteLabel(p.clientWebsite);
 
   return (
     <>
@@ -61,6 +62,11 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         title={`${p.clientName} · ${p.department ? DEPARTMENT_LABELS[p.department] : ''}`}
         description={
           <span className="flex flex-wrap items-center gap-2">
+            {site ? (
+              <a href={siteHref(p.clientWebsite!)} target="_blank" rel="noreferrer" className="text-link">
+                {site}
+              </a>
+            ) : null}
             <Link href={`/clients/${p.clientId}`} className="text-link">
               Client page
             </Link>
@@ -77,7 +83,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           <ProjectTasks project={p} users={users} canCreate={canCreateTask && !closed} />
-          <Attachments projectId={p.id} attachments={p.attachments ?? []} canUpload={canManage} />
+          <Phases project={p} canUpload={me.permissions.includes('task.update') && !closed} />
         </div>
 
         <div className="space-y-4">

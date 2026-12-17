@@ -1,12 +1,14 @@
 'use client';
 import type { BoardView, ProjectView } from '@opshub/shared';
 import Link from 'next/link';
-import { useConfirm } from '@opshub/ui';
 import { useState } from 'react';
 import { HealthChip, StatusChip } from '@/components/chips';
-import { send, SendError, useAction } from '@/lib/client';
+import { useStageMove } from '@/features/projects/stage-move';
+import { siteLabel } from '@/lib/format';
 
 function ProjectCard({ p, canMove, onDragStart }: { p: ProjectView; canMove: boolean; onDragStart: () => void }) {
+  // PRD 1.1 Phases: cards lead with the client's website; the card opens the client's phase dashboard.
+  const site = siteLabel(p.clientWebsite);
   return (
     <Link
       href={`/projects/${p.id}`}
@@ -18,7 +20,14 @@ function ProjectCard({ p, canMove, onDragStart }: { p: ProjectView; canMove: boo
       data-testid="board-card"
       className="block rounded-lg border border-border bg-canvas p-3 shadow-card hover:border-border-strong"
     >
-      <p className="font-semibold leading-tight">{p.clientName}</p>
+      {site ? (
+        <>
+          <p className="break-all font-semibold leading-tight text-link">{site}</p>
+          <p className="mt-0.5 text-[13px] leading-tight">{p.clientName}</p>
+        </>
+      ) : (
+        <p className="font-semibold leading-tight">{p.clientName}</p>
+      )}
       <p className="mt-0.5 font-mono text-[12px] text-muted">{p.packageName ?? 'No package'}</p>
       <div className="mt-2 flex flex-wrap gap-1">
         {p.statusType !== 'ACTIVE' ? <StatusChip status={p.statusType} /> : null}
@@ -35,31 +44,13 @@ function ProjectCard({ p, canMove, onDragStart }: { p: ProjectView; canMove: boo
 
 /** Board view. PMs and Admin drag a card to another column to move its stage (logged by the API). */
 export function BoardColumns({ board, canMove }: { board: BoardView; canMove: boolean }) {
-  const { run, error, setError } = useAction();
+  const { move, error, dialogs } = useStageMove();
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
-  const [confirm, confirmDialog] = useConfirm();
-
-  async function move(projectId: string, stageId: string, stageName: string) {
-    await run(async () => {
-      try {
-        return await send('POST', `/projects/${projectId}/move-stage`, { stageId });
-      } catch (e) {
-        if (e instanceof SendError && e.code === 'CHECKLIST_INCOMPLETE') {
-          if (await confirm({ title: `Move to "${stageName}" anyway?`, description: `${e.message}\n\nThe override is logged.`, confirmLabel: 'Move anyway' })) {
-            return send('POST', `/projects/${projectId}/move-stage`, { stageId, override: true });
-          }
-          setError(null);
-          return undefined;
-        }
-        throw e;
-      }
-    });
-  }
 
   return (
     <>
-      {confirmDialog}
+      {dialogs}
       {error ? <p className="mb-3 text-[14px] text-error">{error}</p> : null}
       <div className="flex gap-3 overflow-x-auto pb-4">
         {board.columns.map((c) => (
@@ -79,7 +70,7 @@ export function BoardColumns({ board, canMove }: { board: BoardView; canMove: bo
               setOver(null);
               setDragging(null);
               const card = board.columns.flatMap((col) => col.projects).find((p) => p.id === id);
-              if (id && card && card.stageId !== c.stageId) void move(id, c.stageId, c.stageName);
+              if (id && card && card.stageId !== c.stageId) void move(id, { stageId: c.stageId, name: c.stageName, statusType: c.statusType });
             }}
             className={`flex w-64 shrink-0 flex-col rounded-xl border p-2 ${over === c.stageId ? 'border-accent bg-pale-purple' : 'border-border bg-surface-alt'}`}
           >
@@ -92,6 +83,7 @@ export function BoardColumns({ board, canMove }: { board: BoardView; canMove: bo
               {c.projects.map((p) => (
                 <ProjectCard key={p.id} p={p} canMove={canMove} onDragStart={() => setDragging(p.id)} />
               ))}
+              {c.statusType === 'STOPPED' && c.projects.length === 0 ? <p className="px-1 text-[13px] text-muted">Tick Closed to see stopped clients.</p> : null}
             </div>
           </section>
         ))}

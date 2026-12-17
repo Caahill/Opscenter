@@ -181,6 +181,8 @@ export const FIELD_POLICY = {
   'project.department': CLIENT_DIRECTORY,
   'project.pipelineId': CLIENT_DIRECTORY,
   'project.stageId': CLIENT_DIRECTORY,
+  // The client's public website, shown on board cards (PRD 1.1 Phases); same level as client.website.
+  'project.clientWebsite': CLIENT_DIRECTORY,
   'project.stageName': CLIENT_DIRECTORY,
   'project.stageOrder': CLIENT_DIRECTORY,
   'project.stagePhase': CLIENT_DIRECTORY,
@@ -214,6 +216,8 @@ export const FIELD_POLICY = {
 
   'task.id': CLIENT_DIRECTORY,
   'task.projectId': CLIENT_DIRECTORY,
+  // The phase (stage) the task belongs to (PRD 1.1 Phases).
+  'task.stageId': CLIENT_DIRECTORY,
   'task.clientId': CLIENT_DIRECTORY,
   'task.clientName': CLIENT_DIRECTORY,
   'task.department': CLIENT_DIRECTORY,
@@ -268,6 +272,8 @@ export const FIELD_POLICY = {
 
   'attachment.id': CLIENT_DIRECTORY,
   'attachment.taskId': CLIENT_DIRECTORY,
+  // The phase (stage) the file belongs to (PRD 1.1 Phases).
+  'attachment.stageId': CLIENT_DIRECTORY,
   'attachment.fileName': CLIENT_DIRECTORY,
   'attachment.contentType': CLIENT_DIRECTORY,
   'attachment.size': CLIENT_DIRECTORY,

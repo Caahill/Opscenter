@@ -52,22 +52,30 @@ statuses:
   SPEED_AUDIT:
     "in progress": { stage: "Audit", statusType: ACTIVE }
   SEO:
+    # The SEO boxes match the ClickUp board one to one (PRD 1.1 Phases, Dec 2026).
     "pre sales seo audits": { stage: "Access", statusType: NOT_STARTED }
-    "on boarding": { stage: "Access", statusType: ACTIVE }
-    "welcome onboard": { stage: "Access", statusType: ACTIVE }
-    "consultation": { stage: "Keyword research", statusType: ACTIVE }
-    "digital strategy": { stage: "Keyword research", statusType: ACTIVE }
-    "keyword analysis": { stage: "Keyword research", statusType: ACTIVE }
-    "keywords to finalise": { stage: "Keywords approved by client", statusType: WAITING_ON_CLIENT }
-    "create baseline - utkarsha": { stage: "Baseline report", statusType: ACTIVE, assignee: "Utkarsha" }
-    "tech audit": { stage: "Tech audit", statusType: ACTIVE }
-    "on page": { stage: "On-page creation", statusType: ACTIVE }
-    "on page creation": { stage: "On-page creation", statusType: ACTIVE }
-    "new page content": { stage: "On-page creation", statusType: ACTIVE }
-    "implementation - pooja": { stage: "On-page implementation", statusType: ACTIVE, assignee: "Pooja" }
-    "implementation - (pooja)": { stage: "On-page implementation", statusType: ACTIVE, assignee: "Pooja" }
-    "backlinks": { stage: "Monthly cycle", statusType: ACTIVE }
-    "backlinks new": { stage: "Monthly cycle", statusType: ACTIVE }
+    "on boarding": { stage: "Onboarding", statusType: ACTIVE }
+    "welcome onboard": { stage: "Onboarding", statusType: ACTIVE }
+    "consultation": { stage: "Consultation", statusType: ACTIVE }
+    "digital strategy": { stage: "Digital Strategy", statusType: ACTIVE }
+    "keyword analysis": { stage: "Keyword Analysis", statusType: ACTIVE }
+    "keywords to finalise": { stage: "Keywords to Finalise", statusType: WAITING_ON_CLIENT }
+    "create baseline - utkarsha": { stage: "Baseline", statusType: ACTIVE, assignee: "Utkarsha" }
+    "baseline": { stage: "Baseline", statusType: ACTIVE }
+    "tech audit": { stage: "Baseline", statusType: ACTIVE }
+    "on page": { stage: "Mapped Page Content", statusType: ACTIVE }
+    "on page creation": { stage: "Mapped Page Content", statusType: ACTIVE }
+    "mapped page content": { stage: "Mapped Page Content", statusType: ACTIVE }
+    "new page content": { stage: "New Page Content", statusType: ACTIVE }
+    "on-page implementation": { stage: "On-page Implementation", statusType: ACTIVE }
+    "implementation - pooja": { stage: "On-page Implementation", statusType: ACTIVE, assignee: "Pooja" }
+    "implementation - (pooja)": { stage: "On-page Implementation", statusType: ACTIVE, assignee: "Pooja" }
+    "backlinks": { stage: "Backlinks", statusType: ACTIVE }
+    "backlinks new": { stage: "Backlinks", statusType: ACTIVE }
+    "pending or on hold": { stage: "Pending or On Hold", statusType: ON_HOLD }
+    "stop work": { stage: "Stop Work", statusType: STOPPED }
+    "stopped work": { stage: "Stop Work", statusType: STOPPED }
+    "project stopped": { stage: "Stop Work", statusType: STOPPED }
   GOOGLE_ADS:
     "keyword analysis budgeting": { stage: "Keyword analysis and budgeting", statusType: ACTIVE }
     "strategy call": { stage: "Strategy call", statusType: ACTIVE }

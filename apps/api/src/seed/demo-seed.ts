@@ -49,7 +49,7 @@ export const DEMO_CLIENTS: DemoClient[] = [
     contractValue: DEMO_CLIENT.contractValue,
     contacts: DEMO_CONTACTS.map((c) => ({ ...c })),
     projects: [
-      { department: 'SEO', packageName: 'SEO Standard (30 keywords, 100 backlinks a month)', stage: 'On-page creation', startDate: isoDay(-40), value: '45000.00' },
+      { department: 'SEO', packageName: 'SEO Standard (30 keywords, 100 backlinks a month)', stage: 'Mapped Page Content', startDate: isoDay(-40), value: '45000.00' },
       { department: 'GOOGLE_ADS', packageName: 'Google Ads Standard', stage: 'Strategy call', startDate: isoDay(-6), value: '30000.00' },
       { department: 'AMC', packageName: 'AMC 10 hours a month', stage: 'Active', startDate: isoDay(-330), endDate: isoDay(35), renewalDate: isoDay(35), value: '60000.00' },
     ],

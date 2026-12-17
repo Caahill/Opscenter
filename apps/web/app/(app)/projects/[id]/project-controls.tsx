@@ -10,32 +10,15 @@ import {
   type ProjectDetailView,
   type TeamView,
 } from '@opshub/shared';
-import { Button, buttonVariants, Card, Checkbox, Collapsible, CollapsibleContent, CollapsibleTrigger, ConfirmButton, Input, Label, NativeSelect, useConfirm } from '@opshub/ui';
+import { Button, buttonVariants, Card, Checkbox, Collapsible, CollapsibleContent, CollapsibleTrigger, ConfirmButton, Input, Label, NativeSelect } from '@opshub/ui';
 import { useState } from 'react';
-import { send, SendError, useAction } from '@/lib/client';
+import { useStageMove } from '@/features/projects/stage-move';
+import { send, useAction } from '@/lib/client';
 
 /** Stage stepper: click a stage to move there. An incomplete checklist asks before overriding. */
 export function StageStepper({ project, canManage }: { project: ProjectDetailView; canManage: boolean }) {
-  const { run, error, setError } = useAction();
-  const [confirm, confirmDialog] = useConfirm();
+  const { move, error, dialogs } = useStageMove();
   const stages = project.stages ?? [];
-
-  async function move(stageId: string, name: string) {
-    await run(async () => {
-      try {
-        return await send('POST', `/projects/${project.id}/move-stage`, { stageId });
-      } catch (e) {
-        if (e instanceof SendError && e.code === 'CHECKLIST_INCOMPLETE') {
-          if (await confirm({ title: `Move to "${name}" anyway?`, description: `${e.message}\n\nThe override is logged.`, confirmLabel: 'Move anyway' })) {
-            return send('POST', `/projects/${project.id}/move-stage`, { stageId, override: true });
-          }
-          setError(null);
-          return undefined;
-        }
-        throw e;
-      }
-    });
-  }
 
   return (
     <div>
@@ -55,7 +38,7 @@ export function StageStepper({ project, canManage }: { project: ProjectDetailVie
                 variant={current ? 'default' : 'outline'}
                 size="sm"
                 disabled={!canManage || current}
-                onClick={() => move(s.id, s.name)}
+                onClick={() => move(project.id, { stageId: s.id, name: s.name, statusType: s.statusType })}
                 aria-current={current ? 'step' : undefined}
                 className={`rounded-full disabled:opacity-100 ${current ? '' : cls}`}
                 title={s.phase === 'CYCLE' ? 'Monthly cycle stage' : undefined}
@@ -66,7 +49,7 @@ export function StageStepper({ project, canManage }: { project: ProjectDetailVie
           );
         })}
       </ol>
-      {confirmDialog}
+      {dialogs}
       {error ? <p className="mt-2 text-[14px] text-error">{error}</p> : null}
     </div>
   );

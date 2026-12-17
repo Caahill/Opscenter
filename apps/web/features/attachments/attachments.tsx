@@ -27,12 +27,12 @@ export function AttachmentList({ attachments }: { attachments: AttachmentView[] 
   );
 }
 
-export function UploadButton({ path }: { path: string }) {
+export function UploadButton({ path, fields, label = 'Upload a file' }: { path: string; fields?: Record<string, string>; label?: string }) {
   const { run, error, busy } = useAction();
   return (
     <div className="mt-3">
       <label className="inline-flex min-h-9 cursor-pointer items-center rounded-md border border-border px-3 text-[14px] hover:border-border-strong">
-        {busy ? 'Uploading...' : 'Upload a file'}
+        {busy ? 'Uploading...' : label}
         <input
           type="file"
           className="sr-only"
@@ -40,7 +40,7 @@ export function UploadButton({ path }: { path: string }) {
           onChange={(e) => {
             const file = e.target.files?.[0];
             e.target.value = '';
-            if (file) void run(() => upload(path, file));
+            if (file) void run(() => upload(path, file, fields));
           }}
         />
       </label>

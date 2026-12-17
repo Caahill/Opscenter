@@ -110,6 +110,11 @@ export const MoveStageInput = z.object({
   stageId: id,
   /** Move on although the current stage checklist is incomplete; logged as an override. */
   override: z.boolean().optional(),
+  /** Needed to move into an on-hold stage ("Pending or On Hold"). */
+  holdReason: optionalText(200),
+  /** Needed to move into a stopped stage ("Stop Work"), like POST /stop. */
+  stopReason: z.enum(STOP_REASONS).optional(),
+  stopNote: optionalText(500),
 });
 export type MoveStageInput = z.infer<typeof MoveStageInput>;
 

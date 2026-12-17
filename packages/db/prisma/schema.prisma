@@ -254,16 +254,19 @@ model Pipeline {
 }
 
 model Stage {
-  id         String     @id @default(cuid())
-  pipelineId String
-  pipeline   Pipeline   @relation(fields: [pipelineId], references: [id])
-  name       String // never a person's name (validated)
-  order      Int
-  statusType StatusType
-  phase      String // SETUP or CYCLE
-  slaDays    Int?
-  checklist  Json // [{text, ownerRole}]
-  projects   Project[]
+  id          String       @id @default(cuid())
+  pipelineId  String
+  pipeline    Pipeline     @relation(fields: [pipelineId], references: [id])
+  name        String // never a person's name (validated)
+  order       Int
+  statusType  StatusType
+  phase       String // SETUP or CYCLE
+  slaDays     Int?
+  checklist   Json // [{text, ownerRole}]
+  projects    Project[]
+  /// Work and files done in this phase (PRD 1.1 Phases).
+  tasks       Task[]
+  attachments Attachment[]
 }
 
 model Package {
@@ -370,6 +373,9 @@ model Attachment {
   project      Project  @relation(fields: [projectId], references: [id])
   taskId       String?
   task         Task?    @relation(fields: [taskId], references: [id])
+  /// The phase the file belongs to (PRD 1.1 Phases): the project's stage when uploaded, or picked.
+  stageId      String?
+  stage        Stage?   @relation(fields: [stageId], references: [id])
   storageKey   String // shared by copies made on hand-off
   fileName     String
   contentType  String
@@ -380,12 +386,16 @@ model Attachment {
 
   @@index([projectId])
   @@index([taskId])
+  @@index([stageId])
 }
 
 model Task {
   id                String          @id @default(cuid())
   projectId         String
   project           Project         @relation(fields: [projectId], references: [id])
+  /// The phase the task belongs to (PRD 1.1 Phases): its template's stage, or the project's stage when made.
+  stageId           String?
+  stage             Stage?          @relation(fields: [stageId], references: [id])
   parentTaskId      String?
   title             String
   type              TaskType
@@ -423,6 +433,7 @@ model Task {
   @@index([teamId, statusType])
   @@index([parentTaskId])
   @@index([projectId, cycleMonth])
+  @@index([stageId])
   @@index([teamId, queuedAt])
   @@index([createdById, statusType])
 }

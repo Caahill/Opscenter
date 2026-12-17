@@ -6,7 +6,7 @@ import { EVERYONE, ROLE_GUIDES, type Tip } from '@/lib/guide';
 
 const GLOSSARY: Array<{ term: string; meaning: string }> = [
   { term: 'Board', meaning: 'All projects of one department, in columns by stage.' },
-  { term: 'Pipeline', meaning: 'The list of stages a department’s projects move through, e.g. Access → Keyword research → Baseline report.' },
+  { term: 'Pipeline', meaning: 'The list of stages a department’s projects move through, e.g. Access → Keyword Analysis → Baseline.' },
   { term: 'Package', meaning: 'What the client bought, e.g. “SEO Standard”. Starting a project from a package creates its setup tasks; retainers also get monthly tasks.' },
   { term: 'Capacity', meaning: 'Estimated hours of open tasks against hours available after leave and holidays. Over 100% means overloaded.' },
   { term: 'Triage', meaning: 'Deciding what a client message needs: a task, a reply, or nothing. Ops Hub suggests one; a person confirms.' },

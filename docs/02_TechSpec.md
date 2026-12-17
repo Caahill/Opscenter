@@ -699,14 +699,16 @@ List ids taken from ClickUp view URLs on 25 Oct 2026. The import CLI must re-rea
 | In Progress / Development | Web Dev: Development | ACTIVE |
 | In Review | Web Dev: Client review | WAITING_ON_CLIENT |
 | Active AMC | AMC: Active | ACTIVE |
-| Keyword Analysis | SEO: Keyword research | ACTIVE |
-| Keywords to Finalise | SEO: Keywords approved by client | WAITING_ON_CLIENT |
-| Create Baseline - Utkarsha | SEO: Baseline report, assignee = Utkarsha | ACTIVE |
-| On Page / On Page Creation | SEO: On-page creation | ACTIVE |
-| Implementation - Pooja / Implementation - (Pooja) | SEO: On-page implementation, assignee = Pooja | ACTIVE |
-| Backlinks / Backlinks New | SEO: cycle (Backlinks quota) | ACTIVE |
-| Pending or On Hold | current stage kept | ON_HOLD |
-| Stop Work / Stopped Work / Project Stopped | current stage kept | STOPPED (reason from tags or "Unknown") |
+| On Boarding / Welcome Onboard | SEO: Onboarding | ACTIVE |
+| Consultation, Digital Strategy, Keyword Analysis | SEO: stage of the same name | ACTIVE |
+| Keywords to Finalise | SEO: Keywords to Finalise | WAITING_ON_CLIENT |
+| Create Baseline - Utkarsha / Tech Audit | SEO: Baseline (assignee = Utkarsha for the first) | ACTIVE |
+| On Page / On Page Creation / Mapped Page Content | SEO: Mapped Page Content | ACTIVE |
+| New Page Content | SEO: New Page Content | ACTIVE |
+| Implementation - Pooja / Implementation - (Pooja) | SEO: On-page Implementation, assignee = Pooja | ACTIVE |
+| Backlinks / Backlinks New | SEO: Backlinks (cycle) | ACTIVE |
+| Pending or On Hold | SEO: Pending or On Hold; other departments: current stage kept | ON_HOLD |
+| Stop Work / Stopped Work / Project Stopped | SEO: Stop Work; other departments: current stage kept | STOPPED (reason from tags or "Unknown") |
 | Strategy Call ... Ads Live | Google Ads stage of same name | ACTIVE (not DONE) |
 | Active Clients | Social Media: cycle | ACTIVE |
 | Complete / Closed / Project Closed | last stage | DONE |
@@ -789,6 +791,8 @@ As built (Phase 1C), in `packages/shared/src/capacity.ts`:
 - A move writes `ActivityLog` and resets `stageEnteredAt`.
 - Moving forward checks the stage's entry checklist; incomplete items warn but do not block (PM override is logged).
 - `STOPPED` requires `stopReason`. `ON_HOLD` and `WAITING_ON_CLIENT` pause SLA timers.
+- A stage can itself be on hold or stopped (SEO's "Pending or On Hold" and "Stop Work"). `move-stage` into one needs `holdReason` or `stopReason` (+ `stopNote`), else `400`. `PATCH /projects/:id { statusType: ON_HOLD }` and `POST /stop` move the card into that pipeline's hold or stop stage when it has one; resuming from the hold stage moves it back to the stage it came from (from the last `STAGE_MOVED` log), else the first stage. Each move is logged.
+- **Phases (PRD 1.1, Dec 2026).** `Task.stageId` and `Attachment.stageId` (nullable, `ON DELETE SET NULL`) record the phase. Template tasks get their template's `stage` by name; any other insert without one gets the project's current stage from a database trigger (a file on a task takes the task's). `POST /projects/:id/attachments` takes an optional `stageId` form field (must be a stage of the project's pipeline) and needs `task.update` in scope, so Admin, any PM, the Team Leader of the project's team and assigned Team Members can add files. Migration `20261217100000_seo_phases` back-fills phases from `STAGE_MOVED` history, adds SEO and Advanced SEO pipeline v2 with the ClickUp boxes and moves projects, tasks, files and checklist rows to the new stages by name. DTO fields: `project.clientWebsite`, `task.stageId`, `attachment.stageId`.
 
 ### 9.3 Hand-off
 
