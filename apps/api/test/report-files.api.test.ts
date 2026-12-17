@@ -7,7 +7,7 @@ import { FakeGmailClient } from '@opshub/integrations';
 import type { ConsolidatedInfoView, FilePreviewView, RankingReportView } from '@opshub/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GMAIL } from '../src/inbox/providers';
-import { columnLabel, shiftFormula } from '../src/rankings/consolidated-xlsx';
+import { columnLabel, previewXlsx, shiftFormula } from '../src/rankings/consolidated-xlsx';
 import { AS, RUN, startApp, type TestContext } from './helpers';
 
 type Who = keyof typeof AS;
@@ -169,6 +169,16 @@ describe('consolidated Excel helpers', () => {
   it('moves formulas one column right past the new column', () => {
     expect(shiftFormula('B3-C3', 0, 2)).toBe('C3-D3');
     expect(shiftFormula('A3&"B3"', 2, 2)).toBe('A5&"B3"');
+  });
+
+  it('shows a merged title once in the table view', async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Ranks');
+    ws.addRow(['Demo Co Keyword Ranking Report']);
+    ws.addRow(['Keyword', '30th Nov 26', '15th Nov 26']);
+    ws.mergeCells('A1:C1');
+    const preview = await previewXlsx(Buffer.from(await wb.xlsx.writeBuffer()));
+    expect(preview.sheets[0]!.rows[0]).toEqual(['Demo Co Keyword Ranking Report', '', '']);
   });
 });
 

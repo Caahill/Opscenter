@@ -459,7 +459,11 @@ export async function previewXlsx(
       for (let r = 1; r <= Math.min(ws.rowCount, 500); r++) {
         const row = ws.getRow(r);
         const cells: string[] = [];
-        for (let c = 1; c <= cols; c++) cells.push(cellText(row.getCell(c)));
+        for (let c = 1; c <= cols; c++) {
+          const cell = row.getCell(c);
+          // A merged block shows its text once, in its first cell.
+          cells.push(cell.isMerged && cell.master.address !== cell.address ? '' : cellText(cell));
+        }
         rows.push(cells);
       }
       while (rows.length && rows[rows.length - 1]!.every((x) => !x)) rows.pop();
