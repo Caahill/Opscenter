@@ -182,7 +182,11 @@ export class ScopeService {
   /** Billing requests: every one for Admin and Accounts, the PM's own clients' for a PM. */
   billingWhere(v: AuthedViewer, scopes: Scope[]): Prisma.BillingRequestWhereInput {
     if (scopes.includes('ALL') || scopes.includes('BILLING')) return {};
-    return scopes.includes('OWN_CLIENTS') ? { client: { pmId: v.userId } } : NOTHING;
+    const or: Prisma.BillingRequestWhereInput[] = [];
+    if (scopes.includes('OWN_CLIENTS')) or.push({ client: { pmId: v.userId } });
+    // Anyone who asked for an invoice follows it (Pre-Sales, PMs on a client they no longer hold).
+    if (scopes.includes('OWN_CLIENTS') || scopes.includes('SALES_TEAM')) or.push({ raisedById: v.userId });
+    return or.length ? { OR: or } : NOTHING;
   }
 
   /** Renewals: Accounts hears about every retainer and AMC (PRD 4.3), a PM about their own. */

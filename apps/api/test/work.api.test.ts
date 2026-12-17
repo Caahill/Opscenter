@@ -1,5 +1,6 @@
 // Phase 1B behaviour: PRD 1.1 to 1.5 acceptance criteria and the data rules around them.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DEFAULT_TIMEZONE, todayIn } from '@opshub/shared';
 import { AS, RUN, startApp, type TestContext } from './helpers';
 
 let ctx: TestContext;
@@ -17,7 +18,7 @@ afterAll(() => ctx.close());
 async function newClient(name: string, market = 'IN') {
   const res = await post('PM_OWN', '/api/v1/clients', { companyName: `${name} ${RUN}`, market, website: `https://www.${name.toLowerCase()}-${RUN}.example/` });
   expect(res.status, JSON.stringify(res.body)).toBe(201);
-  return res.body as { id: string; website: string };
+  return res.body as { id: string; website: string; companyName: string };
 }
 
 async function newProject(clientId: string, department: string, packageName?: string) {
@@ -132,11 +133,69 @@ describe('client status (active, on hold, inactive)', () => {
     expect(after.body.projects.map((p: { id: string }) => p.id)).toContain(project.id);
   });
 
+  it('only active clients are offered when logging work or assigning a task', async () => {
+    const client = await newClient('Picker');
+    const project = await newProject(client.id, 'SEO');
+    const offered = async () => {
+      const mis = (await get('PM_OWN', '/api/v1/me/mis/options')).body.projects.map((p: { id: string }) => p.id);
+      const assign = (await get('PM_OWN', '/api/v1/task-projects')).body.map((p: { id: string }) => p.id);
+      return { mis: mis.includes(project.id), assign: assign.includes(project.id) };
+    };
+    expect(await offered()).toEqual({ mis: true, assign: true });
+    for (const status of ['PAUSED', 'CHURNED'] as const) {
+      expect((await patch('PM_OWN', `/api/v1/clients/${client.id}`, { status })).status).toBe(200);
+      expect(await offered(), status).toEqual({ mis: false, assign: false });
+    }
+    expect((await patch('PM_OWN', `/api/v1/clients/${client.id}`, { status: 'ACTIVE' })).status).toBe(200);
+    expect(await offered()).toEqual({ mis: true, assign: true });
+  });
+
   it('the PM edits the client details', async () => {
     const client = await newClient('Rename');
     const res = await patch('PM_OWN', `/api/v1/clients/${client.id}`, { companyName: `Renamed ${RUN}`, market: 'AE' });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body).toMatchObject({ companyName: `Renamed ${RUN}`, market: 'AE' });
+  });
+});
+
+describe('PRD 1.5 clients list numbers (Loop parity)', () => {
+  it('counts open, overdue and done tasks, your hours and the last day worked, per client and in scope', async () => {
+    const client = await newClient('Numbers');
+    const project = await newProject(client.id, 'SEO');
+    const memberId = await ctx.userId(AS.TEAM_MEMBER);
+    const late = await post('PM_OWN', '/api/v1/tasks', { projectId: project.id, title: `Late ${RUN}`, assigneeId: memberId, dueDate: '2026-01-05' });
+    expect(late.status, JSON.stringify(late.body)).toBe(201);
+    const finished = await post('PM_OWN', '/api/v1/tasks', { projectId: project.id, title: `Finished ${RUN}` });
+    expect((await patch('PM_OWN', `/api/v1/tasks/${finished.body.id}`, { statusType: 'DONE' })).status).toBe(200);
+    const today = todayIn(DEFAULT_TIMEZONE);
+    const activity = await ctx.prisma.misActivity.findFirstOrThrow();
+    const product = await ctx.prisma.misProduct.findFirstOrThrow();
+    const log = await post('PM_OWN', '/api/v1/worklog', { date: today, projectId: project.id, title: `Review ${RUN}`, activityId: activity.id, productId: product.id, minutes: 60 });
+    expect(log.status, JSON.stringify(log.body)).toBe(201);
+
+    const row = async (who: keyof typeof AS) => {
+      const res = await get(who, `/api/v1/clients/work?search=${encodeURIComponent(client.companyName)}`);
+      expect(res.status, who).toBe(200);
+      return (res.body as Array<{ clientId: string }>).find((r) => r.clientId === client.id);
+    };
+    expect(await row('PM_OWN')).toEqual({
+      clientId: client.id,
+      open: 1,
+      overdue: 1,
+      doneThisMonth: 1,
+      myMinutes: 60,
+      lastWorkedOn: today,
+      activeThisMonth: true,
+      people: [{ id: memberId, name: expect.any(String) }],
+    });
+    // Your hours are your own; other people see the client's numbers without them.
+    expect(await row('ADMIN')).toMatchObject({ open: 1, doneThisMonth: 1, myMinutes: 0 });
+    expect(await row('PM_OTHER')).toMatchObject({ myMinutes: 0 });
+    // A Team Member only counts tasks they may read: their own, not the PM's finished one.
+    expect(await row('TEAM_MEMBER')).toMatchObject({ open: 1, overdue: 1, doneThisMonth: 0, myMinutes: 0 });
+    expect((await get('TEAM_LEADER', '/api/v1/clients/work')).status).toBe(200);
+    expect((await get('ACCOUNTS', '/api/v1/clients/work')).status).toBe(200);
+    expect((await get('HR', '/api/v1/clients/work')).status).toBe(403);
   });
 });
 

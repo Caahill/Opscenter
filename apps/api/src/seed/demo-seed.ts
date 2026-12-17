@@ -2,7 +2,9 @@
 // (AGENTS.md rule 9); Demo Co reuses the policy preview's fake contacts so the masking crawler
 // can search real endpoints for them.
 import { randomUUID } from 'node:crypto';
-import { notifyLeaveImpact, type Department, type PrismaClient } from '@opshub/db';
+import { importRankingRuns, notifyLeaveImpact, type Department, type PrismaClient } from '@opshub/db';
+import { FakeSerpConsole } from '@opshub/integrations';
+import { SerpConsoleFeed } from '@opshub/shared';
 import { DEFAULT_TIMEZONE, MARKET_CALLING_CODES, OPEN_STATUS_TYPES, todayIn } from '@opshub/shared';
 import type { CryptoService } from '../crypto/crypto.service';
 import { DEMO_CLIENT, DEMO_CONTACTS, DEMO_LEAVE } from '../dev/preview-fixture';
@@ -47,7 +49,7 @@ export const DEMO_CLIENTS: DemoClient[] = [
     contractValue: DEMO_CLIENT.contractValue,
     contacts: DEMO_CONTACTS.map((c) => ({ ...c })),
     projects: [
-      { department: 'SEO', packageName: 'SEO Standard (30 keywords, 100 backlinks a month)', stage: 'On-page creation', startDate: isoDay(-40), value: '45000.00' },
+      { department: 'SEO', packageName: 'SEO Standard (30 keywords, 100 backlinks a month)', stage: 'Mapped Page Content', startDate: isoDay(-40), value: '45000.00' },
       { department: 'GOOGLE_ADS', packageName: 'Google Ads Standard', stage: 'Strategy call', startDate: isoDay(-6), value: '30000.00' },
       { department: 'AMC', packageName: 'AMC 10 hours a month', stage: 'Active', startDate: isoDay(-330), endDate: isoDay(35), renewalDate: isoDay(35), value: '60000.00' },
     ],
@@ -171,6 +173,10 @@ export async function seedDemo(prisma: PrismaClient, crypto: CryptoService): Pro
       });
     }
     created++;
+  }
+  // Ranking dashboard (PRD 6.4): Demo Co's invented SERP Console checks. Idempotent by run id.
+  if (!(await prisma.rankingCheck.findFirst({ where: { externalId: { startsWith: 'fake-demo-' } } }))) {
+    await importRankingRuns(prisma, SerpConsoleFeed.parse(await new FakeSerpConsole().finishedRuns(null)).runs);
   }
   return { clients: created, leave: await seedLeaveDemo(prisma, crypto), inbox: await seedInboxDemo(prisma, crypto), billing: await seedBillingDemo(prisma), chat: await seedChatDemo(prisma) };
 }

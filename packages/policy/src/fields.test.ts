@@ -51,6 +51,14 @@ describe('field policy table', () => {
     expect(got).toEqual(expected);
   });
 
+  it('whoever raised a billing request sees it as the client PM does, nobody else gains (PRD 4.4)', () => {
+    const sales = v(['TEAM_MEMBER'], 'u_sales');
+    expect(resolveVisibility('billingRequest.amount', sales, { ...ctx, requestedById: 'u_sales' })).toBe('full');
+    expect(resolveVisibility('billingRequest.sentAt', sales, { ...ctx, requestedById: 'u_sales' })).toBe('full');
+    expect(resolveVisibility('billingRequest.amount', sales, { ...ctx, requestedById: 'u_someone' })).toBe('none');
+    expect(resolveVisibility('billingRequest.amount', member, ctx)).toBe('none');
+  });
+
   it('Accounts sees billing contacts in full and no other contact', () => {
     expect(resolveVisibility('contact.email', accounts, { contactRole: 'BILLING' })).toBe('full');
     expect(resolveVisibility('contact.email', accounts, { contactRole: 'MARKETING' })).toBe('none');

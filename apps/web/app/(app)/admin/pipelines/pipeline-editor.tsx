@@ -2,7 +2,7 @@
 import { STATUS_LABELS, STATUS_TYPES, type PipelineView, type StatusType } from '@opshub/shared';
 import { Button, Card, Chip, Input, NativeSelect } from '@opshub/ui';
 import { useState } from 'react';
-import { StatusChip } from '@/lib/chips';
+import { StatusChip } from '@/components/chips';
 import { send, useAction } from '@/lib/client';
 import { plural } from '@/lib/format';
 

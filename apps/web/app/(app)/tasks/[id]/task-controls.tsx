@@ -7,15 +7,13 @@ import {
   TASK_TYPE_LABELS,
   TASK_TYPES,
   type ChecklistItemView,
-  type CommentView,
   type TaskDetailView,
   type UserView,
 } from '@opshub/shared';
 import { Button, Card, Checkbox, Input, Label, NativeSelect, Textarea } from '@opshub/ui';
 import { useState, type FormEvent } from 'react';
-import { CapacityWarning } from '@/lib/capacity-warning';
+import { CapacityWarning } from '@/features/capacity/capacity-warning';
 import { send, useAction } from '@/lib/client';
-import { formatDateTime } from '@/lib/format';
 
 const STEPS = [0, 25, 50, 75, 100];
 
@@ -195,40 +193,5 @@ export function SubtaskForm({ task }: { task: TaskDetailView }) {
       </Button>
       {error ? <p className="text-[14px] text-error">{error}</p> : null}
     </form>
-  );
-}
-
-export function Comments({ taskId, comments, timezone }: { taskId: string; comments: CommentView[]; timezone: string }) {
-  const { run, error, busy } = useAction();
-  const [body, setBody] = useState('');
-  return (
-    <div>
-      <ul className="mt-2 space-y-3">
-        {comments.map((c) => (
-          <li key={c.id} className="text-[14px]">
-            <p className="text-[12px] text-muted">
-              <span className="font-semibold text-body">{c.authorName}</span> · {c.createdAt ? formatDateTime(c.createdAt, timezone) : ''}
-            </p>
-            <p className="whitespace-pre-wrap">{c.body}</p>
-          </li>
-        ))}
-        {comments.length === 0 ? <li className="text-[14px] text-muted">No comments yet.</li> : null}
-      </ul>
-      <form
-        className="mt-3 grid gap-2"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (await run(() => send('POST', `/tasks/${taskId}/comments`, { body }))) setBody('');
-        }}
-      >
-        <Textarea className="min-h-20" placeholder="Write a comment" value={body} onChange={(e) => setBody(e.target.value)} required />
-        <div>
-          <Button type="submit" disabled={busy}>
-            Comment
-          </Button>
-        </div>
-        {error ? <p className="text-[14px] text-error">{error}</p> : null}
-      </form>
-    </div>
   );
 }

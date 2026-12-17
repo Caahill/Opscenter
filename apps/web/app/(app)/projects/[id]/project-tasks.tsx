@@ -3,8 +3,8 @@ import { PRIORITY_LABELS, PRIORITIES, type ProjectDetailView, type UserView } fr
 import { Button, Card, Chip, Input, Label, NativeSelect } from '@opshub/ui';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
-import { CapacityWarning } from '@/lib/capacity-warning';
-import { PriorityChip, StatusChip } from '@/lib/chips';
+import { CapacityWarning } from '@/features/capacity/capacity-warning';
+import { PriorityChip, StatusChip } from '@/components/chips';
 import { send, useAction } from '@/lib/client';
 import { formatDate, isOverdue, plural } from '@/lib/format';
 

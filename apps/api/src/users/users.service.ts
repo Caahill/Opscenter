@@ -24,6 +24,7 @@ export function toUserData(u: User) {
     location: u.location,
     active: u.active,
     createdAt: u.createdAt,
+    extraAccess: u.extraAccess,
   };
 }
 
@@ -44,8 +45,9 @@ export class UsersService {
   }
 
   async me(viewer: AuthedViewer) {
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: viewer.userId }, include: { team: true } });
-    return { user, teamName: user.team?.name ?? null, permissions: permissionsFor(user.roles as Role[]) };
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: viewer.userId }, include: { team: true, leads: { select: { department: true } } } });
+    const departments = [...(user.team ? [user.team.department] : []), ...user.leads.map((t) => t.department)];
+    return { user, teamName: user.team?.name ?? null, permissions: permissionsFor(user.roles as Role[], departments, user.extraAccess) };
   }
 
   async create(actor: AuthedViewer, input: CreateUserInput) {
@@ -93,12 +95,16 @@ export class UsersService {
         timezone: input.timezone,
         location: input.location,
         active: input.active,
+        extraAccess: input.extraAccess,
         team: input.teamId === undefined ? undefined : input.teamId ? { connect: { id: input.teamId } } : { disconnect: true },
       };
       const updated = await tx.user.update({ where: { id }, data });
 
       if (input.roles && !sameRoles(before.roles, input.roles)) {
         await this.audit.record(actor.userId, 'ROLE_CHANGE', 'User', id, { from: before.roles, to: input.roles }, tx);
+      }
+      if (input.extraAccess && !sameRoles(before.extraAccess, input.extraAccess)) {
+        await this.audit.record(actor.userId, 'ACCESS_CHANGE', 'User', id, { from: before.extraAccess, to: input.extraAccess }, tx);
       }
       if (deactivating) {
         const meta = await this.offboard(tx, updated);

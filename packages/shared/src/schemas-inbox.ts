@@ -35,6 +35,8 @@ export const ListThreadsQuery = z.object({
   channel: z.enum(CHANNELS).optional(),
   clientId: id.optional(),
   projectId: id.optional(),
+  /** Threads with a message on this task (PRD 2.5, email from a task like ClickUp). */
+  taskId: id.optional(),
   /** Threads whose latest message is older than this (paging). */
   before: z.string().datetime({ offset: true }).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(30),

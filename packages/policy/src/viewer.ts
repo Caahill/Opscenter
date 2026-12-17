@@ -5,6 +5,8 @@ export interface Viewer {
   userId: string;
   roles: readonly Role[];
   teamId: string | null;
+  /** Access Admin gave this person on top of their roles (EXTRA_ACCESS). */
+  extraAccess?: readonly string[];
 }
 
 /** Facts about the record that change what a viewer may see. */
@@ -13,6 +15,11 @@ export interface RecordContext {
   clientPmId?: string | null;
   /** Contact role, for the Accounts "billing contact only" rule. */
   contactRole?: string | null;
+  /**
+   * Who raised this billing request. They see it as the client's PM does (PRD 4.4), so Pre-Sales
+   * can follow and approve the invoices they asked for.
+   */
+  requestedById?: string | null;
 }
 
 export const VIEWER_CLASSES = [
@@ -33,6 +40,7 @@ export type ViewerClass = (typeof VIEWER_CLASSES)[number];
 export function viewerClasses(viewer: Viewer | null, ctx: RecordContext = {}): ViewerClass[] {
   if (!viewer) return [];
   const out: ViewerClass[] = [];
+  if (ctx.requestedById && ctx.requestedById === viewer.userId) out.push('PM_OWN');
   for (const role of viewer.roles) {
     switch (role) {
       case 'ADMIN':

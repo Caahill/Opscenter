@@ -51,3 +51,17 @@ export function isOverdue(dueDate: string | null | undefined, status?: string | 
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
   return dueDate.slice(0, 10) < today;
 }
+
+/** "https://www.demo-co.example.com/" -> "demo-co.example.com". */
+export function siteLabel(website: string | null | undefined): string | null {
+  const raw = website?.trim();
+  if (!raw) return null;
+  try {
+    return new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).hostname.replace(/^www\./i, '');
+  } catch {
+    return raw;
+  }
+}
+
+/** A website as typed ("demo-co.example.com") -> a link target ("https://demo-co.example.com"). */
+export const siteHref = (website: string) => (/^https?:\/\//i.test(website.trim()) ? website.trim() : `https://${website.trim()}`);

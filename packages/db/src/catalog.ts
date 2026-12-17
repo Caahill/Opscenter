@@ -18,6 +18,47 @@ const s = (name: string, statusType: StatusType = 'ACTIVE', extra: Partial<Stage
 });
 const cycle = (name: string): StageSeed => ({ name, statusType: 'ACTIVE', phase: 'CYCLE' });
 
+/**
+ * SEO and Advanced SEO boxes, the same as the team's ClickUp board (decided by Vedika, 17 Dec 2026),
+ * with Access first. "Pending or On Hold" and "Stop Work" are stages whose status type is ON_HOLD and
+ * STOPPED, so moving a client there pauses its SLA or stops it with a reason.
+ */
+export const SEO_STAGE_NAMES = [
+  'Access',
+  'Onboarding',
+  'Consultation',
+  'Digital Strategy',
+  'Keyword Analysis',
+  'Keywords to Finalise',
+  'Baseline',
+  'On-page Implementation',
+  'Mapped Page Content',
+  'New Page Content',
+  'Backlinks',
+  'Pending or On Hold',
+  'Stop Work',
+  'Contract ended',
+] as const;
+
+const SEO_STAGES: StageSeed[] = [
+  s('Access', 'WAITING_ON_CLIENT', {
+    checklist: [{ text: 'GA access' }, { text: 'GSC access' }, { text: 'GMB access' }, { text: 'Sitemap received' }],
+  }),
+  s('Onboarding'),
+  s('Consultation'),
+  s('Digital Strategy'),
+  s('Keyword Analysis', 'ACTIVE', { slaDays: 5 }),
+  s('Keywords to Finalise', 'WAITING_ON_CLIENT'),
+  s('Baseline', 'ACTIVE', { slaDays: 5 }),
+  s('On-page Implementation', 'ACTIVE', { slaDays: 10 }),
+  s('Mapped Page Content', 'ACTIVE', { slaDays: 10 }),
+  s('New Page Content', 'ACTIVE', { slaDays: 10 }),
+  cycle('Backlinks'),
+  s('Pending or On Hold', 'ON_HOLD'),
+  s('Stop Work', 'STOPPED'),
+  s('Contract ended', 'DONE'),
+];
+
 export const PIPELINES: Record<Department, StageSeed[]> = {
   PRE_SALES: [
     s('Requested', 'NOT_STARTED'),
@@ -53,21 +94,7 @@ export const PIPELINES: Record<Department, StageSeed[]> = {
   ],
   AMC: [cycle('Active'), s('Renewal due'), s('Closed', 'DONE')],
   SPEED_AUDIT: [s('Requested', 'NOT_STARTED'), s('Audit', 'ACTIVE', { slaDays: 3 }), s('Fixes'), s('Verification'), s('Done', 'DONE')],
-  SEO: [
-    s('Access', 'WAITING_ON_CLIENT', {
-      checklist: [{ text: 'GA access' }, { text: 'GSC access' }, { text: 'GMB access' }, { text: 'Sitemap received' }],
-    }),
-    s('Keyword research', 'ACTIVE', { slaDays: 5 }),
-    s('Keywords approved by client', 'WAITING_ON_CLIENT'),
-    s('Baseline report', 'ACTIVE', { slaDays: 5 }),
-    s('Tech audit'),
-    s('On-page creation', 'ACTIVE', { slaDays: 10 }),
-    s('On-page QA', 'ACTIVE', { checklist: [{ text: 'Grammar check' }] }),
-    s('On-page implementation', 'ACTIVE', { slaDays: 7 }),
-    s('Implementation check'),
-    cycle('Monthly cycle'),
-    s('Contract ended', 'DONE'),
-  ],
+  SEO: SEO_STAGES,
   GOOGLE_ADS: [
     s('Keyword analysis and budgeting', 'ACTIVE', { slaDays: 5 }),
     s('Strategy call'),
@@ -90,20 +117,7 @@ export const PIPELINES: Record<Department, StageSeed[]> = {
     s('Revisions'),
     s('Final files delivered', 'DONE'),
   ],
-  ADVANCED_SEO: [
-    s('Access', 'WAITING_ON_CLIENT', {
-      checklist: [{ text: 'GA access' }, { text: 'GSC access' }, { text: 'GMB access' }, { text: 'Sitemap received' }],
-    }),
-    s('Keyword and competitor research', 'ACTIVE', { slaDays: 7 }),
-    s('Keywords approved by client', 'WAITING_ON_CLIENT'),
-    s('Baseline report', 'ACTIVE', { slaDays: 5 }),
-    s('Technical SEO audit', 'ACTIVE', { slaDays: 7 }),
-    s('Technical fixes', 'ACTIVE', { slaDays: 14 }),
-    s('Content and on-page plan', 'ACTIVE', { slaDays: 10 }),
-    s('On-page implementation', 'ACTIVE', { slaDays: 10 }),
-    cycle('Monthly cycle'),
-    s('Contract ended', 'DONE'),
-  ],
+  ADVANCED_SEO: SEO_STAGES,
   META_ADS: [
     s('Audience and budget plan', 'ACTIVE', { slaDays: 5 }),
     s('Strategy call'),
@@ -159,17 +173,17 @@ export interface PackageSeed {
 
 // The SEO setup list follows the ClickUp template task (PRD "SEO delivery checklist").
 const SEO_SETUP: Tpl[] = [
-  { title: 'Send welcome email', stage: 'Access', estimateH: 0.5, dueInDays: 1 },
+  { title: 'Send welcome email', stage: 'Onboarding', estimateH: 0.5, dueInDays: 1 },
   { title: 'Get GA and GSC access', stage: 'Access', estimateH: 1, dueInDays: 3 },
   { title: 'Collect sitemap', stage: 'Access', estimateH: 0.5, dueInDays: 3 },
-  { title: 'Set up GA reporting', stage: 'Access', estimateH: 2, dueInDays: 5 },
-  { title: 'Keyword suggestions', stage: 'Keyword research', estimateH: 6, dueInDays: 7 },
-  { title: 'Get client-approved keywords', stage: 'Keywords approved by client', estimateH: 1, dueInDays: 10 },
-  { title: 'Baseline report', type: 'REPORT', stage: 'Baseline report', estimateH: 4, dueInDays: 14 },
-  { title: 'On-page creation', stage: 'On-page creation', estimateH: 12, dueInDays: 21 },
-  { title: 'Grammar check', stage: 'On-page QA', estimateH: 2, dueInDays: 23 },
-  { title: 'On-page implementation', stage: 'On-page implementation', estimateH: 8, dueInDays: 28 },
-  { title: 'Implementation check', stage: 'Implementation check', estimateH: 2, dueInDays: 30 },
+  { title: 'Set up GA reporting', stage: 'Onboarding', estimateH: 2, dueInDays: 5 },
+  { title: 'Keyword suggestions', stage: 'Keyword Analysis', estimateH: 6, dueInDays: 7 },
+  { title: 'Get client-approved keywords', stage: 'Keywords to Finalise', estimateH: 1, dueInDays: 10 },
+  { title: 'Baseline report', type: 'REPORT', stage: 'Baseline', estimateH: 4, dueInDays: 14 },
+  { title: 'On-page creation', stage: 'Mapped Page Content', estimateH: 12, dueInDays: 21 },
+  { title: 'Grammar check', stage: 'Mapped Page Content', estimateH: 2, dueInDays: 23 },
+  { title: 'On-page implementation', stage: 'On-page Implementation', estimateH: 8, dueInDays: 28 },
+  { title: 'Implementation check', stage: 'On-page Implementation', estimateH: 2, dueInDays: 30 },
 ];
 
 export const PACKAGES: PackageSeed[] = [
@@ -187,7 +201,7 @@ export const PACKAGES: PackageSeed[] = [
   {
     department: 'SEO',
     name: 'SEO Advanced (30 keywords, 100 backlinks a month, tech audit)',
-    setupTasks: [...SEO_SETUP.slice(0, 7), { title: 'Technical SEO audit', stage: 'Tech audit', estimateH: 8, dueInDays: 18 }, ...SEO_SETUP.slice(7)],
+    setupTasks: [...SEO_SETUP.slice(0, 7), { title: 'Technical SEO audit', stage: 'Baseline', estimateH: 8, dueInDays: 18 }, ...SEO_SETUP.slice(7)],
     cycleTasks: [
       { title: 'Backlinks: 100 this month', estimateH: 20, dueInDays: 25 },
       { title: 'Ranking report', type: 'REPORT', estimateH: 2, dueInDays: 14 },
@@ -277,15 +291,15 @@ export const PACKAGES: PackageSeed[] = [
     department: 'ADVANCED_SEO',
     name: 'Advanced SEO',
     setupTasks: [
-      { title: 'Send welcome email', stage: 'Access', estimateH: 0.5, dueInDays: 1 },
+      { title: 'Send welcome email', stage: 'Onboarding', estimateH: 0.5, dueInDays: 1 },
       { title: 'Get GA, GSC and GMB access', stage: 'Access', estimateH: 1, dueInDays: 3 },
-      { title: 'Keyword and competitor research', stage: 'Keyword and competitor research', estimateH: 10, dueInDays: 7 },
-      { title: 'Get client-approved keywords', stage: 'Keywords approved by client', estimateH: 1, dueInDays: 10 },
-      { title: 'Baseline report', type: 'REPORT', stage: 'Baseline report', estimateH: 4, dueInDays: 14 },
-      { title: 'Technical SEO audit', stage: 'Technical SEO audit', estimateH: 8, dueInDays: 18 },
-      { title: 'Technical fixes', type: 'FIX', stage: 'Technical fixes', estimateH: 12, dueInDays: 30 },
-      { title: 'Content and on-page plan', stage: 'Content and on-page plan', estimateH: 8, dueInDays: 30 },
-      { title: 'On-page implementation', stage: 'On-page implementation', estimateH: 10, dueInDays: 40 },
+      { title: 'Keyword and competitor research', stage: 'Keyword Analysis', estimateH: 10, dueInDays: 7 },
+      { title: 'Get client-approved keywords', stage: 'Keywords to Finalise', estimateH: 1, dueInDays: 10 },
+      { title: 'Baseline report', type: 'REPORT', stage: 'Baseline', estimateH: 4, dueInDays: 14 },
+      { title: 'Technical SEO audit', stage: 'Baseline', estimateH: 8, dueInDays: 18 },
+      { title: 'Technical fixes', type: 'FIX', stage: 'On-page Implementation', estimateH: 12, dueInDays: 30 },
+      { title: 'Content and on-page plan', stage: 'Mapped Page Content', estimateH: 8, dueInDays: 30 },
+      { title: 'On-page implementation', stage: 'On-page Implementation', estimateH: 10, dueInDays: 40 },
     ],
     cycleTasks: [
       { title: 'Backlinks this month', estimateH: 20, dueInDays: 25 },

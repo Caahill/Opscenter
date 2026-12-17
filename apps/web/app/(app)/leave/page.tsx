@@ -3,7 +3,7 @@ import { Card, Chip, EmptyState, Label, Masked, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { api, getMe } from '@/lib/api';
 import { formatDay, formatLeave } from '@/lib/format';
-import { OutToday } from '../out-today';
+import { OutToday } from '@/features/home/out-today';
 import { BulkHolidayForm, HolidayForm, LeaveForm, LeaveRowActions, RemoveHoliday } from './leave-forms';
 
 /** PRD 3.1: HR records leave; everyone else sees availability within their scope. */

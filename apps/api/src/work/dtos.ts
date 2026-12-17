@@ -209,6 +209,7 @@ export const ProjectDto = defineDto('Project', {
   id: 'project.id',
   clientId: 'project.clientId',
   clientName: 'project.clientName',
+  clientWebsite: 'project.clientWebsite',
   department: 'project.department',
   pipelineId: 'project.pipelineId',
   stageId: 'project.stageId',
@@ -242,7 +243,7 @@ export const ProjectDto = defineDto('Project', {
 });
 
 export type ProjectRow = Project & {
-  client: Pick<Client, 'companyName' | 'pmId'>;
+  client: Pick<Client, 'companyName' | 'pmId'> & { website?: string | null };
   stage: Stage;
   team: { name: string } | null;
   package: { name: string } | null;
@@ -258,6 +259,7 @@ function projectData(p: ProjectRow, names: Names, counts?: ProjectCounts) {
     id: p.id,
     clientId: p.clientId,
     clientName: p.client.companyName,
+    clientWebsite: p.client.website ?? null,
     department: p.department,
     pipelineId: p.pipelineId,
     stageId: p.stageId,
@@ -343,6 +345,7 @@ export const TaskDto = defineDto('Task', {
   clientId: 'task.clientId',
   clientName: 'task.clientName',
   department: 'task.department',
+  stageId: 'task.stageId',
   parentTaskId: 'task.parentTaskId',
   title: 'task.title',
   type: 'task.type',
@@ -407,6 +410,7 @@ function taskData(t: TaskRow, counts?: TaskCounts) {
     clientId: t.project.clientId,
     clientName: t.project.client.companyName,
     department: t.project.department,
+    stageId: t.stageId,
     parentTaskId: t.parentTaskId,
     title: t.title,
     type: t.type,
@@ -489,6 +493,7 @@ export const presentComment = (c: TaskComment, names: Names) =>
 export const AttachmentDto = defineDto('Attachment', {
   id: 'attachment.id',
   taskId: 'attachment.taskId',
+  stageId: 'attachment.stageId',
   fileName: 'attachment.fileName',
   contentType: 'attachment.contentType',
   size: 'attachment.size',
@@ -501,6 +506,7 @@ export const presentAttachment = (a: Attachment, names: Names) =>
   present(AttachmentDto, {
     id: a.id,
     taskId: a.taskId,
+    stageId: a.stageId,
     fileName: a.fileName,
     contentType: a.contentType,
     size: a.size,
@@ -637,6 +643,18 @@ export const TeamPlanPersonDto = defineDto('TeamPlanPerson', {
   name: 'teamPlanPerson.name',
   teamName: 'teamPlanPerson.teamName',
   items: 'teamPlanPerson.items',
+});
+
+// ---- Clients list work numbers (PRD 1.5, Loop parity) ----
+export const ClientWorkDto = defineDto('ClientWork', {
+  clientId: 'clientWork.clientId',
+  open: 'clientWork.open',
+  overdue: 'clientWork.overdue',
+  doneThisMonth: 'clientWork.doneThisMonth',
+  myMinutes: 'clientWork.myMinutes',
+  lastWorkedOn: 'clientWork.lastWorkedOn',
+  activeThisMonth: 'clientWork.activeThisMonth',
+  people: 'clientWork.people',
 });
 
 // ---- Team dashboard (PRD 1.5 team dashboard) ----

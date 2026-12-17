@@ -54,7 +54,7 @@ beforeAll(async () => {
   const team = await p.team.create({ data: { name: `Planner ${RUN}`, department: 'SEO', leaderId: lead.id } });
   await p.user.update({ where: { id: lead.id }, data: { teamId: team.id } });
   const mk = (email: string, name: string) =>
-    p.user.create({ data: { email, name: `${name} ${RUN}`, roles: ['TEAM_MEMBER'], teamId: team.id, weeklyCapacityH: 48, location: LOCATION } });
+    p.user.create({ data: { email, name: `${name} ${RUN}`, roles: ['TEAM_MEMBER'], teamId: team.id, weeklyCapacityH: 40, location: LOCATION } });
   const ana = await mk(emails.ana, 'Ana');
   const ben = await mk(emails.ben, 'Ben');
   const outsider = await p.user.create({ data: { email: emails.outsider, name: `Otto ${RUN}`, roles: ['TEAM_MEMBER'], weeklyCapacityH: 48 } });
@@ -169,19 +169,19 @@ describe('PRD 3.1 leave records', () => {
 
 describe('PRD 3.3 capacity', () => {
   it('available hours drop with leave straight away, and over capacity is flagged', async () => {
-    await task('Big audit', { assigneeId: crew.ana, dueDate: '2031-03-03', estimateH: 30 });
+    await task('Big audit', { assigneeId: crew.ana, dueDate: '2031-03-03', estimateH: 22 });
     await task('Unestimated', { assigneeId: crew.ana, dueDate: '2031-03-04' });
     const res = await req('get', emails.lead, `/api/v1/capacity?week=${WEEK}`);
     expect(res.status).toBe(200);
     expect(res.body.teams).toHaveLength(1);
     const ana = member(res.body.teams[0].members, crew.ana);
-    // 48 h over 6 days = 8 h a day; 2 days of leave leaves 32 h; 30 h assigned.
-    expect(ana).toMatchObject({ availableH: 32, assignedH: 30, utilisationPct: 94, over: false, unestimatedCount: 1 });
+    // 40 h over 5 days = 8 h a day; 2 days of leave leaves 24 h; 22 h assigned.
+    expect(ana).toMatchObject({ availableH: 24, assignedH: 22, utilisationPct: 92, over: false, unestimatedCount: 1 });
     expect(ana.days.map((d) => d.leave)).toEqual([null, null, 'FULL', 'FULL', null, null, null]);
 
     await task('Extra', { assigneeId: crew.ana, dueDate: '2031-03-07', estimateH: 6 });
     const after = member((await req('get', emails.lead, `/api/v1/capacity?week=${WEEK}`)).body.teams[0].members, crew.ana);
-    expect(after).toMatchObject({ assignedH: 36, over: true, utilisationPct: 113 });
+    expect(after).toMatchObject({ assignedH: 28, over: true, utilisationPct: 117 });
   });
 
   it('office holidays reduce capacity for everyone at that location', async () => {
@@ -191,10 +191,10 @@ describe('PRD 3.3 capacity', () => {
 
     const res = await req('get', emails.lead, `/api/v1/capacity?week=${WEEK}`);
     const ben = member(res.body.teams[0].members, crew.ben);
-    expect(ben).toMatchObject({ availableH: 40, holidayDays: 1 });
+    expect(ben).toMatchObject({ availableH: 32, holidayDays: 1 });
     expect(ben.days[0]).toMatchObject({ holiday: `Test holiday ${RUN}`, availableH: 0 });
     // Not counted twice for Ana: her leave days are not holidays.
-    expect(member(res.body.teams[0].members, crew.ana).availableH).toBe(24);
+    expect(member(res.body.teams[0].members, crew.ana).availableH).toBe(16);
 
     const listed = await req('get', AS.ACCOUNTS, `/api/v1/holidays?year=2031&location=${LOCATION}`);
     expect(listed.body.map((h: { name: string }) => h.name)).toEqual([`Test holiday ${RUN}`]);
@@ -310,5 +310,55 @@ describe('PRD 3.2 leave impact alert', () => {
     const hr = await req('get', AS.HR, `/api/v1/leave/${leave.id}/impact`);
     expect(hr.status).toBe(200);
     expect(hr.body).not.toHaveProperty('tasks');
+  });
+});
+
+describe('PRD 3.2 who is told about an absence', () => {
+  const told = {
+    social: uniqueEmail('told.social'),
+    web: uniqueEmail('told.web'),
+    content: uniqueEmail('told.content'),
+    sales: uniqueEmail('told.sales'),
+    salesMate: uniqueEmail('told.salesmate'),
+    ads: uniqueEmail('told.ads'),
+  };
+  const ids: Record<keyof typeof told, string> = { social: '', web: '', content: '', sales: '', salesMate: '', ads: '' };
+  const heard = async (email: string, name: string) => {
+    const res = await req('get', email, '/api/v1/notifications');
+    expect(res.status).toBe(200);
+    return (res.body.items as Array<{ title: string; body: string | null; link: string | null }>).find((n) => n.title.startsWith(`${name} ${RUN} is on leave`));
+  };
+
+  beforeAll(async () => {
+    const p = ctx.prisma;
+    const team = async (department: 'SOCIAL_MEDIA' | 'WEB_DEV' | 'CONTENT' | 'PRE_SALES' | 'GOOGLE_ADS') => (await p.team.create({ data: { name: `Told ${department} ${RUN}`, department } })).id;
+    const [social, web, content, sales, ads] = [await team('SOCIAL_MEDIA'), await team('WEB_DEV'), await team('CONTENT'), await team('PRE_SALES'), await team('GOOGLE_ADS')];
+    const mk = async (key: keyof typeof told, name: string, teamId: string) => {
+      ids[key] = (await p.user.create({ data: { email: told[key], name: `${name} ${RUN}`, roles: ['TEAM_MEMBER'], teamId } })).id;
+    };
+    await mk('social', 'Dina Design', social);
+    await mk('web', 'Will Web', web);
+    await mk('content', 'Cara Content', content);
+    await mk('sales', 'Sam Sales', sales);
+    await mk('salesMate', 'Sid Sales', sales);
+    await mk('ads', 'Ada Ads', ads);
+  });
+
+  it('tells Admin, PMs and the SEO, Content and Web teams, but not Sales, when someone else is away', async () => {
+    const res = await req('post', AS.HR, '/api/v1/leave', { userId: ids.social, startDate: '2031-04-14', endDate: '2031-04-14', kind: 'SICK' });
+    expect(res.status).toBe(201);
+    for (const email of [AS.ADMIN, AS.PM_OWN, told.web, told.content, emails.ana]) {
+      const n = await heard(email, 'Dina Design');
+      expect(n, email).toMatchObject({ title: `Dina Design ${RUN} is on leave 14 Apr`, link: null });
+      expect(JSON.stringify(n)).not.toContain('SICK');
+    }
+    for (const email of [told.sales, told.salesMate, told.ads, told.social]) expect(await heard(email, 'Dina Design'), email).toBeUndefined();
+  });
+
+  it('keeps a Sales absence inside the Sales team', async () => {
+    const res = await req('post', AS.HR, '/api/v1/leave', { userId: ids.sales, startDate: '2031-04-15', endDate: '2031-04-16', kind: 'PLANNED' });
+    expect(res.status).toBe(201);
+    expect(await heard(told.salesMate, 'Sam Sales')).toMatchObject({ title: `Sam Sales ${RUN} is on leave 15 Apr to 16 Apr` });
+    for (const email of [AS.ADMIN, AS.PM_OWN, told.web, told.content, emails.ana, told.sales]) expect(await heard(email, 'Sam Sales'), email).toBeUndefined();
   });
 });

@@ -1,0 +1,118 @@
+'use client';
+// Ask Accounts for an invoice (PRD 4.4): Pre-Sales on any active client, a PM on their own. Accounts
+// makes it, the person who asked approves it, then it is emailed. Extra work on a project is billed
+// from the project page, where the PM lists the tasks.
+import { CURRENCIES, DEPARTMENT_LABELS, type BillingOptionsView, type BillingRequestDetailView } from '@opshub/shared';
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, FieldLabel, Input, NativeSelect, SearchSelect, Textarea } from '@opshub/ui';
+import { useRouter } from 'next/navigation';
+import { useState, type FormEvent } from 'react';
+import { send, useAction } from '@/lib/client';
+
+export function RequestInvoice({ options }: { options: BillingOptionsView }) {
+  const router = useRouter();
+  const { run, error, busy } = useAction();
+  const [open, setOpen] = useState(false);
+  const [clientId, setClientId] = useState('');
+  const [projectId, setProjectId] = useState('');
+  const [form, setForm] = useState({ description: '', amount: '', currency: '' });
+  const client = options.clients.find((c) => c.id === clientId);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const r = await run(() =>
+      send<BillingRequestDetailView>('POST', '/billing-requests', {
+        projectId,
+        reason: 'NEW_PACKAGE',
+        description: form.description,
+        amount: form.amount,
+        ...(form.currency ? { currency: form.currency } : {}),
+        taskIds: [],
+      }),
+    );
+    if (r) {
+      setOpen(false);
+      router.push(`/billing/${r.id}`);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <Button type="button" onClick={() => setOpen(true)}>
+        Request invoice
+      </Button>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Request an invoice</DialogTitle>
+          <DialogDescription>Accounts makes the invoice and sends it to you to approve. Once you approve, it is emailed to the client&apos;s billing contact.</DialogDescription>
+        </DialogHeader>
+        <form className="grid gap-3" onSubmit={submit} id="request-invoice">
+          <div className="grid gap-1">
+            <FieldLabel>Client</FieldLabel>
+            <SearchSelect
+              aria-label="Client"
+              options={options.clients.map((c) => ({ value: c.id, label: c.name }))}
+              value={clientId}
+              onChange={(id) => {
+                setClientId(id);
+                const c = options.clients.find((x) => x.id === id);
+                setProjectId(c?.projects.length === 1 ? c.projects[0]!.id : '');
+              }}
+              placeholder="Choose a client"
+            />
+          </div>
+          <div className="grid gap-1">
+            <FieldLabel>Service</FieldLabel>
+            <NativeSelect aria-label="Service" value={projectId} onChange={(e) => setProjectId(e.target.value)} disabled={!client} required>
+              <option value="">{client ? 'Choose a service' : 'Choose a client first'}</option>
+              {client?.projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {DEPARTMENT_LABELS[p.department]}
+                  {p.packageName ? ` · ${p.packageName}` : ''}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
+          <div className="grid gap-1">
+            <FieldLabel>What to bill</FieldLabel>
+            <Textarea
+              className="min-h-20"
+              aria-label="What to bill"
+              placeholder="e.g. SEO package, first month"
+              required
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+            />
+          </div>
+          <div className="grid grid-cols-[1fr_100px] gap-2">
+            <div className="grid gap-1">
+              <FieldLabel>Amount</FieldLabel>
+              <Input aria-label="Amount" inputMode="decimal" placeholder="25000" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+            </div>
+            <div className="grid gap-1">
+              <FieldLabel>Currency</FieldLabel>
+              <NativeSelect aria-label="Currency" value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })}>
+                <option value="">Client&apos;s</option>
+                {CURRENCIES.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </NativeSelect>
+            </div>
+          </div>
+          {error ? (
+            <p className="text-[14px] text-error" role="alert">
+              {error}
+            </p>
+          ) : null}
+        </form>
+        <DialogFooter>
+          <Button type="button" variant="tertiary" onClick={() => setOpen(false)}>
+            Cancel
+          </Button>
+          <Button type="submit" form="request-invoice" disabled={busy || !projectId || !form.description.trim() || !form.amount.trim()}>
+            Send to Accounts
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -1,8 +1,16 @@
 // Action checks (TechSpec 5.1): which role may do what, and at which scope (5.2).
 // Add actions here as each phase introduces routes; never grant from anywhere else.
-import type { Role } from '@opshub/shared';
+import { EXTRA_ACCESS, type Department, type Role } from '@opshub/shared';
 
-export const SCOPES = ['ALL', 'OWN_CLIENTS', 'OWN_TEAM', 'ASSIGNED', 'BILLING', 'PEOPLE'] as const;
+/**
+ * SEO_TEAMS: clients of the viewer's own SEO or Advanced SEO team only. A Team Leader or Member in
+ * any other team holds nothing through it (PRD 6.4 ranking dashboard).
+ * SALES_TEAM: the Pre-Sales team only. Billing requests they raised themselves, on any active client
+ * (PRD 4.4 invoice requests). Dropped for a Team Leader or Member in any other team.
+ * SOCIAL_TEAM: the Social Media team only. Every client's posts in the Social Media Tracker (PRD 1.5).
+ * Dropped for a Team Leader or Member in any other team.
+ */
+export const SCOPES = ['ALL', 'OWN_CLIENTS', 'OWN_TEAM', 'ASSIGNED', 'BILLING', 'PEOPLE', 'SEO_TEAMS', 'SALES_TEAM', 'SOCIAL_TEAM'] as const;
 export type Scope = (typeof SCOPES)[number];
 
 export const ACTIONS = [
@@ -50,6 +58,25 @@ export const ACTIONS = [
   'dashboard.tl',
   'dashboard.accounts',
   'dashboard.hr',
+  // Ranking dashboard (PRD 6.4): Admin, PMs and the SEO and Advanced SEO teams only.
+  'rankings.read',
+  // Ranking reports (PRD 6.4 Reports): write and send the client email for a run. Sending also
+  // follows the inbox send rules (a Team Member only where the PM turned client email on).
+  'rankings.report',
+  // Run slots (PRD 6.4): book and remove a team's time for ranking runs.
+  'rankings.book',
+  // Client management (PRD 6.4): pause tracking and set each client's report defaults.
+  'rankings.manage',
+  // New run (PRD 6.4): upload a keyword file and run it through DataForSEO; Start all for a run slot.
+  'rankings.run',
+  // Rankings Status (PRD 6.4): DataForSEO and SERP Console modes, the run queue and failures. Admin only.
+  'rankings.status',
+  // Content Tracker (PRD 1.5, from Loop): monthly blog and page requests from SEO and Advanced SEO to the
+  // Content team. SEO teams by role; anyone else only when Admin gives it to them (EXTRA_ACCESS).
+  'content.tracker',
+  // Social Media Tracker (PRD 1.5): posts through plan, client approval, design, review and posting.
+  // Admin, PMs on their own clients, the Social Media team, and people Admin gives it to (EXTRA_ACCESS).
+  'social.tracker',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -57,7 +84,7 @@ type Grants = Partial<Record<Action, Scope>>;
 
 /** PRD access matrix, translated into action -> scope per role. */
 export const ROLE_GRANTS: Record<Role, Grants> = {
-  ADMIN: Object.fromEntries(ACTIONS.map((a) => [a, 'ALL'])) as Grants,
+  ADMIN: Object.fromEntries(ACTIONS.filter((a) => a !== 'mis.read').map((a) => [a, 'ALL'])) as Grants,
   PM: {
     'user.read': 'ALL',
     'team.read': 'ALL',
@@ -91,9 +118,17 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'billing.create': 'OWN_CLIENTS',
     'billing.update': 'OWN_CLIENTS',
     'renewal.read': 'OWN_CLIENTS',
+    // Social Media Tracker (PRD 1.5): their own clients' posts, to chase client approvals.
+    'social.tracker': 'OWN_CLIENTS',
     // Dashboards (PRD 6.2): one per role, each built from that role's own scope.
     'dashboard.pm': 'OWN_CLIENTS',
     'worklog.write': 'ASSIGNED',
+    // Every SEO and Advanced SEO client, not only their own (decided by Vedika, 15 Dec 2026).
+    'rankings.read': 'ALL',
+    'rankings.report': 'ALL',
+    'rankings.book': 'ALL',
+    'rankings.manage': 'ALL',
+    'rankings.run': 'ALL',
   },
   TEAM_LEADER: {
     'user.read': 'ALL',
@@ -123,6 +158,16 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'worklog.write': 'ASSIGNED',
     // Team MIS for their own team (Loop gives it to the Ops Manager; Admin has it for everyone).
     'mis.read': 'OWN_TEAM',
+    'rankings.read': 'SEO_TEAMS',
+    'rankings.report': 'SEO_TEAMS',
+    'rankings.book': 'SEO_TEAMS',
+    'rankings.manage': 'SEO_TEAMS',
+    'rankings.run': 'SEO_TEAMS',
+    'content.tracker': 'SEO_TEAMS',
+    'social.tracker': 'SOCIAL_TEAM',
+    // Pre-Sales (the sales team) asks Accounts for invoices and approves them (PRD 4.4).
+    'billing.read': 'SALES_TEAM',
+    'billing.create': 'SALES_TEAM',
   },
   TEAM_MEMBER: {
     'user.read': 'ALL',
@@ -145,6 +190,15 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'inbox.read': 'ASSIGNED',
     'inbox.send': 'ASSIGNED',
     'worklog.write': 'ASSIGNED',
+    'rankings.read': 'SEO_TEAMS',
+    'rankings.report': 'SEO_TEAMS',
+    'rankings.book': 'SEO_TEAMS',
+    'rankings.manage': 'SEO_TEAMS',
+    'rankings.run': 'SEO_TEAMS',
+    'content.tracker': 'SEO_TEAMS',
+    'social.tracker': 'SOCIAL_TEAM',
+    'billing.read': 'SALES_TEAM',
+    'billing.create': 'SALES_TEAM',
   },
   ACCOUNTS: {
     'user.read': 'ALL',
@@ -175,16 +229,33 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
   },
 };
 
-/** Scopes a user holds for an action: the union across their roles. Empty means denied. */
-export function scopesFor(roles: readonly Role[], action: Action): Scope[] {
+/** Departments whose teams see the ranking dashboard (PRD 6.4). */
+export const SEO_DEPARTMENTS = ['SEO', 'ADVANCED_SEO'] as const satisfies readonly Department[];
+
+/** The viewer's SEO departments among the departments of the teams they lead or belong to. */
+export function seoDepartmentsOf(teamDepartments: readonly Department[]): Department[] {
+  return SEO_DEPARTMENTS.filter((d) => teamDepartments.includes(d));
+}
+
+/**
+ * Scopes a user holds for an action: the union across their roles. Empty means denied.
+ * Pass the departments of the viewer's teams to drop SEO_TEAMS when none of them is an SEO team;
+ * without them SEO_TEAMS is kept and the service narrows it in SQL.
+ */
+export function scopesFor(roles: readonly Role[], action: Action, teamDepartments?: readonly Department[], extraAccess?: readonly string[]): Scope[] {
   const out = new Set<Scope>();
   for (const role of roles) {
     const scope = ROLE_GRANTS[role]?.[action];
     if (scope) out.add(scope);
   }
+  if (teamDepartments && out.has('SEO_TEAMS') && seoDepartmentsOf(teamDepartments).length === 0) out.delete('SEO_TEAMS');
+  if (teamDepartments && out.has('SALES_TEAM') && !teamDepartments.includes('PRE_SALES')) out.delete('SALES_TEAM');
+  if (teamDepartments && out.has('SOCIAL_TEAM') && !teamDepartments.includes('SOCIAL_MEDIA')) out.delete('SOCIAL_TEAM');
+  // Access Admin gave this one person (only actions listed in EXTRA_ACCESS can be given this way).
+  if (extraAccess?.includes(action) && (EXTRA_ACCESS as readonly string[]).includes(action)) out.add('ALL');
   return [...out];
 }
 
-export function permissionsFor(roles: readonly Role[]): Action[] {
-  return ACTIONS.filter((a) => scopesFor(roles, a).length > 0);
+export function permissionsFor(roles: readonly Role[], teamDepartments?: readonly Department[], extraAccess?: readonly string[]): Action[] {
+  return ACTIONS.filter((a) => scopesFor(roles, a, teamDepartments, extraAccess).length > 0);
 }

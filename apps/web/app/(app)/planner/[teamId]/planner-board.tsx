@@ -16,7 +16,7 @@ import {
 import { Button, Chip, NativeSelect } from '@opshub/ui';
 import Link from 'next/link';
 import { useState } from 'react';
-import { PriorityChip, StatusChip } from '@/lib/chips';
+import { PriorityChip, StatusChip } from '@/components/chips';
 import { send, useAction } from '@/lib/client';
 import { formatDay, hours } from '@/lib/format';
 

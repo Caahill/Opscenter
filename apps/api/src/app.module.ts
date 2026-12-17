@@ -63,11 +63,21 @@ import { PrismaModule } from './prisma/prisma.service';
 import { TeamsController, TeamsService } from './teams/teams.controller';
 import { UsersController } from './users/users.controller';
 import { UsersService } from './users/users.service';
+import { ContentController } from './content/content.controller';
+import { ContentService } from './content/content.service';
+import { SocialController } from './social/social.controller';
+import { SocialService } from './social/social.service';
 import { PlanController } from './plan/plan.controller';
 import { PlanService } from './plan/plan.service';
 import { NudgeController } from './worklog/nudge.controller';
 import { NudgeService } from './worklog/nudge.service';
 import { TeamDashController } from './worklog/team-dash.controller';
+import { RankingsController } from './rankings/rankings.controller';
+import { RankingReportsService } from './rankings/ranking-reports.service';
+import { RankingClientsService } from './rankings/ranking-clients.service';
+import { RankingRunsService } from './rankings/ranking-runs.service';
+import { RankingSlotsService } from './rankings/ranking-slots.service';
+import { RankingsService } from './rankings/rankings.service';
 import { TeamDashService } from './worklog/team-dash.service';
 import { WorkLogController } from './worklog/worklog.controller';
 import { WorkLogService } from './worklog/worklog.service';
@@ -103,7 +113,10 @@ export class AppModule {
         DashboardsController,
         WorkLogController,
         PlanController,
+        ContentController,
+        SocialController,
         TeamDashController,
+        RankingsController,
         NudgeController,
         ...(dev ? [DevAuthController, PolicyPreviewController, InboxSimulateController, DevMailController] : []),
         ...(extra.controllers ?? []),
@@ -148,6 +161,13 @@ export class AppModule {
         WorkLogService,
         PlanService,
         TeamDashService,
+        RankingsService,
+        ContentService,
+        SocialService,
+        RankingReportsService,
+        RankingSlotsService,
+        RankingClientsService,
+        RankingRunsService,
         NudgeService,
         BillingService,
         RenewalsService,

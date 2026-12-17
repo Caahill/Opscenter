@@ -14,7 +14,7 @@ const del = async (email: string, url: string) => ctx.http().delete(url).set('Co
 const email = (who: string) => `${who}.mis.${RUN}@dev.local`;
 const crew = { lead: email('lead'), ana: email('ana'), ben: email('ben'), outsider: email('outsider'), teamId: '', projectId: '', activityId: '', productId: '' };
 
-// A past week: Monday 30 Nov to Saturday 5 Dec 2026 (six working days).
+// A past week: Monday 30 Nov to Saturday 5 Dec 2026. Mon to Fri are working days; Saturday is off.
 const MON = '2026-11-30';
 const TUE = '2026-12-01';
 const WED = '2026-12-02';
@@ -62,9 +62,9 @@ describe('PRD 1.5 daily log: who may use it', () => {
     expect(res.body.defaultProductId).toBe(crew.productId);
   });
 
-  it('gives Team MIS to Admin and Team Leaders only', async () => {
-    for (const who of [AS.ADMIN, AS.TEAM_LEADER]) expect((await get(who, `/api/v1/mis/team?from=${MON}&to=${SAT}`)).status, who).toBe(200);
-    for (const who of [AS.PM_OWN, AS.TEAM_MEMBER, AS.ACCOUNTS, AS.HR]) {
+  it('gives Team MIS to Team Leaders only', async () => {
+    expect((await get(AS.TEAM_LEADER, `/api/v1/mis/team?from=${MON}&to=${SAT}`)).status).toBe(200);
+    for (const who of [AS.ADMIN, AS.PM_OWN, AS.TEAM_MEMBER, AS.ACCOUNTS, AS.HR]) {
       expect((await get(who, `/api/v1/mis/team?from=${MON}&to=${SAT}`)).status, who).toBe(403);
       expect((await get(who, `/api/v1/mis/export?from=${MON}&to=${SAT}`)).status, who).toBe(403);
     }
@@ -188,17 +188,15 @@ describe('PRD 1.5 daily log: Team MIS and the Excel file', () => {
     expect(names).not.toContain(`Omar Web ${RUN}`);
     const ben = t.people.find((p) => p.name === `Ben Seo ${RUN}`)!;
     expect(ben).toMatchObject({ entries: 0, minutes: 0, filledDays: 0 });
-    expect(ben.missingDays).toEqual([MON, TUE, WED, THU, FRI, SAT]);
+    expect(ben.missingDays).toEqual([MON, TUE, WED, THU, FRI]);
     const ana = t.people.find((p) => p.name === `Ana Seo ${RUN}`)!;
-    expect(ana.missingDays).toEqual([THU, SAT]);
+    expect(ana.missingDays).toEqual([THU]);
     expect(ana.shortDays).toEqual([TUE, WED]);
     expect(t.entries.every((e) => e.userName === `Ana Seo ${RUN}`)).toBe(true);
   });
 
-  it('lets Admin see anyone and filter to one person', async () => {
+  it('Team Leaders cannot see people outside their own team', async () => {
     const outsiderId = await ctx.userId(crew.outsider);
-    const t = await team(AS.ADMIN, `&userId=${outsiderId}`);
-    expect(t.people.map((p) => p.name)).toEqual([`Omar Web ${RUN}`]);
     expect((await team(crew.lead, `&userId=${outsiderId}`)).people).toEqual([]);
   });
 

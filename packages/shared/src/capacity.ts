@@ -1,8 +1,8 @@
 // Capacity maths (TechSpec 9.1). Pure functions shared by the API, the worker and the web app.
 // Dates are date-only values at UTC midnight, the same convention as Task.dueDate.
 
-/** TechSpec decision 3: Mon to Sat. */
-export const WORKING_DAYS_PER_WEEK = 6;
+/** TechSpec decision 3: Mon to Fri, like Loop (changed from Mon to Sat on 14 Dec 2026). */
+export const WORKING_DAYS_PER_WEEK = 5;
 export const OVER_CAPACITY_PCT = 100;
 
 const DAY_MS = 86_400_000;
@@ -62,7 +62,7 @@ export const mondayOf = (day: string): string => {
   return ymd(addDays(d, -((d.getUTCDay() || 7) - 1)));
 };
 
-/** Working days of the week starting on `monday` (Monday to Saturday at SySpree). */
+/** Working days of the week starting on `monday` (Monday to Friday at SySpree). */
 export const workingDaysOf = (monday: string, workingDays = WORKING_DAYS_PER_WEEK): string[] =>
   Array.from({ length: workingDays }, (_, i) => ymd(addDays(dayDate(monday), i)));
 

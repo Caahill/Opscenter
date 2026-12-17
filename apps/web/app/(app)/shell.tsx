@@ -18,9 +18,9 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { send } from '@/lib/client';
-import { Icon, type IconName } from '@/lib/icons';
+import { Icon, type IconName } from '@/components/icons';
 import { LiveRefresh, useRealtime } from '@/lib/realtime';
-import { Reminders } from './reminders';
+import { Reminders } from '@/features/home/reminders';
 
 interface NavItem {
   href: string;
@@ -62,8 +62,11 @@ const GROUPS: NavGroup[] = [
     title: 'Clients',
     items: [
       { href: '/clients', label: 'Clients', icon: 'clients', needs: 'client.read' },
+      { href: '/rankings', label: 'Rankings', icon: 'rank', needs: 'rankings.read' },
+      { href: '/content', label: 'Content Tracker', icon: 'log', needs: 'content.tracker' },
+      { href: '/social', label: 'Social Media Tracker', icon: 'log', needs: 'social.tracker' },
       { href: '/inbox', label: 'Inbox', icon: 'inbox', needs: 'inbox.read' },
-      { href: '/billing', label: 'Billing', icon: 'billing', needs: 'renewal.read' },
+      { href: '/billing', label: 'Billing', icon: 'billing', needs: 'billing.read' },
       { href: '/search', label: 'Search', icon: 'search', needs: 'client.read' },
     ],
   },
@@ -97,7 +100,10 @@ export function Shell({ me, devAuth, unread, chatUnread, children }: { me: MeVie
     const t = setTimeout(() => setToast(null), 6000);
     return () => clearTimeout(t);
   }, [toast]);
-  const allowed = (i: NavItem) => !i.needs || me.permissions.includes(i.needs);
+  const isAdmin = me.roles.includes('ADMIN');
+  const allowed = (i: NavItem) =>
+    (!isAdmin || (i.href !== '/daily-log' && i.href !== '/team-dashboard' && i.href !== '/team-mis')) &&
+    (!i.needs || me.permissions.includes(i.needs));
   const admin = ADMIN.filter(allowed);
 
   async function logout() {

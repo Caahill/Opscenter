@@ -19,6 +19,7 @@ export const BILLING_REASON_LABELS: Record<(typeof BILLING_REASONS)[number], str
 
 export const BILLING_STATUS_LABELS: Record<(typeof BILLING_STATUSES)[number], string> = {
   REQUESTED: 'Requested',
+  AWAITING_APPROVAL: 'Waiting for approval',
   INVOICED: 'Invoiced',
   PAID: 'Paid',
   CANCELLED: 'Cancelled',
@@ -63,6 +64,17 @@ export const UpdateBillingRequestInput = z
   .refine((v) => v.status !== 'INVOICED' || v.invoiceNo, { message: 'invoiceNo: needed to mark it invoiced' })
   .refine((v) => v.status !== 'CANCELLED' || v.cancelReason, { message: 'cancelReason: say why it is cancelled' });
 export type UpdateBillingRequestInput = z.infer<typeof UpdateBillingRequestInput>;
+
+/** Accounts uploads the invoice PDF (multipart `file`); it then waits for the requester's approval. */
+export const UploadInvoiceInput = z.object({
+  invoiceNo: z.string().trim().min(1).max(60),
+  invoicedAt: day.optional(),
+});
+export type UploadInvoiceInput = z.infer<typeof UploadInvoiceInput>;
+
+/** The requester sends the invoice back to Accounts with what to change. */
+export const InvoiceChangesInput = z.object({ note: z.string().trim().min(1).max(2000) });
+export type InvoiceChangesInput = z.infer<typeof InvoiceChangesInput>;
 
 export const ListBillingQuery = z.object({
   status: z.enum(BILLING_STATUSES).optional(),

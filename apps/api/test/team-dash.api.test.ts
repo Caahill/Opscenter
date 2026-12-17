@@ -62,12 +62,12 @@ beforeAll(async () => {
 afterAll(() => ctx.close());
 
 describe('PRD 1.5 team dashboard: who may see it', () => {
-  it('is for Admin and Team Leaders only (the same people as Team MIS)', async () => {
-    for (const who of [AS.ADMIN, AS.TEAM_LEADER]) {
+  it('is for Team Leaders only (the same people as Team MIS)', async () => {
+    for (const who of [AS.TEAM_LEADER]) {
       expect((await get(who, `/api/v1/team-dashboard?week=${WEEK}`)).status, who).toBe(200);
       expect((await file(who, `/api/v1/team-dashboard/export?week=${WEEK}`)).status, who).toBe(200);
     }
-    for (const who of [AS.PM_OWN, AS.TEAM_MEMBER, AS.ACCOUNTS, AS.HR]) {
+    for (const who of [AS.ADMIN, AS.PM_OWN, AS.TEAM_MEMBER, AS.ACCOUNTS, AS.HR]) {
       expect((await get(who, `/api/v1/team-dashboard?week=${WEEK}`)).status, who).toBe(403);
       expect((await get(who, `/api/v1/team-dashboard/export?week=${WEEK}`)).status, who).toBe(403);
     }
@@ -106,12 +106,10 @@ describe('PRD 1.5 team dashboard: numbers', () => {
   });
 
   it('shows team cards with the queue', async () => {
-    const d = await dash(AS.ADMIN, `&teamId=${crew.teamId}`);
+    const d = await dash(crew.lead, `&teamId=${crew.teamId}`);
     const seo = d.teams.find((t) => t.teamId === crew.teamId)!;
     expect(seo).toMatchObject({ queued: 1 });
     expect(seo.counts).toMatchObject({ minutes: 90, open: 2, finished: 1, overdue: 1 });
-    // Team cards stay for every team even with a team picked.
-    expect(d.teams.some((t) => t.teamId === crew.webTeamId)).toBe(true);
     expect(d.people.every((p) => p.name !== `Wes Dash ${RUN}`)).toBe(true);
   });
 

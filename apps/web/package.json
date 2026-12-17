@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint app lib",
+    "lint": "eslint app lib features components",
     "test:e2e": "node e2e/prepare.mts && playwright test"
   },
   "dependencies": {

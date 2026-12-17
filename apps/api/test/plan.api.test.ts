@@ -43,15 +43,15 @@ beforeAll(async () => {
 afterAll(() => ctx.close());
 
 describe('PRD 1.5 weekly plan: who may use it', () => {
-  it('lets every role plan their own week, and gives the team view to Admin and Team Leaders', async () => {
+  it('lets every role plan their own week, and gives the team view to Team Leaders only', async () => {
     for (const who of [AS.ADMIN, AS.PM_OWN, AS.TEAM_LEADER, AS.TEAM_MEMBER, AS.ACCOUNTS, AS.HR]) {
       const res = await get(who, `/api/v1/me/plan?week=${NEXT}`);
       expect(res.status, who).toBe(200);
       expect(res.body.days, who).toEqual(NEXT_DAYS);
       expect(res.body.lastDay, who).toBe(lastWorkingDay(NEXT));
     }
-    for (const who of [AS.ADMIN, AS.TEAM_LEADER]) expect((await get(who, `/api/v1/plans?week=${NEXT}`)).status, who).toBe(200);
-    for (const who of [AS.PM_OWN, AS.TEAM_MEMBER, AS.ACCOUNTS, AS.HR]) expect((await get(who, `/api/v1/plans?week=${NEXT}`)).status, who).toBe(403);
+    expect((await get(AS.TEAM_LEADER, `/api/v1/plans?week=${NEXT}`)).status).toBe(200);
+    for (const who of [AS.ADMIN, AS.PM_OWN, AS.TEAM_MEMBER, AS.ACCOUNTS, AS.HR]) expect((await get(who, `/api/v1/plans?week=${NEXT}`)).status, who).toBe(403);
   });
 
   it('lets HR plan "No client" work but not client work', async () => {
@@ -229,7 +229,5 @@ describe('PRD 1.5 weekly plan: team view', () => {
     expect(names).toEqual(expect.arrayContaining([`Ana Plan ${RUN}`, `Ben Plan ${RUN}`, `Lena Lead ${RUN}`]));
     expect(names).not.toContain(`Omar Other ${RUN}`);
     expect(people.find((p) => p.name === `Ana Plan ${RUN}`)!.items.length).toBeGreaterThan(3);
-    const admin = (await get(AS.ADMIN, `/api/v1/plans?week=${NEXT}&teamId=${crew.webTeamId}`)).body as Array<{ name: string }>;
-    expect(admin.map((p) => p.name).sort()).toEqual([`Omar Other ${RUN}`, `Wes Web ${RUN}`]);
   });
 });

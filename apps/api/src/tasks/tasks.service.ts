@@ -252,9 +252,10 @@ export class TasksService {
     return this.detail(v, scopesFor(v.roles, 'task.read'), id);
   }
 
+  /** Open projects of active clients only: inactive and on-hold clients take no new work or time. */
   async projectOptions() {
     const rows = await this.prisma.project.findMany({
-      where: { statusType: { notIn: ['DONE', 'STOPPED'] } },
+      where: { statusType: { notIn: ['DONE', 'STOPPED'] }, client: { status: 'ACTIVE' } },
       select: { id: true, department: true, client: { select: { companyName: true } }, package: { select: { name: true } }, stage: { select: { name: true } } },
       orderBy: [{ client: { companyName: 'asc' } }, { department: 'asc' }],
       take: 3000,

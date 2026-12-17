@@ -2,11 +2,11 @@ import { BILLING_REASON_LABELS, BILLING_STATUS_LABELS, CLIENT_STATUS_LABELS, CON
 import { Card, Chip, Field, Label, Masked, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { api } from '@/lib/api';
-import { HealthChip, PriorityChip, StatusChip } from '@/lib/chips';
+import { HealthChip, PriorityChip, StatusChip } from '@/components/chips';
 import { formatDate, formatMoney, isOverdue } from '@/lib/format';
 import { AddContactForm, EditClientForm, StartProjectForm } from './client-forms';
 import { CredentialsPanel } from './credentials-panel';
-import { ThreadRow } from '../../inbox/thread-row';
+import { ThreadRow } from '@/features/inbox/thread-row';
 
 export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

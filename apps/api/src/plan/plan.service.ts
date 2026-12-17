@@ -168,8 +168,8 @@ export class PlanService {
     if (last < today) throw Errors.validation('weekOf: that week is over');
     const title = maskBody(input.title).trim();
     const projectId = input.projectId ?? null;
-    if (projectId && !(await this.prisma.project.findFirst({ where: { id: projectId, statusType: { notIn: ['DONE', 'STOPPED'] } } }))) {
-      throw Errors.validation('projectId: pick an open client project');
+    if (projectId && !(await this.prisma.project.findFirst({ where: { id: projectId, statusType: { notIn: ['DONE', 'STOPPED'] }, client: { status: 'ACTIVE' } } }))) {
+      throw Errors.validation('projectId: pick an open project of an active client');
     }
     const day = input.day ?? null;
     const same = await this.prisma.planItem.findFirst({

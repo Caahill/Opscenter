@@ -4,3 +4,8 @@ export * from './whatsapp/cloud';
 export * from './whatsapp/chat-export';
 export * from './claude/triage';
 export * from './notify/senders';
+export * from './serp-console/client';
+export * from './dataforseo/rank-check';
+export * from './dataforseo/client';
+export * from './dataforseo/keyword-excel';
+export * from './dataforseo/baseline-excel';

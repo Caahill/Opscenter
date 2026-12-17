@@ -52,7 +52,7 @@ export class ProjectsService {
       this.prisma.stage.findMany({ where: { pipelineId: p.pipelineId }, orderBy: { order: 'asc' } }),
       this.prisma.checklistItem.findMany({ where: { projectId: p.id }, orderBy: [{ stageId: 'asc' }, { order: 'asc' }] }),
       taskScopes.length ? this.tasks.rows(v, taskScopes, { projectId: p.id, parentTaskId: null }, 300) : [],
-      this.prisma.attachment.findMany({ where: { projectId: p.id }, orderBy: { createdAt: 'desc' }, take: 100 }),
+      this.prisma.attachment.findMany({ where: { projectId: p.id }, orderBy: { createdAt: 'desc' }, take: 300 }),
       this.prisma.activityLog.findMany({ where: { projectId: p.id }, orderBy: { at: 'desc' }, take: 50 }),
       this.queries.list(
         v,
@@ -121,14 +121,24 @@ export class ProjectsService {
       if (next !== undefined && String(next) !== String(p[key])) changed[key] = { from: p[key], to: next };
     }
 
+    // A pipeline with an on-hold box ("Pending or On Hold") keeps the board in step with the status.
+    const statusMove = input.statusType && input.statusType !== p.statusType ? await this.statusStageMove(p, input.statusType) : null;
+
     await this.prisma.$transaction(async (tx) => {
       await tx.project.update({
         where: { id },
         data: {
           ...input,
           holdReason: input.statusType && input.statusType !== 'ON_HOLD' ? null : input.holdReason,
+          ...(statusMove ? { stageId: statusMove.to.id, stageEnteredAt: new Date() } : {}),
         },
       });
+      if (statusMove) {
+        await this.activity.log(
+          { kind: 'STAGE_MOVED', actorId: v.userId, projectId: id, from: { stageId: statusMove.from.id, stage: statusMove.from.name }, to: { stageId: statusMove.to.id, stage: statusMove.to.name, override: false, skippedItems: [] } },
+          tx,
+        );
+      }
       if (Object.keys(changed).length) {
         const kind = 'statusType' in changed ? 'STATUS_CHANGED' : 'PROJECT_UPDATED';
         const from = Object.fromEntries(Object.entries(changed).map(([k, c]) => [k, c.from === null ? null : String(c.from)]));
@@ -154,6 +164,12 @@ export class ProjectsService {
     const incomplete = forward
       ? await this.prisma.checklistItem.findMany({ where: { projectId: id, stageId: current.id, done: false }, orderBy: { order: 'asc' } })
       : [];
+    if (target.statusType === 'ON_HOLD' && !(input.holdReason ?? p.holdReason)) {
+      throw Errors.validation('holdReason: required when putting a project on hold');
+    }
+    if (target.statusType === 'STOPPED' && !input.stopReason) {
+      throw Errors.validation('stopReason: required when stopping a project');
+    }
     if (incomplete.length && !input.override) {
       throw new AppError(
         409,
@@ -165,8 +181,20 @@ export class ProjectsService {
     await this.prisma.$transaction(async (tx) => {
       await tx.project.update({
         where: { id },
-        data: { stageId: target.id, stageEnteredAt: new Date(), statusType: target.statusType, holdReason: null },
+        data: {
+          stageId: target.id,
+          stageEnteredAt: new Date(),
+          statusType: target.statusType,
+          holdReason: target.statusType === 'ON_HOLD' ? (input.holdReason ?? p.holdReason) : null,
+          ...(target.statusType === 'STOPPED' ? { stopReason: input.stopReason, stopNote: input.stopNote ?? null } : {}),
+        },
       });
+      if (target.statusType === 'STOPPED') {
+        await this.activity.log(
+          { kind: 'PROJECT_STOPPED', actorId: v.userId, projectId: id, from: { statusType: p.statusType }, to: { statusType: 'STOPPED', reason: input.stopReason } },
+          tx,
+        );
+      }
       await ensureStageChecklist(tx, id, target);
       await this.activity.log(
         {
@@ -185,8 +213,18 @@ export class ProjectsService {
   async stop(v: AuthedViewer, scopes: Scope[], id: string, input: StopProjectInput) {
     const p = await this.scopes.requireProject(v, scopes, id);
     if (p.statusType === 'STOPPED') throw Errors.invalidState('This project is already stopped');
+    const statusMove = await this.statusStageMove(p, 'STOPPED');
     await this.prisma.$transaction(async (tx) => {
-      await tx.project.update({ where: { id }, data: { statusType: 'STOPPED', stopReason: input.reason, stopNote: input.note ?? null } });
+      await tx.project.update({
+        where: { id },
+        data: { statusType: 'STOPPED', stopReason: input.reason, stopNote: input.note ?? null, ...(statusMove ? { stageId: statusMove.to.id, stageEnteredAt: new Date() } : {}) },
+      });
+      if (statusMove) {
+        await this.activity.log(
+          { kind: 'STAGE_MOVED', actorId: v.userId, projectId: id, from: { stageId: statusMove.from.id, stage: statusMove.from.name }, to: { stageId: statusMove.to.id, stage: statusMove.to.name, override: false, skippedItems: [] } },
+          tx,
+        );
+      }
       await this.activity.log(
         { kind: 'PROJECT_STOPPED', actorId: v.userId, projectId: id, from: { statusType: p.statusType }, to: { statusType: 'STOPPED', reason: input.reason } },
         tx,
@@ -277,15 +315,20 @@ export class ProjectsService {
     return presentChecklistItem(updated);
   }
 
-  async addAttachment(v: AuthedViewer, scopes: Scope[], projectId: string, file: IncomingFile | undefined, taskId: string | null = null) {
+  async addAttachment(v: AuthedViewer, scopes: Scope[], projectId: string, file: IncomingFile | undefined, taskId: string | null = null, stageId: string | null = null) {
     if (!file) throw Errors.validation('file: required');
-    await this.scopes.requireProject(v, scopes, projectId);
+    const project = await this.scopes.requireProject(v, scopes, projectId);
+    if (stageId && !(await this.prisma.stage.findFirst({ where: { id: stageId, pipelineId: project.pipelineId }, select: { id: true } }))) {
+      throw Errors.validation("stageId: not a stage of this project's pipeline");
+    }
     const key = `projects/${projectId}/${randomUUID()}${extname(file.originalname).slice(0, 12)}`;
     await this.storage.put(key, file.buffer, file.mimetype || 'application/octet-stream');
     const a = await this.prisma.attachment.create({
       data: {
         projectId,
         taskId,
+        // Unset: the database fills it from the task, else the project's current stage.
+        stageId,
         storageKey: key,
         fileName: file.originalname.slice(0, 200),
         contentType: file.mimetype || 'application/octet-stream',
@@ -295,6 +338,25 @@ export class ProjectsService {
     });
     await this.activity.log({ kind: 'ATTACHMENT_ADDED', actorId: v.userId, projectId, taskId, to: { attachmentId: a.id, fileName: a.fileName } });
     return presentAttachment(a, await this.directory.names([v.userId]));
+  }
+
+  /**
+   * Pipelines with on-hold and stopped boxes (SEO's "Pending or On Hold", "Stop Work"): a status change
+   * moves the card there, and resuming moves it back to the box it was in before. Null: no move.
+   */
+  private async statusStageMove(p: { id: string; pipelineId: string; stageId: string }, next: string) {
+    const stages = await this.prisma.stage.findMany({ where: { pipelineId: p.pipelineId }, orderBy: { order: 'asc' } });
+    const current = stages.find((st) => st.id === p.stageId);
+    if (!current) return null;
+    const box = stages.find((st) => st.statusType === next && (next === 'ON_HOLD' || next === 'STOPPED'));
+    if (box) return box.id === current.id ? null : { from: current, to: box };
+    if (current.statusType !== 'ON_HOLD') return null;
+    // Resuming from the hold box: back to the box it came from, else the first stage.
+    const moves = await this.prisma.activityLog.findMany({ where: { projectId: p.id, kind: 'STAGE_MOVED' }, orderBy: { at: 'desc' }, take: 20 });
+    const into = moves.find((m) => (m.to as { stageId?: string } | null)?.stageId === current.id);
+    const backId = (into?.from as { stageId?: string } | null)?.stageId;
+    const back = stages.find((st) => st.id === backId && st.statusType !== 'ON_HOLD' && st.statusType !== 'STOPPED') ?? stages[0]!;
+    return back.id === current.id ? null : { from: current, to: back };
   }
 
   private async assertTeam(teamId: string) {

@@ -21,6 +21,14 @@ export const env = {
   PUSH_VAPID_PUBLIC_KEY: process.env.PUSH_VAPID_PUBLIC_KEY || '',
   PUSH_VAPID_PRIVATE_KEY: process.env.PUSH_VAPID_PRIVATE_KEY || '',
   PUSH_SUBJECT: process.env.PUSH_SUBJECT || 'mailto:ops@syspree.example',
+  // Ranking dashboard feed (PRD 6.4): fake locally, live once SERP Console has its Ops Hub endpoint.
+  SERP_CONSOLE_MODE: process.env.SERP_CONSOLE_MODE || 'fake',
+  SERP_CONSOLE_URL: process.env.SERP_CONSOLE_URL || '',
+  SERP_CONSOLE_TOKEN: process.env.SERP_CONSOLE_TOKEN || '',
+  // Ranking runs started in Ops Hub (PRD 6.4 New run): fake answers unless DATAFORSEO_MODE=live.
+  DATAFORSEO_MODE: process.env.DATAFORSEO_MODE || 'fake',
+  DATAFORSEO_LOGIN: process.env.DATAFORSEO_LOGIN || '',
+  DATAFORSEO_PASSWORD: process.env.DATAFORSEO_PASSWORD || '',
 };
 
 export const logger = pino({

@@ -405,3 +405,48 @@ describe('masked views (PRD 2.5)', () => {
     expect((await get('TEAM_MEMBER', `/api/v1/inbox/messages/${msg.id}/attachments/0`)).status).toBe(404);
   });
 });
+
+describe('email from a task (like ClickUp)', () => {
+  it('a PM emails the client from a task; the reply lands on the same task, and the assignee sees it masked', async () => {
+    const seo = await ctx.prisma.project.findFirstOrThrow({ where: { clientId: demoId, department: 'SEO' } });
+    const member = await ctx.prisma.user.findUniqueOrThrow({ where: { email: AS.TEAM_MEMBER } });
+    const task = await post('PM_OWN', '/api/v1/tasks', { projectId: seo.id, title: `Kickoff call ${RUN}`, assigneeId: member.id });
+    expect(task.status, JSON.stringify(task.body)).toBe(201);
+    const taskId = task.body.id as string;
+    const contact = await ctx.prisma.contact.findFirstOrThrow({ where: { clientId: demoId, role: 'MARKETING' } });
+
+    const sent = await post('PM_OWN', '/api/v1/inbox/send', {
+      channel: 'EMAIL',
+      mode: 'NEW',
+      clientId: demoId,
+      projectId: seo.id,
+      taskId,
+      contactIds: [contact.id],
+      subject: `Kickoff ${RUN}`,
+      body: 'Please share a time for the kickoff call.',
+    });
+    expect(sent.status, JSON.stringify(sent.body)).toBe(201);
+    const threadKey = sent.body.message.threadKey as string;
+    expect(gmail.sent.at(-1)!.threadId).toBe(threadKey);
+
+    const reply = await deliver('priya@demo.example.com', `Re: Kickoff ${RUN}`, 'Thursday 3 pm works. Call me on +91 98200 12345.', { threadId: threadKey });
+    expect(reply).toMatchObject({ taskId, projectId: seo.id, clientId: demoId });
+
+    const list = await get('PM_OWN', `/api/v1/inbox/threads?taskId=${taskId}&channel=EMAIL`);
+    expect(list.status).toBe(200);
+    expect(list.body.threads).toHaveLength(1);
+    expect(list.body.threads[0]).toMatchObject({ threadKey, messageCount: 2 });
+
+    // The assignee sees the thread on their task, with the number masked; HR sees no inbox at all.
+    const mine = await get('TEAM_MEMBER', `/api/v1/inbox/threads/${encodeURIComponent(threadKey)}`);
+    expect(mine.status).toBe(200);
+    expect(mine.body.messages).toHaveLength(2);
+    expect(JSON.stringify(mine.body)).not.toContain('98200 12345');
+    expect(JSON.stringify(mine.body)).not.toContain('priya@demo.example.com');
+    expect((await get('HR', `/api/v1/inbox/threads?taskId=${taskId}`)).status).toBe(403);
+
+    // A thread on no task stays off the task.
+    const other = await deliver('priya@demo.example.com', `Unrelated ${RUN}`, 'A new question.');
+    expect(other!.taskId).toBeNull();
+  });
+});

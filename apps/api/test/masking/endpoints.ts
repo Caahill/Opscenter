@@ -56,6 +56,92 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
 
   { route: '/api/v1/clients' },
   { route: '/api/v1/clients', url: async () => '/api/v1/clients?search=demo' },
+  { route: '/api/v1/clients/work' },
+  // Ranking dashboard (PRD 6.4).
+  { route: '/api/v1/rankings' },
+  { route: '/api/v1/rankings/overview' },
+  { route: '/api/v1/rankings/runs' },
+  {
+    route: '/api/v1/rankings/runs/:checkId',
+    url: async (c) => `/api/v1/rankings/runs/${(await c.prisma.rankingCheck.findFirstOrThrow({ where: { externalId: 'fake-demo-2' } })).id}`,
+  },
+  {
+    route: '/api/v1/rankings/manage',
+    url: async (c) => {
+      // A previous ranking for Demo Co, so the crawler sees the baseline block.
+      const client = await c.prisma.client.findFirstOrThrow({ where: { companyName: 'Demo Co' } });
+      const user = await c.prisma.user.findFirstOrThrow({ where: { roles: { has: 'ADMIN' } } });
+      if (!(await c.prisma.rankingBaseline.count({ where: { clientId: client.id } }))) {
+        await c.prisma.rankingBaseline.create({
+          data: { clientId: client.id, department: 'SEO', sourceFilename: 'masking old report.xlsx', baselineOn: new Date('2026-11-30'), createdById: user.id, rows: { create: [{ keyword: 'demo widgets', normalizedKeyword: 'demo widgets', position: 9, display: '9' }] } },
+        });
+      }
+      return '/api/v1/rankings/manage';
+    },
+  },
+  { route: '/api/v1/rankings/slots', url: async () => '/api/v1/rankings/slots' },
+  { route: '/api/v1/rankings/slots/options', url: async () => '/api/v1/rankings/slots/options' },
+  { route: '/api/v1/rankings/slots/clashes', url: async () => '/api/v1/rankings/slots/clashes?department=SEO&startsAt=2030-01-01T09:00:00Z&durationMinutes=60' },
+  { route: '/api/v1/rankings/reports', url: async () => '/api/v1/rankings/reports' },
+  { route: '/api/v1/rankings/reports/:id', url: async (c) => `/api/v1/rankings/reports/${await demoReport(c)}` },
+  { route: '/api/v1/rankings/reports/:id/consolidated', url: async (c) => `/api/v1/rankings/reports/${await demoReport(c)}/consolidated` },
+  { route: '/api/v1/rankings/status', url: async () => '/api/v1/rankings/status' },
+  {
+    route: '/api/v1/content',
+    url: async (c) => {
+      // A Demo Co blog with a comment, so the crawler sees a row (comments are masked below Admin and PM).
+      const clientId = await demoClient(c);
+      const user = await c.prisma.user.findFirstOrThrow({ where: { roles: { has: 'ADMIN' } } });
+      if (!(await c.prisma.contentItem.count({ where: { month: '2030-01', clientId } }))) {
+        await c.prisma.contentItem.create({ data: { month: '2030-01', section: 'SEO_PACKAGE', clientId, kind: 'BLOG', note: 'Sent to client', link: 'https://docs.example.com/demo', createdById: user.id } });
+      }
+      return '/api/v1/content?month=2030-01';
+    },
+  },
+  {
+    route: '/api/v1/social',
+    url: async (c) => {
+      // A Demo Co post sent back with a note and the report ticked, so the crawler sees every field.
+      const clientId = await demoClient(c);
+      const user = await c.prisma.user.findFirstOrThrow({ where: { roles: { has: 'ADMIN' } } });
+      if (!(await c.prisma.socialPost.count({ where: { month: '2030-01', clientId } }))) {
+        const at = new Date().toISOString();
+        await c.prisma.socialPost.create({
+          data: {
+            month: '2030-01', clientId, title: 'Launch carousel', kind: 'CAROUSEL', step: 'DESIGN', note: 'Use the new logo', link: 'https://docs.example.com/demo-post', createdById: user.id,
+            history: [{ from: 'INTERNAL_REVIEW', to: 'DESIGN', at, byId: user.id, note: 'Fix the colours' }],
+          },
+        });
+        await c.prisma.socialReport.create({ data: { clientId, month: '2030-01', sentById: user.id } });
+      }
+      return '/api/v1/social?month=2030-01';
+    },
+  },
+  { route: '/api/v1/rankings/queue', url: async () => '/api/v1/rankings/queue' },
+  {
+    route: '/api/v1/rankings/queue/:id',
+    url: async (c) => {
+      // A demo run in line, so the crawler sees its keyword rows.
+      const client = await c.prisma.client.findFirstOrThrow({ where: { companyName: 'Demo Co' } });
+      const user = await c.prisma.user.findFirstOrThrow({ where: { roles: { has: 'ADMIN' } } });
+      const existing = await c.prisma.rankingRun.findFirst({ where: { clientId: client.id, sourceFilename: 'masking-crawl.xlsx' } });
+      const run =
+        existing ??
+        (await c.prisma.rankingRun.create({
+          data: {
+            clientId: client.id,
+            department: 'SEO',
+            sourceFilename: 'masking-crawl.xlsx',
+            totalRows: 1,
+            createdById: user.id,
+            rows: { create: [{ rowNumber: 2, keyword: 'demo widgets', fullUrl: 'demo.example.com', targetUrl: '*demo.*', locationName: 'India', seDomain: 'google.co.in', languageName: 'English' }] },
+          },
+        }));
+      return `/api/v1/rankings/queue/${run.id}`;
+    },
+  },
+  { route: '/api/v1/rankings/:clientId', url: async (c) => `/api/v1/rankings/${await demoClient(c)}` },
+  { route: '/api/v1/clients/work', url: async () => '/api/v1/clients/work?search=demo' },
   { route: '/api/v1/clients/:id', url: async (c) => `/api/v1/clients/${await demoClient(c)}` },
   { route: '/api/v1/clients/:id/overview', url: async (c) => `/api/v1/clients/${await demoClient(c)}/overview` },
   { route: '/api/v1/clients/:id/contacts', url: async (c) => `/api/v1/clients/${await demoClient(c)}/contacts` },
@@ -93,6 +179,8 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
   { route: '/api/v1/inbox/threads' },
   { route: '/api/v1/inbox/threads', url: async () => '/api/v1/inbox/threads?view=triage' },
   { route: '/api/v1/inbox/threads', url: async () => '/api/v1/inbox/threads?view=unmatched' },
+  // Emails on a task (email from a task, like ClickUp): the demo FAQ message sits on the member's task.
+  { route: '/api/v1/inbox/threads', url: async (c) => `/api/v1/inbox/threads?taskId=${await memberTask(c)}&channel=EMAIL` },
   { route: '/api/v1/inbox/threads/:key', url: async () => '/api/v1/inbox/threads/demo-thread-banner' },
   { route: '/api/v1/inbox/threads/:key', url: async () => '/api/v1/inbox/threads/demo-thread-faq' },
   { route: '/api/v1/inbox/threads/:key', url: async () => '/api/v1/inbox/threads/demo-thread-renewal-2023' },
@@ -108,6 +196,7 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
   { route: '/api/v1/billing-requests' },
   { route: '/api/v1/billing-requests', url: async (c) => `/api/v1/billing-requests?clientId=${await demoClient(c)}` },
   { route: '/api/v1/billing-requests/:id', url: async (c) => `/api/v1/billing-requests/${await demoBilling(c)}` },
+  { route: '/api/v1/billing-requests/options' },
   { route: '/api/v1/renewals' },
   { route: '/api/v1/renewals', url: async () => '/api/v1/renewals?within=365' },
 
@@ -127,12 +216,18 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
 
 /** GET routes that cannot return client data as JSON, with the reason. */
 export const MASKING_EXEMPT: Record<string, string> = {
+  '/api/v1/billing-requests/:id/invoice': 'invoice PDF download; same row scope as /billing-requests/:id (invoice.api.test)',
   '/healthz': 'static status',
   '/api/v1/auth/google': 'redirect to Google',
   '/api/v1/auth/callback': 'redirect after sign-in',
   '/api/v1/auth/dev/users': 'seed staff list, dev only',
   '/api/v1/me/mis/export': 'Excel download of your own log; same fields as /me/worklog (worklog.api.test)',
   '/api/v1/mis/export': 'Excel download; same people and fields as /mis/team (worklog.api.test)',
+  '/api/v1/rankings/reports/:id/attachment': 'Excel download of the keyword table; same run data as /rankings/runs/:checkId (rankings-reports.api.test)',
+  '/api/v1/rankings/reports/:id/attachment/preview': 'the same Excel as /reports/:id/attachment shown as a table (report-files.api.test)',
+  '/api/v1/rankings/reports/:id/files/:fileId': 'a file the team added to the report email; same scope as /rankings/reports/:id (report-files.api.test)',
+  '/api/v1/rankings/reports/:id/files/:fileId/preview': 'an added Excel shown as a table; same scope as /rankings/reports/:id (report-files.api.test)',
+  '/api/v1/content/export': 'Excel download; built from the same presented rows as /content (content.api.test)',
   '/api/v1/team-dashboard/export': 'Excel download; same people and data as /team-dashboard (team-dash.api.test)',
   '/api/v1/attachments/:id': 'file download; access checked per task or project (tasks.api.test)',
   '/api/v1/chat/attachments/:id': 'file download; channel members only (collab.api.test)',
@@ -144,3 +239,16 @@ export const MASKING_EXEMPT: Record<string, string> = {
 
 /** Websocket events the socket crawl (sockets.test.ts) triggers and checks; must match SOCKET_EVENTS. */
 export const MASKING_SOCKET_EVENTS: string[] = ['notification.new', 'chat.message_new', 'inbox.message_new'];
+
+/** A draft for the demo run, so the crawler sees the recipients list. */
+async function demoReport(c: TestContext): Promise<string> {
+  const check = await c.prisma.rankingCheck.findFirstOrThrow({ where: { externalId: 'fake-demo-2' } });
+  const user = await c.prisma.user.findFirstOrThrow({ where: { roles: { has: 'ADMIN' } } });
+  const contacts = await c.prisma.contact.findMany({ where: { clientId: check.clientId }, select: { id: true } });
+  const report = await c.prisma.rankingReport.upsert({
+    where: { checkId: check.id },
+    update: {},
+    create: { checkId: check.id, subject: 'Demo Co Keyword Ranking Report', body: 'Dear Client', contactIds: contacts.map((x) => x.id), ccContactIds: [], periodStart: check.checkedOn, periodEnd: check.checkedOn, createdById: user.id },
+  });
+  return report.id;
+}

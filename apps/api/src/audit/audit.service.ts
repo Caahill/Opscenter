@@ -7,6 +7,7 @@ export type AuditAction =
   | 'VIEW_UNMASKED'
   | 'REVEAL_CREDENTIAL'
   | 'ROLE_CHANGE'
+  | 'ACCESS_CHANGE'
   | 'USER_CREATED'
   | 'USER_DEACTIVATED'
   | 'USER_REACTIVATED'

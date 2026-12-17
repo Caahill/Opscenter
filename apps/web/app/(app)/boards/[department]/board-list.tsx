@@ -1,7 +1,7 @@
 import type { BoardView } from '@opshub/shared';
 import { Card, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
 import Link from 'next/link';
-import { HealthChip, StatusChip } from '@/lib/chips';
+import { HealthChip, StatusChip } from '@/components/chips';
 import { formatDate } from '@/lib/format';
 
 export function BoardList({ board }: { board: BoardView }) {

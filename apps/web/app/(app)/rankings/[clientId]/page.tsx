@@ -1,0 +1,71 @@
+// One client's rankings (PRD 6.4): every keyword now, at the run before and at the baseline,
+// plus how the top 10 count moved over the last runs.
+import { RANKING_DEPARTMENTS, type RankingDetailView } from '@opshub/shared';
+import { Card, CardTitle } from '@opshub/ui';
+import Link from 'next/link';
+import { NoAccess } from '@/components/no-access';
+import { apiIfAllowed } from '@/lib/api';
+import { KeywordTable } from '@/features/rankings/keyword-table';
+import { rankDay, ReportChip, Stat, teamLabel } from '@/features/rankings/parts';
+
+export default async function ClientRankingsPage({ params, searchParams }: { params: Promise<{ clientId: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
+  const { clientId } = await params;
+  const q = await searchParams;
+  const team = RANKING_DEPARTMENTS.find((d) => d === q.team);
+  const d = await apiIfAllowed<RankingDetailView>(`/rankings/${encodeURIComponent(clientId)}${team ? `?department=${team}` : ''}`);
+  if (!d) return <NoAccess title="Rankings" />;
+  const s = d.summary;
+  const most = Math.max(1, ...d.history.map((h) => h.top10));
+
+  return (
+    <div className="grid gap-4">
+      <div>
+        <p className="text-[14px]">
+          <Link href="/rankings/clients" className="text-muted hover:text-accent">
+            ← Clients
+          </Link>
+        </p>
+        <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-[20px] font-semibold">{s.clientName}</h2>
+          <span className="flex gap-4 text-[14px] font-medium">
+            <Link href={`/rankings/runs?client=${s.clientId}`} className="text-accent hover:underline">
+              All runs
+            </Link>
+            <Link href={`/clients/${s.clientId}`} className="text-accent hover:underline">
+              Open client
+            </Link>
+          </span>
+        </div>
+        <p className="mt-1 flex flex-wrap items-center gap-1 text-[14px] text-muted">
+          {teamLabel(s.department)} · checked {rankDay(s.checkedOn)}
+          {s.baselineOn ? ` · baseline ${rankDay(s.baselineOn)}` : ''} · <ReportChip sentAt={s.reportSentAt} />
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <Stat label="Keywords" value={s.keywords} />
+        <Stat label="Top 3" value={s.top3} />
+        <Stat label="Top 10" value={s.top10} />
+        <Stat label="Moved up" value={s.improved} tone="success" />
+        <Stat label="Moved down" value={s.declined} tone="error" />
+      </div>
+
+      {d.history.length > 1 ? (
+        <Card>
+          <CardTitle>Top 10 over time</CardTitle>
+          <ol className="mt-3 flex items-end gap-3" aria-label="Keywords in the top 10 at each run">
+            {d.history.map((h) => (
+              <li key={h.checkedOn} className="flex w-16 flex-col items-center gap-1 text-[12px]">
+                <span className="font-medium">{h.top10}</span>
+                <span className="w-8 rounded-t bg-[#257de0]" style={{ height: `${Math.max(4, (h.top10 / most) * 80)}px` }} aria-hidden />
+                <span className="text-muted">{rankDay(h.checkedOn).slice(0, 6)}</span>
+              </li>
+            ))}
+          </ol>
+        </Card>
+      ) : null}
+
+      <KeywordTable rows={d.keywordRows} />
+    </div>
+  );
+}

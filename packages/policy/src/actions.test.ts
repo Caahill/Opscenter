@@ -17,6 +17,11 @@ describe('action grants', () => {
     }
   });
 
+  it('Admin does not have MIS permissions', () => {
+    expect(scopesFor(['ADMIN'], 'worklog.write')).toEqual(['ALL']);
+    expect(scopesFor(['ADMIN'], 'mis.read')).toEqual([]);
+  });
+
   it('HR has no client access', () => {
     expect(scopesFor(['HR'], 'client.read')).toEqual([]);
   });
@@ -47,7 +52,17 @@ describe('billing (PRD access matrix: billing requests)', () => {
     expect(scopesFor(['PM'], 'billing.create')).toEqual(['OWN_CLIENTS']);
     expect(scopesFor(['ACCOUNTS'], 'billing.create')).toEqual([]);
     expect(scopesFor(['ACCOUNTS'], 'billing.update')).toEqual(['BILLING']);
-    for (const role of ['TEAM_LEADER', 'TEAM_MEMBER', 'HR'] as const) expect(scopesFor([role], 'billing.read')).toEqual([]);
+    for (const role of ['TEAM_LEADER', 'TEAM_MEMBER'] as const) expect(scopesFor([role], 'billing.read', ['SEO'])).toEqual([]);
+    expect(scopesFor(['HR'], 'billing.read')).toEqual([]);
+  });
+
+  it('Pre-Sales asks for invoices on their own requests; no other team does (PRD 4.4)', () => {
+    for (const role of ['TEAM_LEADER', 'TEAM_MEMBER'] as const) {
+      expect(scopesFor([role], 'billing.create', ['PRE_SALES'])).toEqual(['SALES_TEAM']);
+      expect(scopesFor([role], 'billing.read', ['PRE_SALES'])).toEqual(['SALES_TEAM']);
+      expect(scopesFor([role], 'billing.update', ['PRE_SALES'])).toEqual([]);
+      expect(scopesFor([role], 'billing.create', ['CONTENT', 'WEB_DEV'])).toEqual([]);
+    }
   });
 });
 
@@ -109,5 +124,65 @@ describe('sanitizeForLog', () => {
         nested: { password: 'x', note: 'call +91 98200 12345' },
       }),
     ).toEqual({ userId: 'u1', nested: { note: 'call [phone hidden]' } });
+  });
+});
+
+describe('rankings.read (PRD 6.4)', () => {
+  it('goes to Admin and PMs for every client, and to SEO and Advanced SEO teams only', () => {
+    expect(scopesFor(['ADMIN'], 'rankings.read')).toEqual(['ALL']);
+    expect(scopesFor(['PM'], 'rankings.read')).toEqual(['ALL']);
+    expect(scopesFor(['TEAM_MEMBER'], 'rankings.read', ['SEO'])).toEqual(['SEO_TEAMS']);
+    expect(scopesFor(['TEAM_LEADER'], 'rankings.read', ['ADVANCED_SEO'])).toEqual(['SEO_TEAMS']);
+    expect(scopesFor(['TEAM_MEMBER'], 'rankings.read', ['WEB_DEV'])).toEqual([]);
+    expect(scopesFor(['TEAM_LEADER'], 'rankings.read', [])).toEqual([]);
+    expect(scopesFor(['ACCOUNTS'], 'rankings.read', ['SEO'])).toEqual([]);
+    expect(scopesFor(['HR'], 'rankings.read', ['SEO'])).toEqual([]);
+    expect(permissionsFor(['TEAM_MEMBER'], ['CONTENT'])).not.toContain('rankings.read');
+    expect(permissionsFor(['TEAM_MEMBER'], ['SEO'])).toContain('rankings.read');
+  });
+
+  it('rankings.report (writing and sending the client email) goes to the same people', () => {
+    expect(scopesFor(['ADMIN'], 'rankings.report')).toEqual(['ALL']);
+    expect(scopesFor(['PM'], 'rankings.report')).toEqual(['ALL']);
+    expect(scopesFor(['TEAM_MEMBER'], 'rankings.report', ['SEO'])).toEqual(['SEO_TEAMS']);
+    expect(scopesFor(['TEAM_MEMBER'], 'rankings.report', ['WEB_DEV'])).toEqual([]);
+    expect(scopesFor(['ACCOUNTS'], 'rankings.report', ['SEO'])).toEqual([]);
+    expect(scopesFor(['HR'], 'rankings.report', ['SEO'])).toEqual([]);
+    expect(scopesFor(['TEAM_LEADER'], 'rankings.book', ['ADVANCED_SEO'])).toEqual(['SEO_TEAMS']);
+    expect(scopesFor(['TEAM_MEMBER'], 'rankings.book', ['WEB_DEV'])).toEqual([]);
+    expect(scopesFor(['ACCOUNTS'], 'rankings.book', ['SEO'])).toEqual([]);
+    expect(scopesFor(['PM'], 'rankings.manage')).toEqual(['ALL']);
+    expect(scopesFor(['TEAM_MEMBER'], 'rankings.manage', ['SEO'])).toEqual(['SEO_TEAMS']);
+    expect(scopesFor(['HR'], 'rankings.manage', ['SEO'])).toEqual([]);
+    expect(scopesFor(['PM'], 'rankings.run')).toEqual(['ALL']);
+    expect(scopesFor(['TEAM_LEADER'], 'rankings.run', ['ADVANCED_SEO'])).toEqual(['SEO_TEAMS']);
+    expect(scopesFor(['TEAM_MEMBER'], 'rankings.run', ['WEB_DEV'])).toEqual([]);
+    expect(scopesFor(['ACCOUNTS'], 'rankings.run')).toEqual([]);
+    expect(scopesFor(['ADMIN'], 'rankings.status')).toEqual(['ALL']);
+  });
+
+  it('Content Tracker: SEO teams by role, anyone else only when Admin gives it to them', () => {
+    expect(scopesFor(['ADMIN'], 'content.tracker')).toEqual(['ALL']);
+    expect(scopesFor(['TEAM_MEMBER'], 'content.tracker', ['ADVANCED_SEO'])).toEqual(['SEO_TEAMS']);
+    expect(scopesFor(['TEAM_MEMBER'], 'content.tracker', ['CONTENT'])).toEqual([]);
+    expect(scopesFor(['TEAM_MEMBER'], 'content.tracker', ['CONTENT'], ['content.tracker'])).toEqual(['ALL']);
+    expect(scopesFor(['PM'], 'content.tracker', [], ['content.tracker'])).toEqual(['ALL']);
+    for (const role of ['PM', 'ACCOUNTS', 'HR'] as const) expect(scopesFor([role], 'content.tracker', ['SEO']), role).toEqual([]);
+    // Only actions in EXTRA_ACCESS can be given to a person.
+    expect(scopesFor(['TEAM_MEMBER'], 'billing.read', [], ['billing.read'])).toEqual([]);
+    expect(permissionsFor(['HR'], [], ['content.tracker'])).toContain('content.tracker');
+    for (const role of ['PM', 'TEAM_LEADER', 'TEAM_MEMBER', 'ACCOUNTS', 'HR'] as const) expect(scopesFor([role], 'rankings.status', ['SEO']), role).toEqual([]);
+  });
+
+  it('Social Media Tracker: Admin, PMs on own clients, the Social Media team, and people given it', () => {
+    expect(scopesFor(['ADMIN'], 'social.tracker')).toEqual(['ALL']);
+    expect(scopesFor(['PM'], 'social.tracker', [])).toEqual(['OWN_CLIENTS']);
+    for (const role of ['TEAM_LEADER', 'TEAM_MEMBER'] as const) {
+      expect(scopesFor([role], 'social.tracker', ['SOCIAL_MEDIA']), role).toEqual(['SOCIAL_TEAM']);
+      expect(scopesFor([role], 'social.tracker', ['GRAPHIC_DESIGN']), role).toEqual([]);
+    }
+    // A designer in another team gets it from Admin > Users > Extra access.
+    expect(scopesFor(['TEAM_MEMBER'], 'social.tracker', ['GRAPHIC_DESIGN'], ['social.tracker'])).toEqual(['ALL']);
+    for (const role of ['ACCOUNTS', 'HR'] as const) expect(scopesFor([role], 'social.tracker', ['SOCIAL_MEDIA']), role).toEqual([]);
   });
 });

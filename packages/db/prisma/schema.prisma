@@ -106,6 +106,8 @@ enum BillingReason {
 
 enum BillingStatus {
   REQUESTED
+  /// Accounts uploaded the invoice; the person who asked approves it before it is emailed.
+  AWAITING_APPROVAL
   INVOICED
   PAID
   CANCELLED
@@ -137,6 +139,8 @@ model User {
   timezone        String         @default("Asia/Kolkata")
   location        String         @default("IN") // office holidays apply by location (TechSpec 9.1)
   active          Boolean        @default(true)
+  // Access Admin gave this person on top of their roles (EXTRA_ACCESS in packages/shared), e.g. content.tracker.
+  extraAccess     String[]       @default([])
   createdAt       DateTime       @default(now())
   sessions        Session[]
   assignedTasks   Task[]         @relation("TaskAssignee")
@@ -144,6 +148,10 @@ model User {
   workLogs        WorkLog[]
   planItems       PlanItem[]
   notifications   Notification[]
+  contentWriting  ContentItem[]  @relation("ContentWriter")
+  contentAsked    ContentItem[]  @relation("ContentAskedBy")
+  socialDesigning SocialPost[]   @relation("SocialDesigner")
+  socialReviewing SocialPost[]   @relation("SocialReviewer")
 }
 
 // Server-side sessions: deactivation and the 12 h idle timeout take effect on the next request.
@@ -170,24 +178,32 @@ model Team {
 }
 
 model Client {
-  id              String           @id @default(cuid())
-  companyName     String
-  website         String?
-  market          String // IN, AE, SA, AU, UK, CA, US, NZ ...
-  status          ClientStatus     @default(ACTIVE)
-  pmId            String // assigned PM
-  salesOwnerId    String?
-  tags            String[]
-  emailDomains    String[] // for auto-linking; restricted
-  taxIdEnc        Bytes? // GSTIN etc, encrypted
-  contractValue   Decimal? // restricted
-  projects        Project[]
-  workLogs        WorkLog[]
-  contacts        Contact[]
-  credentials     Credential[]
-  communications  Communication[]
-  createdAt       DateTime         @default(now())
-  billingRequests BillingRequest[]
+  id                  String                 @id @default(cuid())
+  companyName         String
+  website             String?
+  market              String // IN, AE, SA, AU, UK, CA, US, NZ ...
+  status              ClientStatus           @default(ACTIVE)
+  pmId                String // assigned PM
+  salesOwnerId        String?
+  tags                String[]
+  emailDomains        String[] // for auto-linking; restricted
+  taxIdEnc            Bytes? // GSTIN etc, encrypted
+  contractValue       Decimal? // restricted
+  projects            Project[]
+  workLogs            WorkLog[]
+  contacts            Contact[]
+  credentials         Credential[]
+  communications      Communication[]
+  createdAt           DateTime               @default(now())
+  billingRequests     BillingRequest[]
+  rankingChecks       RankingCheck[]
+  rankingSettings     RankingClientSetting[]
+  rankingRuns         RankingRun[]
+  rankingBaselines    RankingBaseline[]
+  contentItems        ContentItem[]
+  socialPosts         SocialPost[]
+  socialReports       SocialReport[]
+  rankingConsolidated RankingConsolidated[]
 
   @@index([pmId])
 }
@@ -242,16 +258,19 @@ model Pipeline {
 }
 
 model Stage {
-  id         String     @id @default(cuid())
-  pipelineId String
-  pipeline   Pipeline   @relation(fields: [pipelineId], references: [id])
-  name       String // never a person's name (validated)
-  order      Int
-  statusType StatusType
-  phase      String // SETUP or CYCLE
-  slaDays    Int?
-  checklist  Json // [{text, ownerRole}]
-  projects   Project[]
+  id          String       @id @default(cuid())
+  pipelineId  String
+  pipeline    Pipeline     @relation(fields: [pipelineId], references: [id])
+  name        String // never a person's name (validated)
+  order       Int
+  statusType  StatusType
+  phase       String // SETUP or CYCLE
+  slaDays     Int?
+  checklist   Json // [{text, ownerRole}]
+  projects    Project[]
+  /// Work and files done in this phase (PRD 1.1 Phases).
+  tasks       Task[]
+  attachments Attachment[]
 }
 
 model Package {
@@ -358,6 +377,9 @@ model Attachment {
   project      Project  @relation(fields: [projectId], references: [id])
   taskId       String?
   task         Task?    @relation(fields: [taskId], references: [id])
+  /// The phase the file belongs to (PRD 1.1 Phases): the project's stage when uploaded, or picked.
+  stageId      String?
+  stage        Stage?   @relation(fields: [stageId], references: [id])
   storageKey   String // shared by copies made on hand-off
   fileName     String
   contentType  String
@@ -368,12 +390,16 @@ model Attachment {
 
   @@index([projectId])
   @@index([taskId])
+  @@index([stageId])
 }
 
 model Task {
   id                String          @id @default(cuid())
   projectId         String
   project           Project         @relation(fields: [projectId], references: [id])
+  /// The phase the task belongs to (PRD 1.1 Phases): its template's stage, or the project's stage when made.
+  stageId           String?
+  stage             Stage?          @relation(fields: [stageId], references: [id])
   parentTaskId      String?
   title             String
   type              TaskType
@@ -411,6 +437,7 @@ model Task {
   @@index([teamId, statusType])
   @@index([parentTaskId])
   @@index([projectId, cycleMonth])
+  @@index([stageId])
   @@index([teamId, queuedAt])
   @@index([createdById, statusType])
 }
@@ -461,28 +488,38 @@ model Communication {
 }
 
 model BillingRequest {
-  id           String           @id @default(cuid())
-  clientId     String
-  client       Client           @relation(fields: [clientId], references: [id])
-  projectId    String
-  project      Project          @relation(fields: [projectId], references: [id])
-  reason       BillingReason
-  description  String
-  amount       Decimal // visible to the client's PM, Admin and Accounts
-  currency     String           @default("INR")
-  status       BillingStatus    @default(REQUESTED)
-  invoiceNo    String?
-  invoicedAt   DateTime?
-  paidAt       DateTime?
-  cancelledAt  DateTime?
-  cancelReason String?
-  raisedById   String
-  taskIds      String[]
+  id                  String           @id @default(cuid())
+  clientId            String
+  client              Client           @relation(fields: [clientId], references: [id])
+  projectId           String
+  project             Project          @relation(fields: [projectId], references: [id])
+  reason              BillingReason
+  description         String
+  amount              Decimal // visible to the client's PM, Admin and Accounts
+  currency            String           @default("INR")
+  status              BillingStatus    @default(REQUESTED)
+  invoiceNo           String?
+  invoicedAt          DateTime?
+  paidAt              DateTime?
+  cancelledAt         DateTime?
+  cancelReason        String?
+  raisedById          String
+  /// Invoice PDF (storage key), uploaded by Accounts and approved by the person who asked.
+  invoiceFileKey      String?
+  invoiceFileName     String?
+  invoiceUploadedById String?
+  invoiceUploadedAt   DateTime?
+  approvedById        String?
+  approvedAt          DateTime?
+  /// Emailed to the client's billing contact; the Communication row of that email.
+  sentAt              DateTime?
+  communicationId     String?
+  taskIds             String[]
   /// RENEWAL only: projectId and the end date being renewed, so a term is billed once.
-  renewalKey   String?          @unique
-  messages     BillingMessage[]
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @default(now()) @updatedAt
+  renewalKey          String?          @unique
+  messages            BillingMessage[]
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @default(now()) @updatedAt
 
   @@index([status, createdAt])
   @@index([clientId])
@@ -809,4 +846,355 @@ model PlanItem {
   @@index([userId, weekOf])
   @@index([weekOf])
   @@index([taskId])
+}
+
+/// Ranking dashboard (PRD 6.4): one finished keyword check of a client, copied from SERP Console by the
+/// rankings.sync job. Keyed by SERP Console's run id so reruns do not duplicate.
+model RankingCheck {
+  id           String           @id @default(cuid())
+  externalId   String           @unique
+  clientId     String
+  client       Client           @relation(fields: [clientId], references: [id])
+  /// SEO or ADVANCED_SEO: which team's dashboard shows it.
+  department   Department
+  checkedOn    DateTime         @db.Date
+  baselineOn   DateTime?        @db.Date
+  reportSentAt DateTime?
+  syncedAt     DateTime         @default(now())
+  keywords     RankingKeyword[]
+  report       RankingReport?
+
+  @@index([clientId, checkedOn])
+  @@index([department, checkedOn])
+}
+
+/// One keyword's Google position in a check. Null position means not in the top 100.
+model RankingKeyword {
+  id               String       @id @default(cuid())
+  checkId          String
+  check            RankingCheck @relation(fields: [checkId], references: [id], onDelete: Cascade)
+  keyword          String
+  position         Int?
+  previousPosition Int?
+  baselinePosition Int?
+  rankingUrl       String?
+
+  @@unique([checkId, keyword])
+}
+
+/// The client email for one ranking run (PRD 6.4 Reports): a draft from SERP Console's template,
+/// edited by the team, then sent through the Ops Hub inbox with the keyword table attached.
+/// Recipients are contact ids, never addresses (AGENTS.md rule 6).
+model RankingReport {
+  id              String              @id @default(cuid())
+  checkId         String              @unique
+  check           RankingCheck        @relation(fields: [checkId], references: [id], onDelete: Cascade)
+  /// REGULAR or GA (the Google Analytics wording).
+  variant         String              @default("REGULAR")
+  subject         String
+  body            String
+  contactIds      String[]
+  ccContactIds    String[]
+  periodStart     DateTime            @db.Date
+  periodEnd       DateTime            @db.Date
+  /// DRAFT, SENDING (claimed by one send) or SENT.
+  status          String              @default("DRAFT")
+  createdById     String
+  updatedAt       DateTime            @updatedAt
+  createdAt       DateTime            @default(now())
+  sentAt          DateTime?
+  sentById        String?
+  communicationId String?
+  /// False sends only the files added below, without the ranking Excel (like SERP Console's "not attached").
+  attachRanking   Boolean             @default(true)
+  files           RankingReportFile[]
+}
+
+/// A file added to a ranking report email (PRD 6.4 Attachments, like SERP Console's extra PDFs), e.g.
+/// the client's Google Analytics reports. PDF or Excel, at most 5 per report, sent with the email.
+model RankingReportFile {
+  id           String        @id @default(cuid())
+  reportId     String
+  report       RankingReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  fileName     String
+  contentType  String
+  size         Int
+  storageKey   String
+  uploadedById String
+  createdAt    DateTime      @default(now())
+
+  @@index([reportId])
+}
+
+/// The last consolidated Excel a client received (PRD 6.4 Consolidated report, like SERP Console's):
+/// uploaded once by the team, then replaced by each one sent from Ops Hub. The next report adds its
+/// date column in front of the old ones.
+model RankingConsolidated {
+  id           String     @id @default(cuid())
+  clientId     String
+  client       Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  department   Department
+  fileName     String
+  storageKey   String
+  newestOn     DateTime   @db.Date
+  dateColumns  Int
+  keywordCount Int
+  /// UPLOADED by the team or SENT from a report.
+  source       String
+  reportId     String?
+  updatedById  String
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([clientId, department])
+}
+
+/// A booked time for ranking runs (PRD 6.4 Run slots, like SERP Console's): one team's window, so the
+/// SEO and Advanced SEO teams do not run at the same time. Starting the runs still happens in SERP Console.
+model RankingSlot {
+  id              String     @id @default(cuid())
+  /// SEO or ADVANCED_SEO: the team that booked it.
+  department      Department
+  /// The next (or current) occurrence.
+  startsAt        DateTime
+  durationMinutes Int        @default(180)
+  /// Null for once; 7 every week; 15 every 15 days.
+  repeatDays      Int?
+  /// Empty means every active client of the team when it starts.
+  clientIds       String[]
+  note            String?
+  createdById     String
+  /// The reminder for the occurrence at startsAt has gone out.
+  notifiedAt      DateTime?
+  createdAt       DateTime   @default(now())
+
+  @@index([startsAt])
+}
+
+/// Ranking settings for one client in one team (PRD 6.4 Client management, like SERP Console's):
+/// tracking on or paused, the email template and contacts each new report draft starts with, and notes.
+/// Contacts are ids only (AGENTS.md rule 6). No row means tracking on with no defaults.
+model RankingClientSetting {
+  id           String     @id @default(cuid())
+  clientId     String
+  client       Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  department   Department
+  active       Boolean    @default(true)
+  /// REGULAR or GA.
+  variant      String     @default("REGULAR")
+  contactIds   String[]
+  ccContactIds String[]
+  notes        String?
+  /// Send the consolidated Excel (every past date as a column) instead of the two-date report.
+  consolidated Boolean    @default(false)
+  updatedById  String
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([clientId, department])
+}
+
+/// A ranking run started in Ops Hub (PRD 6.4 New run): the team's keyword Excel, checked keyword by
+/// keyword with DataForSEO by the worker's rankings.run job. When it finishes it becomes a RankingCheck,
+/// so Overview, Runs, Reports and Clients show it like a SERP Console run.
+model RankingRun {
+  id             String          @id @default(cuid())
+  clientId       String
+  client         Client          @relation(fields: [clientId], references: [id])
+  department     Department
+  sourceFilename String
+  /// QUEUED, RUNNING, DONE (some rows may have failed) or FAILED (none worked).
+  status         String          @default("QUEUED")
+  totalRows      Int
+  createdById    String
+  /// The run slot it was started from, if any.
+  slotId         String?
+  queuedAt       DateTime        @default(now())
+  startedAt      DateTime?
+  completedAt    DateTime?
+  /// The RankingCheck it became.
+  checkId        String?         @unique
+  rows           RankingRunRow[]
+
+  @@index([status, queuedAt])
+  @@index([clientId, department])
+}
+
+/// One keyword row of a run, as in the team's Excel template.
+model RankingRunRow {
+  id           String     @id @default(cuid())
+  runId        String
+  run          RankingRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  rowNumber    Int
+  keyword      String
+  fullUrl      String?
+  targetUrl    String
+  concatenate  String?
+  locationName String
+  seDomain     String
+  languageName String
+  /// PENDING, DONE or FAILED (after 3 tries, or an error that a retry cannot fix).
+  status       String     @default("PENDING")
+  position     Int?
+  /// "7" or "Not in 100".
+  display      String?
+  rankingUrl   String?
+  attempts     Int        @default(0)
+  lastError    String?
+
+  @@index([runId, status])
+}
+
+/// A client's previous ranking (PRD 6.4 Upload previous ranking): the newest date column of an old
+/// ranking report. Runs started in Ops Hub compare each keyword with it (matched by name) instead of
+/// the client's first run. Uploads are kept; the one with the newest date is used.
+model RankingBaseline {
+  id             String               @id @default(cuid())
+  clientId       String
+  client         Client               @relation(fields: [clientId], references: [id])
+  department     Department
+  sourceFilename String
+  baselineOn     DateTime             @db.Date
+  createdById    String
+  createdAt      DateTime             @default(now())
+  rows           RankingBaselineRow[]
+
+  @@index([clientId, department, baselineOn])
+}
+
+model RankingBaselineRow {
+  id                String          @id @default(cuid())
+  baselineId        String
+  baseline          RankingBaseline @relation(fields: [baselineId], references: [id], onDelete: Cascade)
+  keyword           String
+  /// Trimmed, lower case, single spaces: how run keywords are matched.
+  normalizedKeyword String
+  position          Int?
+  /// "7", "Not in 100" or null when the cell was empty.
+  display           String?
+
+  @@unique([baselineId, normalizedKeyword])
+}
+
+// Content Tracker (PRD 1.5, from Loop): each client's blogs and pages for a month, asked for by the SEO and
+// Advanced SEO teams and written by the Content team. A blog is one row; pages are one row with a count.
+enum ContentSection {
+  SEO_PACKAGE
+  SEO_NON_PACKAGE
+  ADV_PACKAGE
+  ADV_NON_PACKAGE
+  PAGES
+  STOPPED
+}
+
+enum ContentKind {
+  BLOG
+  WEB_PAGES
+  NEW_PAGES
+  CONTENT_CHANGES
+}
+
+model ContentItem {
+  id          String         @id @default(cuid())
+  /**
+   * Month the work counts for, as YYYY-MM.
+   */
+  month       String         @db.Char(7)
+  section     ContentSection
+  clientId    String
+  client      Client         @relation(fields: [clientId], references: [id])
+  kind        ContentKind
+  /**
+   * Pages: how many in this row. Blogs: always 1.
+   */
+  qty         Int            @default(1)
+  /**
+   * Pages done so far (the +1 button).
+   */
+  done        Int            @default(0)
+  words       String?
+  writerId    String?
+  writer      User?          @relation("ContentWriter", fields: [writerId], references: [id])
+  askedById   String?
+  askedBy     User?          @relation("ContentAskedBy", fields: [askedById], references: [id])
+  dueDate     DateTime?      @db.Date
+  /**
+   * When each step was ticked: written, images, approval, uploaded, indexed, completed (ISO times).
+   */
+  steps       Json           @default("{}")
+  /**
+   * On hold: not counted in this month's target.
+   */
+  hold        Boolean        @default(false)
+  note        String?
+  link        String?
+  sort        Int            @default(0)
+  createdById String
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([month, section])
+  @@index([clientId])
+}
+
+/// Social Media Tracker (PRD 1.5): where a post is in the team's flow.
+enum SocialStep {
+  CONTENT_PLAN
+  CHECKLIST
+  PLAN_APPROVAL
+  DESIGN
+  INTERNAL_REVIEW
+  CREATIVE_APPROVAL
+  APPROVED
+  POSTED
+}
+
+enum SocialKind {
+  STATIC
+  CAROUSEL
+  REEL
+  STORY
+  OTHER
+}
+
+/// One post (creative) for a client's month, moved step by step (PRD 1.5).
+model SocialPost {
+  id          String     @id @default(cuid())
+  /// Month the post is for, as YYYY-MM.
+  month       String     @db.Char(7)
+  clientId    String
+  client      Client     @relation(fields: [clientId], references: [id])
+  title       String
+  kind        SocialKind @default(STATIC)
+  step        SocialStep @default(CONTENT_PLAN)
+  stepAt      DateTime   @default(now())
+  /// Who makes the creative (Design step).
+  designerId  String?
+  designer    User?      @relation("SocialDesigner", fields: [designerId], references: [id])
+  /// Who checks it before the client sees it (Internal review step).
+  reviewerId  String?
+  reviewer    User?      @relation("SocialReviewer", fields: [reviewerId], references: [id])
+  dueDate     DateTime?  @db.Date
+  postOn      DateTime?  @db.Date
+  link        String?
+  note        String?
+  /// Every move: [{from, to, at, byId, note}], newest last.
+  history     Json       @default("[]")
+  createdById String
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([month])
+  @@index([clientId])
+  @@index([step])
+}
+
+/// The client's monthly report for social media, ticked when sent (PRD 1.5).
+model SocialReport {
+  id       String   @id @default(cuid())
+  clientId String
+  client   Client   @relation(fields: [clientId], references: [id])
+  month    String   @db.Char(7)
+  sentAt   DateTime @default(now())
+  sentById String
+
+  @@unique([clientId, month])
 }

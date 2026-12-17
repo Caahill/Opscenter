@@ -12,7 +12,7 @@ export const OPEN_STATUSES = OPEN_STATUS_TYPES;
 export const CLOSED_STATUSES = ['DONE', 'STOPPED'] as const;
 
 export const PROJECT_INCLUDE = {
-  client: { select: { companyName: true, pmId: true, market: true } },
+  client: { select: { companyName: true, pmId: true, market: true, website: true } },
   stage: true,
   team: { select: { name: true } },
   package: { select: { name: true } },

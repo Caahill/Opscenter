@@ -17,6 +17,7 @@ export const UserDto = defineDto('User', {
   location: 'user.location',
   active: 'user.active',
   createdAt: 'user.createdAt',
+  extraAccess: 'user.extraAccess',
 });
 
 export const MeDto = defineDto('User', {

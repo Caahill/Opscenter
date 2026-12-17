@@ -13,6 +13,7 @@ import type {
   TdHTMLAttributes,
   ThHTMLAttributes,
 } from 'react';
+import { inputClass } from './input-class';
 import { cn } from './utils';
 
 export { buttonVariants } from './button-variants';
@@ -44,6 +45,8 @@ export {
   Tooltip,
   TooltipProvider,
 } from './menu';
+export { SearchSelect, type SearchSelectOption } from './search-select';
+export { Progress } from './progress';
 export { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from './dialog';
 
 // ---- Button (shadcn button) --------------------------------------------------------------
@@ -165,9 +168,7 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 
 // ---- Form controls (shadcn input) --------------------------------------------------------
 
-/** shadcn input look, for <input>, <select> and <textarea> elements that pages build themselves. */
-export const inputClass =
-  'w-full min-h-9 rounded-md border border-border bg-canvas px-3 py-1.5 text-sm text-body shadow-card outline-none transition-[color,box-shadow] placeholder:text-muted focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50';
+export { inputClass } from './input-class';
 
 export function Input({ className, ...props }: ComponentProps<'input'>) {
   return <input className={cn(inputClass, className)} {...props} />;

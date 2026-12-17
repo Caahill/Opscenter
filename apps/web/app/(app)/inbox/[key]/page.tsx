@@ -13,7 +13,7 @@ import { Card, Chip, Label, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { api, apiIfAllowed, isDevAuth } from '@/lib/api';
 import { formatDateTime, plural } from '@/lib/format';
-import { MessageCard } from '../message-card';
+import { MessageCard } from '@/features/inbox/message-card';
 import { SimulateReply } from '../simulate-panel';
 import { LiveThread } from './live-thread';
 import { MarkRead } from './mark-read';

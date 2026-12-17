@@ -419,7 +419,7 @@ Task descriptions are scrubbed with `maskBody` on write, as are comments, so pas
 | `User.location` (default `IN`) | Which office holidays reduce a person's capacity (section 9.1) |
 | `Leave`: relation to `User`, `createdAt`, `updatedAt`, indexes on (`userId`, `startDate`) and the date range | Leave lists and capacity queries by week |
 | `Holiday`: unique (`date`, `location`), `createdAt` | One holiday per day per office |
-| `Notification` (`userId`, `kind`, `title`, `body`, `link`, `data`, `dedupeKey`, `readAt`), unique (`userId`, `dedupeKey`) | In-app leave impact alerts (PRD 3.2), one per person per leave. Phase 1F adds the digest, push and settings |
+| `Notification` (`userId`, `kind`, `title`, `body`, `link`, `data`, `dedupeKey`, `readAt`), unique (`userId`, `dedupeKey`) | In-app leave impact alerts (PRD 3.2), one per person per leave. People told only for planning (Sales for a Sales absence; otherwise Admin, PMs and the SEO, Advanced SEO, Content and Web teams) get a note with no link and no tasks. Phase 1F adds the digest, push and settings |
 | Phase 1F: `Notification.category`, `emailedAt`, `pushedAt` | Category per alert kind (PRD 5.3) for the settings; the digest and push each claim a notification once |
 | Phase 1F: `NotificationPreference` (`userId`, `category`, `email`, `push`) | A person's choices; missing rows use `DEFAULT_PREFERENCES` (`packages/shared/src/schemas-chat.ts`). In app is always on |
 | Phase 1F: `PushSubscription` (`endpoint` unique, `p256dh`, `auth`, `lastUsedAt`) | Web push devices. A device the push service reports gone (404 or 410) is deleted |
@@ -469,6 +469,7 @@ This is the most important part of the system. Every rule below must have an aut
 | `ASSIGNED` | Tasks where `assigneeId = user.id`, plus their parent project in read-only summary |
 | `BILLING` | Billing requests and their client company name (Accounts) |
 | `PEOPLE` | Users and leave (HR) |
+| `SEO_TEAMS` | Ranking checks of the departments (SEO, ADVANCED_SEO) of the teams the user belongs to or leads. A Team Leader or Member of any other team holds nothing through it: the access guard drops it, so the route returns 403 and `/me` leaves out `rankings.read` (PRD 6.4) |
 
 A PM sees unmasked client data only inside `OWN_CLIENTS`. On another PM's client they see masked data, matching the PRD edge case.
 
@@ -579,7 +580,7 @@ REST, JSON, versioned under `/api/v1`. OpenAPI generated from NestJS decorators.
   - Mentions are tokens in the body: `@[Label](user:<id>)` or `#[Label](task|project|client:<id>)`. On every read, and in each live event, the label is replaced by what that reader may see, using their own scopes. Where they cannot open the record it reads "no access" and has no link. The typeahead offers only records the writer can open.
   - On write, the text around tokens goes through `maskBody`. A token label that `maskBody` would change is dropped. Mentioned members get a `MENTION` alert that names the channel but not the text.
 - Notifications: `GET /notifications/settings`, `PUT /notifications/settings` `{preferences: [{category, email, push}]}`, `POST` and `DELETE /notifications/push-subscriptions`, `POST /notifications/test` (always pushed, whatever the settings). New alerts: `ASSIGNED` (task create or reassign, planner moves), `CLIENT_MESSAGE` (to the client's PM, one per thread, with the contact label and masked subject), `MENTION`, `DUE` (worker, 08:30 IST).
-- Dashboards: `GET /dashboards/admin|pm|tl|me|accounts|hr`. Actions `dashboard.admin` (Admin), `dashboard.pm` (PM own clients), `dashboard.tl` (TL own team), `dashboard.accounts` (Accounts billing), `dashboard.hr` (HR people); `/dashboards/me` is open to everyone signed in. Every count comes from the same scoped queries as the lists behind it. "Unanswered" is an inbound client message with no reply in its thread after 4 working hours (Mon to Sat, 09:00 to 18:00 IST, `workingHoursBetween`).
+- Dashboards: `GET /dashboards/admin|pm|tl|me|accounts|hr`. Actions `dashboard.admin` (Admin), `dashboard.pm` (PM own clients), `dashboard.tl` (TL own team), `dashboard.accounts` (Accounts billing), `dashboard.hr` (HR people); `/dashboards/me` is open to everyone signed in. Every count comes from the same scoped queries as the lists behind it. "Unanswered" is an inbound client message with no reply in its thread after 4 working hours (Mon to Fri, 09:00 to 18:00 IST, `workingHoursBetween`).
 - Dev only: `GET /dev/mail` (the signed-in person's own digest emails in `LOCAL_MAIL_DIR`) and `POST /dev/mail/digest` (sends the digest now).
 
 Actions added to `packages/policy/src/actions.ts`: `client.manage`, `credential.read|manage|reveal`, `project.read|manage`, `task.read|create|update`, `pipeline.read|manage`. Records outside a role's scope answer 404, not 403, so their existence is not revealed.
@@ -698,14 +699,16 @@ List ids taken from ClickUp view URLs on 25 Oct 2026. The import CLI must re-rea
 | In Progress / Development | Web Dev: Development | ACTIVE |
 | In Review | Web Dev: Client review | WAITING_ON_CLIENT |
 | Active AMC | AMC: Active | ACTIVE |
-| Keyword Analysis | SEO: Keyword research | ACTIVE |
-| Keywords to Finalise | SEO: Keywords approved by client | WAITING_ON_CLIENT |
-| Create Baseline - Utkarsha | SEO: Baseline report, assignee = Utkarsha | ACTIVE |
-| On Page / On Page Creation | SEO: On-page creation | ACTIVE |
-| Implementation - Pooja / Implementation - (Pooja) | SEO: On-page implementation, assignee = Pooja | ACTIVE |
-| Backlinks / Backlinks New | SEO: cycle (Backlinks quota) | ACTIVE |
-| Pending or On Hold | current stage kept | ON_HOLD |
-| Stop Work / Stopped Work / Project Stopped | current stage kept | STOPPED (reason from tags or "Unknown") |
+| On Boarding / Welcome Onboard | SEO: Onboarding | ACTIVE |
+| Consultation, Digital Strategy, Keyword Analysis | SEO: stage of the same name | ACTIVE |
+| Keywords to Finalise | SEO: Keywords to Finalise | WAITING_ON_CLIENT |
+| Create Baseline - Utkarsha / Tech Audit | SEO: Baseline (assignee = Utkarsha for the first) | ACTIVE |
+| On Page / On Page Creation / Mapped Page Content | SEO: Mapped Page Content | ACTIVE |
+| New Page Content | SEO: New Page Content | ACTIVE |
+| Implementation - Pooja / Implementation - (Pooja) | SEO: On-page Implementation, assignee = Pooja | ACTIVE |
+| Backlinks / Backlinks New | SEO: Backlinks (cycle) | ACTIVE |
+| Pending or On Hold | SEO: Pending or On Hold; other departments: current stage kept | ON_HOLD |
+| Stop Work / Stopped Work / Project Stopped | SEO: Stop Work; other departments: current stage kept | STOPPED (reason from tags or "Unknown") |
 | Strategy Call ... Ads Live | Google Ads stage of same name | ACTIVE (not DONE) |
 | Active Clients | Social Media: cycle | ACTIVE |
 | Complete / Closed / Project Closed | last stage | DONE |
@@ -752,6 +755,12 @@ As built (Phase 1F), in the worker:
 - `notify.push` every minute: catch-up push for alerts not yet pushed (the worker's own, and any the API could not send). The API pushes the alerts it writes straight away.
 - Push uses VAPID (`PUSH_VAPID_PUBLIC_KEY`, `PUSH_VAPID_PRIVATE_KEY`). Without the keys, and in tests, a fake sender records what it would send. Push carries the alert's title, body and link only, all written masked.
 
+As built (ranking dashboard, PRD 6.4): `rankings.sync` every 30 minutes in the worker copies finished SERP Console runs into `RankingCheck` and `RankingKeyword`, keyed by SERP Console's run id, and matches each run to a client by website domain (unmatched runs are counted and skipped). `SERP_CONSOLE_MODE=fake` (default) returns invented runs for Demo Co; `live` calls `GET {SERP_CONSOLE_URL}/api/ops-hub/ranking-runs?since=` with `Authorization: Bearer {SERP_CONSOLE_TOKEN}`, an endpoint SERP Console still has to add. The feed is validated with `SerpConsoleFeed` before anything is stored. API: `GET /rankings`, `GET /rankings/overview`, `GET /rankings/runs`, `GET /rankings/runs/:checkId` and `GET /rankings/:clientId` (`rankings.read`; reports: `GET /rankings/reports`, `POST /rankings/runs/:checkId/report`, `GET|PATCH /rankings/reports/:id`, `GET /rankings/reports/:id/attachment` and `POST /rankings/reports/:id/send` need `rankings.report`, same people; the send goes through `SendService.deliver`, so inbox send rules apply, and a `DRAFT` to `SENDING` claim stops double sends. Table `RankingReport` keeps contact ids only. Run slots: `GET /rankings/slots` (`rankings.read`), `GET /rankings/slots/options`, `GET /rankings/slots/clashes`, `POST /rankings/slots` and `DELETE /rankings/slots/:id` (`rankings.book`, same people), table `RankingSlot`; the worker job `rankings.slots` runs every minute, sends one `RANKING_SLOT_OPEN` notification per person per occurrence and moves repeating slots on. Client management: `GET /rankings/manage` (`rankings.read`) and `PUT /rankings/manage/:clientId` (`rankings.manage`, same people), table `RankingClientSetting` (unique per client and department, contact ids only). Scopes for both actions: Admin and PM `ALL`, Team Leader and Member `SEO_TEAMS`). New run: `GET /rankings/queue` and `GET /rankings/queue/:id` (`rankings.read`), `POST /rankings/queue` (multipart `file` plus `clientId` and `department`), `DELETE /rankings/queue/:id` (queued runs only, 409 once started) and `POST /rankings/slots/:id/start` (Start all) need `rankings.run` (same people and scopes). Tables `RankingRun` and `RankingRunRow`; the keyword Excel is read with fflate (`readKeywordExcel` in packages/integrations, at most 2000 keywords). The worker job `rankings.run` runs every minute: it claims the oldest queued run (one at a time across both teams), checks up to 40 keywords per tick with DataForSEO Live Regular SERP (desktop, depth 100, no `target`; matching ported from SERP Console in `packages/integrations/src/dataforseo/rank-check.ts`), gives a keyword up to three tries, and when none is left writes a `RankingCheck` (`externalId` `ops-run:<id>`) with previous and baseline positions and sends one `RANKING_RUN_DONE` notification. `DATAFORSEO_MODE=fake` (default) answers from the keyword; `live` needs `DATAFORSEO_LOGIN` and `DATAFORSEO_PASSWORD`. Stored errors are DataForSEO's status text only. Upload previous ranking: `POST /rankings/manage/:clientId/baseline` (multipart `file` plus `department`) and `DELETE /rankings/manage/:clientId/baseline/:baselineId` (`rankings.manage`); tables `RankingBaseline` and `RankingBaselineRow` (keywords stored trimmed, lower case, single spaces); `readBaselineExcel` finds the Keyword column and date headers in the first 20 rows and reads the newest date. Report attachments: `POST /rankings/reports/:id/files` (multipart `file`, PDF or `.xlsx` by first bytes, at most 5 per report), `GET /rankings/reports/:id/files/:fileId` (`?inline=1` shows a PDF inline), `GET /rankings/reports/:id/files/:fileId/preview` and `GET /rankings/reports/:id/attachment/preview` (an Excel as a table, first 500 rows and 30 columns of up to 10 sheets), `DELETE /rankings/reports/:id/files/:fileId`, all `rankings.report`; table `RankingReportFile` (files in storage under `rankings/reports/<reportId>/`); `RankingReport.attachRanking` false sends only the added files. Consolidated report: `RankingClientSetting.consolidated` (set by `PUT /rankings/manage/:clientId` or `PATCH /rankings/reports/:id` with `consolidated`), table `RankingConsolidated` (one per client and department: the last consolidated Excel in storage, its newest date, column and keyword counts, `UPLOADED` or `SENT`); `GET /rankings/reports/:id/consolidated` and `POST /rankings/reports/:id/consolidated` (multipart `file`) need `rankings.report`. The build is ported from SERP Console (`apps/api/src/rankings/consolidated-xlsx.ts`, ExcelJS 4.4.0, the same library SERP Console uses, because fflate cannot rewrite a styled workbook): the new column goes before the first date column, merges stretch over it, shared formulas become each cell's own, and conditional formats ExcelJS cannot write are dropped. After a send the built file replaces the history. Status tab: `GET /rankings/status` (`rankings.status`, Admin only) reads `DATAFORSEO_MODE` and `SERP_CONSOLE_MODE` from the API env (modes only, no logins) and counts `RankingCheck` and `RankingRun` rows; no secrets or contact data. `finishRankingRun` uses the newest uploaded baseline (by date, then upload) for `baselinePosition` and `baselineOn`, else the client's first run.
+
+As built (Content Tracker, PRD 1.5): table `ContentItem` (month `YYYY-MM`, section, client, kind, qty, done, words, writer, asked by, due date, `steps` JSON of tick times for written, images, approval, uploaded and completed; pages only use completed, set when done reaches qty, hold, note, link, sort). Routes, all `content.tracker`: `GET /content?month=`, `GET /content/export?month=` (Excel, same field rules as the page), `POST /content` (a blog with qty n makes n rows), `PATCH /content/:id`, `POST /content/:id/step`, `POST /content/:id/plus`, `DELETE /content/:id`, `POST /content/copy-month` (409 if the target month has rows). Scopes: Admin `ALL`; Team Leader and Member `SEO_TEAMS`; anyone with `content.tracker` in `User.extraAccess` gets `ALL`. `User.extraAccess` (Admin sets it with `PATCH /users/:id`, audit `ACCESS_CHANGE`) may only hold actions listed in `EXTRA_ACCESS` (packages/shared); `scopesFor` adds `ALL` for those. The comment is `MASKED_TEXT` below Admin and PM; client name and doc link follow the client directory.
+
+As built (Social Media Tracker, PRD 1.5, 17 Dec 2026): table `SocialPost` (month `YYYY-MM`, client, title, kind, `step` enum `SocialStep`, `stepAt`, designer, reviewer, due date, post date, link, note, `history` JSON of moves `{from, to, at, byId, note}`) and `SocialReport` (client + month unique, sent at, sent by). Moves follow `SOCIAL_MOVES` (packages/shared): one step forward, or the one send-back allowed from that step with a required note; anything else is `422`, and a move guarded on the step it was read in answers `409` if someone else moved it first. Routes, all `social.tracker`: `GET /social?month=` (that month's posts plus earlier months' posts not yet `POSTED`, the reports, clients and people), `POST /social`, `PATCH /social/:id`, `POST /social/:id/move { to, note? }`, `DELETE /social/:id`, `POST /social/report { clientId, month, sent }`. Scopes: Admin `ALL`; PM `OWN_CLIENTS` (posts, clients and reports filtered by `client.pmId` in the query); Team Leader and Member `SOCIAL_TEAM` (every client, dropped unless one of their teams is Social Media); `social.tracker` is in `EXTRA_ACCESS`, so Admin can give it to anyone (`ALL`). Note and each history note are `MASKED_TEXT`; client name, title and link follow the client directory.
+
 As built (Phase 1D): the inbox jobs run in the API process (`apps/api/src/jobs`), because they need the PII key and file storage: `gmail.sync`, `gmail.poll` every 5 minutes, `gmail.watch.renew`, `gmail.backfill`, `wa.ingest` and `triage.classify`. They run on BullMQ queue `opshub-inbox`, with retries and the dead-letter queue, when Redis is reachable. Without Redis (local machines, tests) they run in-process straight away, and there is no schedule; use Admin > Mailboxes > Sync now. `search.reindex` runs in the worker, nightly at 03:00 IST.
 
 ---
@@ -764,7 +773,7 @@ As built (Phase 1D): the inbox jobs run in the API process (`apps/api/src/jobs`)
 available(user, week) = weeklyCapacityH
                         - sum(leave days in week x dailyHours)       // half day = 0.5
                         - holidays(location, week) x dailyHours
-dailyHours = weeklyCapacityH / working days per week (default 6, Mon to Sat) [Decision]
+dailyHours = weeklyCapacityH / working days per week (default 5, Mon to Fri) [Decision]
 assigned(user, week)  = sum(estimateH of open tasks with plannedDate or dueDate in week)
 utilisation           = assigned / available
 ```
@@ -784,6 +793,8 @@ As built (Phase 1C), in `packages/shared/src/capacity.ts`:
 - A move writes `ActivityLog` and resets `stageEnteredAt`.
 - Moving forward checks the stage's entry checklist; incomplete items warn but do not block (PM override is logged).
 - `STOPPED` requires `stopReason`. `ON_HOLD` and `WAITING_ON_CLIENT` pause SLA timers.
+- A stage can itself be on hold or stopped (SEO's "Pending or On Hold" and "Stop Work"). `move-stage` into one needs `holdReason` or `stopReason` (+ `stopNote`), else `400`. `PATCH /projects/:id { statusType: ON_HOLD }` and `POST /stop` move the card into that pipeline's hold or stop stage when it has one; resuming from the hold stage moves it back to the stage it came from (from the last `STAGE_MOVED` log), else the first stage. Each move is logged.
+- **Phases (PRD 1.1, Dec 2026).** `Task.stageId` and `Attachment.stageId` (nullable, `ON DELETE SET NULL`) record the phase. Template tasks get their template's `stage` by name; any other insert without one gets the project's current stage from a database trigger (a file on a task takes the task's). `POST /projects/:id/attachments` takes an optional `stageId` form field (must be a stage of the project's pipeline) and needs `task.update` in scope, so Admin, any PM, the Team Leader of the project's team and assigned Team Members can add files. Migration `20261217100000_seo_phases` back-fills phases from `STAGE_MOVED` history, adds SEO and Advanced SEO pipeline v2 with the ClickUp boxes and moves projects, tasks, files and checklist rows to the new stages by name. DTO fields: `project.clientWebsite`, `task.stageId`, `attachment.stageId`.
 
 ### 9.3 Hand-off
 
@@ -793,8 +804,12 @@ As built (Phase 1C), in `packages/shared/src/capacity.ts`:
 
 ```mermaid
 stateDiagram-v2
-    [*] --> REQUESTED: PM raises (manual, billable task, renewal)
-    REQUESTED --> INVOICED: Accounts adds invoice no.
+    [*] --> REQUESTED: PM or Pre-Sales raises (manual, billable task, renewal)
+    REQUESTED --> AWAITING_APPROVAL: Accounts uploads invoice PDF
+    AWAITING_APPROVAL --> REQUESTED: whoever asked sends it back
+    AWAITING_APPROVAL --> INVOICED: whoever asked approves (emailed)
+    AWAITING_APPROVAL --> CANCELLED: Accounts
+    REQUESTED --> INVOICED: Accounts adds invoice no. (no email)
     INVOICED --> PAID: Accounts marks paid
     REQUESTED --> CANCELLED: PM or Accounts
     INVOICED --> CANCELLED: Accounts (credit note)
@@ -822,6 +837,14 @@ As built (Phase 1E):
   - Its `renewalKey` (project and term end) is unique, so a term is renewed once.
   - A new `BillingMessage` table holds request messages, scrubbed with `maskBody`.
 - **Field policy.** `billingRequest.*` and `billingMessage.*` are full for Admin, the client's PM and Accounts, none for others; `billingRequest.amount` keeps its 5.3 row. No billing DTO has the project value.
+- **Invoice approval (PRD 4.4, migration `invoice_approval`).**
+  - Status `AWAITING_APPROVAL`; columns `invoiceFileKey`, `invoiceFileName`, `invoiceUploadedById`, `invoiceUploadedAt`, `approvedById`, `approvedAt`, `sentAt`, `communicationId` (additive).
+  - `GET /billing-requests/options` (`billing.create`): active clients with their projects (Pre-Sales every active client, PM their own).
+  - `POST /billing-requests/:id/invoice` (`billing.update`, Accounts or Admin; multipart `file` plus `invoiceNo`, `invoicedAt`): the file must start with `%PDF-`; stored under `billing/<id>/`; the requester is notified. A corrected PDF may replace it while waiting.
+  - `GET /billing-requests/:id/invoice` (`billing.read`, same row scope): the PDF.
+  - `POST /billing-requests/:id/approve` and `POST /billing-requests/:id/changes` (`billing.read`; only `raisedById` or Admin): approve claims the row (`approvedAt` null to set) so it sends once, then `SendService.deliver` emails the PDF to the client's `BILLING` contacts by contact id from the shared mailbox (`checkedBy: 'billing-approval'` skips only the role check on messaging the client); a failed send clears the approval. Changes moves it back to Requested and posts the note on the thread.
+  - Scope `SALES_TEAM`: Team Leader and Member on the Pre-Sales team get `billing.read` and `billing.create`, dropped on any other team. `billingWhere` gives them rows they raised; PMs also see rows they raised.
+  - Field policy: `RecordContext.requestedById`; whoever raised a request is treated as the client's PM for that request only, so they see its amount and invoice fields.
 - **`renewal.alerts`** lives in `packages/db` and runs in the worker at 09:00 IST. It works on the term end (renewal date, else end date), alerts at 30 and 7 days with catch-up, and keys each alert per person, project, term and stage.
 
 ---
@@ -898,7 +921,7 @@ The masking contract suite is a required CI check. A PR that fails it cannot mer
 | --- | --- | --- |
 | 1 | Build vs configure | Custom build |
 | 2 | Gmail backfill depth | Last 3 years |
-| 3 | Working week for capacity | Mon to Sat, 6 days |
+| 3 | Working week for capacity | Mon to Fri, 5 days (changed from Mon to Sat by Vedika on 14 Dec 2026, to match Loop) |
 | 4 | Billing currency | INR default, per-request currency field for AED, AUD, GBP, CAD, USD, SAR, NZD clients |
 | 5 | AI provider and models | Claude, Haiku first with Sonnet fallback |
 | 6 | WhatsApp provider | Meta direct unless a BSP is needed for Groups API access |

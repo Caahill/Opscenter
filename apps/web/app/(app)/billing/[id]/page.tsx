@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
 import { BillingMessages, OwnerActions, ProcessActions } from './billing-actions';
+import { ApproveInvoice, InvoiceStatus, UploadInvoice } from './invoice-actions';
 
 export default async function BillingRequestPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -36,16 +37,26 @@ export default async function BillingRequestPage({ params }: { params: Promise<{
             <p className="mt-2 whitespace-pre-wrap text-[15px]">{r.description}</p>
             <dl className="mt-4">
               <Field label="Project">
-                <Link href={`/projects/${r.projectId}`} className="text-link">
-                  {DEPARTMENT_LABELS[r.department]}
-                  {r.packageName ? ` · ${r.packageName}` : ''}
-                </Link>
+                {/* Pre-Sales asks for invoices on clients they do not work on, so no link for them. */}
+                {me.roles.some((role) => role === 'ADMIN' || role === 'PM' || role === 'ACCOUNTS') ? (
+                  <Link href={`/projects/${r.projectId}`} className="text-link">
+                    {DEPARTMENT_LABELS[r.department]}
+                    {r.packageName ? ` · ${r.packageName}` : ''}
+                  </Link>
+                ) : (
+                  <span>
+                    {DEPARTMENT_LABELS[r.department]}
+                    {r.packageName ? ` · ${r.packageName}` : ''}
+                  </span>
+                )}
               </Field>
               <Field label="PM">{r.pmName}</Field>
+              <Field label="Asked by">{r.raisedByName}</Field>
               {r.invoiceNo ? <Field label="Invoice">{r.invoiceNo}{r.invoicedAt ? `, ${formatDate(r.invoicedAt)}` : ''}</Field> : null}
               {r.paidAt ? <Field label="Paid">{formatDate(r.paidAt)}</Field> : null}
               {r.cancelledAt ? <Field label="Cancelled">{formatDate(r.cancelledAt)}{r.cancelReason ? `: ${r.cancelReason}` : ''}</Field> : null}
             </dl>
+            <InvoiceStatus request={r} />
           </Card>
 
           <Card>
@@ -62,7 +73,7 @@ export default async function BillingRequestPage({ params }: { params: Promise<{
           </Card>
 
           <Card>
-            <Label>Messages with {me.roles.includes('ACCOUNTS') ? 'the PM' : 'Accounts'}</Label>
+            <Label>Messages with {me.roles.includes('ACCOUNTS') ? (r.raisedByName ?? 'the PM') : 'Accounts'}</Label>
             <ul className="mt-2 space-y-3">
               {r.messages.map((m) => (
                 <li key={m.id} data-testid="billing-message">
@@ -79,6 +90,8 @@ export default async function BillingRequestPage({ params }: { params: Promise<{
         </div>
 
         <div className="space-y-4">
+          {r.can.includes('APPROVE') ? <ApproveInvoice request={r} /> : null}
+          {r.can.includes('UPLOAD') ? <UploadInvoice request={r} /> : null}
           {r.can.includes('PROCESS') ? <ProcessActions request={r} /> : null}
           {r.can.includes('EDIT') ? <OwnerActions request={r} /> : null}
           <Card>

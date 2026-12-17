@@ -78,12 +78,13 @@ export async function createProject(tx: Tx, actorId: string, input: NewProject) 
   });
   await ensureStageChecklist(tx, project.id, first);
   if (pkg) {
-    const tasks = tasksFromTemplates(parseTemplates(pkg.setupTasks), {
-      projectId: project.id,
-      teamId,
-      from: startDate,
-      createdById: actorId,
-    });
+    const templates = parseTemplates(pkg.setupTasks);
+    const byName = new Map(pipeline.stages.map((st) => [st.name.toLowerCase(), st.id]));
+    // Each task goes in its template's phase (PRD 1.1 Phases); no match falls back to the first stage.
+    const tasks = tasksFromTemplates(templates, { projectId: project.id, teamId, from: startDate, createdById: actorId }).map((t, i) => ({
+      ...t,
+      stageId: byName.get(templates[i]?.stage?.toLowerCase() ?? '') ?? first.id,
+    }));
     if (tasks.length) await tx.task.createMany({ data: tasks });
   }
   await tx.activityLog.create({

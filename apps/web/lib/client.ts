@@ -46,8 +46,9 @@ export async function sendForm<T = unknown>(path: string, payload: unknown, file
   return parse<T>(res);
 }
 
-export async function upload<T = unknown>(path: string, file: File): Promise<T> {
+export async function upload<T = unknown>(path: string, file: File, fields: Record<string, string> = {}): Promise<T> {
   const form = new FormData();
+  for (const [k, v] of Object.entries(fields)) form.append(k, v);
   form.append('file', file);
   const res = await fetch(`/api/v1${path}`, { method: 'POST', body: form, credentials: 'same-origin' });
   return parse<T>(res);

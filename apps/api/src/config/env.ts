@@ -83,6 +83,9 @@ const EnvSchema = z
           }),
       ),
     AI_MODE: z.enum(['live', 'fake']).default('fake'),
+    // Ranking tools (PRD 6.4). The worker calls them; the API only shows which mode is on (Rankings Status).
+    DATAFORSEO_MODE: z.enum(['live', 'fake']).default('fake'),
+    SERP_CONSOLE_MODE: z.enum(['live', 'fake']).default('fake'),
     ANTHROPIC_API_KEY: z.string().optional(),
     AI_TRIAGE_MODEL: z.string().default('claude-haiku-5-5'),
     AI_FALLBACK_MODEL: z.string().default('claude-sonnet-5-5'),

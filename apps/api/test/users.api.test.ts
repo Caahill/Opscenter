@@ -75,6 +75,25 @@ describe('users admin (PRD 7.1)', () => {
     expect(log.meta).toMatchObject({ tasksReassigned: 1, grantsRevoked: 1 });
   });
 
+  it('gives one person the Content Tracker as extra access, and logs it', async () => {
+    const u = await ctx.http().post('/api/v1/users').set('Cookie', admin).send(newUser(uniqueEmail('content.writer'))).expect(201);
+    expect(u.body.extraAccess).toEqual([]);
+    const writer = await ctx.cookieFor(uniqueEmail('content.writer'));
+    const before = await ctx.http().get('/api/v1/me').set('Cookie', writer).expect(200);
+    expect(before.body.permissions).not.toContain('content.tracker');
+
+    const res = await ctx.http().patch(`/api/v1/users/${u.body.id}`).set('Cookie', admin).send({ extraAccess: ['content.tracker'] }).expect(200);
+    expect(res.body.extraAccess).toEqual(['content.tracker']);
+    const after = await ctx.http().get('/api/v1/me').set('Cookie', writer).expect(200);
+    expect(after.body.permissions).toContain('content.tracker');
+    const log = await ctx.prisma.auditLog.findFirstOrThrow({ where: { action: 'ACCESS_CHANGE', entityId: u.body.id } });
+    expect(log.meta).toEqual({ from: [], to: ['content.tracker'] });
+
+    // Only access listed in EXTRA_ACCESS can be given, and only by Admin.
+    await ctx.http().patch(`/api/v1/users/${u.body.id}`).set('Cookie', admin).send({ extraAccess: ['billing.read'] }).expect(400);
+    await ctx.http().patch(`/api/v1/users/${u.body.id}`).set('Cookie', writer).send({ extraAccess: ['content.tracker'] }).expect(403);
+  });
+
   it('stops an Admin locking themselves out', async () => {
     const id = await ctx.userId(AS.ADMIN);
     const a = await ctx.http().patch(`/api/v1/users/${id}`).set('Cookie', admin).send({ active: false }).expect(422);

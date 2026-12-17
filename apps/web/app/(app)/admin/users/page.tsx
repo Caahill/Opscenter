@@ -1,7 +1,7 @@
 import type { MeView, TeamView, UserView } from '@opshub/shared';
 import { PageHeader } from '@opshub/ui';
 import { api, apiIfAllowed } from '@/lib/api';
-import { NoAccess } from '../no-access';
+import { NoAccess } from '@/components/no-access';
 import { UsersAdmin } from './users-admin';
 
 export default async function UsersPage() {

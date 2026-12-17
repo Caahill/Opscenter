@@ -23,7 +23,7 @@ function source(): ImportSource {
       { key: `beta traders ${RUN}`, kind: 'name', name: `Beta Traders ${RUN}` },
     ],
     projects: [
-      { taskId: id('p1'), department: 'SEO', stage: 'On-page creation', statusType: 'ACTIVE', clientKey: domain, taskType: 'DELIVERABLE' },
+      { taskId: id('p1'), department: 'SEO', stage: 'Mapped Page Content', statusType: 'ACTIVE', clientKey: domain, taskType: 'DELIVERABLE' },
       { taskId: id('p2'), department: 'WEB_DEV', stage: 'Development', statusType: 'STOPPED', clientKey: `beta traders ${RUN}`, taskType: 'DELIVERABLE' },
     ],
     tasks: [
@@ -73,7 +73,7 @@ describe('ClickUp import, write mode', () => {
 
     const project = await ctx.prisma.project.findFirstOrThrow({ where: { clientId: client.id }, include: { stage: true, tasks: true } });
     expect(project).toMatchObject({ department: 'SEO', statusType: 'ACTIVE', type: 'RETAINER', cycleDay: null });
-    expect(project.stage.name).toBe('On-page creation');
+    expect(project.stage.name).toBe('Mapped Page Content');
     const main = project.tasks.find((t) => !t.parentTaskId)!;
     const sub = project.tasks.find((t) => t.parentTaskId)!;
     expect(main).toMatchObject({ source: 'IMPORT', parentTaskId: null, assigneeId: await ctx.userId('member.seo@dev.local') });

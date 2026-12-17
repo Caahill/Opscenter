@@ -133,6 +133,18 @@ export async function storeCommunication(deps: StoreDeps, input: StoreInput): Pr
       threadKey: input.threadKey,
     }));
 
+  // A reply in a thread that belongs to a task lands on that task too (email from a task, like ClickUp).
+  let projectId = input.projectId;
+  let taskId = input.taskId;
+  if (projectId === undefined && taskId === undefined) {
+    const onTask = await deps.prisma.communication.findFirst({
+      where: { threadKey: input.threadKey, channel: input.channel, taskId: { not: null }, ...(link ? { clientId: link.clientId } : {}) },
+      orderBy: { sentAt: 'desc' },
+      select: { projectId: true, taskId: true },
+    });
+    if (onTask) ({ projectId, taskId } = onTask);
+  }
+
   const id = randomUUID();
   const aad = `communication:${id}`;
   const seal = async (v: string) => (await deps.crypto.encrypt(v, 'pii', aad)).ciphertext;
@@ -156,8 +168,8 @@ export async function storeCommunication(deps: StoreDeps, input: StoreInput): Pr
         clientId: link?.clientId ?? null,
         contactId: link?.contactId ?? null,
         linkMethod: link?.method ?? null,
-        projectId: input.projectId ?? null,
-        taskId: input.taskId ?? null,
+        projectId: projectId ?? null,
+        taskId: taskId ?? null,
         fromEnc: await seal(input.from),
         fromHash,
         toEnc: input.to.length ? await seal(JSON.stringify(input.to)) : null,

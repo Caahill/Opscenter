@@ -68,7 +68,8 @@ export type TriageState = (typeof TRIAGE_STATES)[number];
 export const BILLING_REASONS = values('ADDITIONAL_TASK', 'RENEWAL', 'NEW_PACKAGE');
 export type BillingReason = (typeof BILLING_REASONS)[number];
 
-export const BILLING_STATUSES = values('REQUESTED', 'INVOICED', 'PAID', 'CANCELLED');
+// AWAITING_APPROVAL: Accounts uploaded the invoice; the person who asked approves it before it is emailed.
+export const BILLING_STATUSES = values('REQUESTED', 'AWAITING_APPROVAL', 'INVOICED', 'PAID', 'CANCELLED');
 export type BillingStatus = (typeof BILLING_STATUSES)[number];
 
 export const CLIENT_STATUSES = values('ACTIVE', 'PAUSED', 'CHURNED');
@@ -146,3 +147,11 @@ export const CONTACT_ROLE_LABELS: Record<ContactRole, string> = {
   BILLING: 'Billing',
   TECHNICAL: 'Technical',
 };
+
+/**
+ * Access Admin can give one person on top of their roles (Content Tracker, PRD 1.5). Each is an action
+ * in packages/policy actions.ts; holding it grants that action with scope ALL.
+ */
+export const EXTRA_ACCESS = ['content.tracker', 'social.tracker'] as const;
+export type ExtraAccess = (typeof EXTRA_ACCESS)[number];
+export const EXTRA_ACCESS_LABELS: Record<ExtraAccess, string> = { 'content.tracker': 'Content Tracker', 'social.tracker': 'Social Media Tracker' };

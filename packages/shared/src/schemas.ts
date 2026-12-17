@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from './constants';
-import { DEPARTMENTS, ROLES } from './enums';
+import { DEPARTMENTS, EXTRA_ACCESS, ROLES } from './enums';
 
 const id = z.string().min(1).max(64);
 const staffEmail = z.string().trim().toLowerCase().email().max(254);
@@ -53,6 +53,7 @@ export const UpdateUserInput = z
     timezone,
     location,
     active: z.boolean(),
+    extraAccess: z.array(z.enum(EXTRA_ACCESS)).max(EXTRA_ACCESS.length),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });

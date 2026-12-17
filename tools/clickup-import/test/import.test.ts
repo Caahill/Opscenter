@@ -30,7 +30,7 @@ describe('client names', () => {
 
 describe('status mapping (TechSpec 7.4)', () => {
   it('turns a person in a status name into an assignee hint', () => {
-    expect(resolveStatus(mapping, 'SEO', 'Create Baseline - Utkarsha')).toMatchObject({ stage: 'Baseline report', assigneeHint: 'Utkarsha' });
+    expect(resolveStatus(mapping, 'SEO', 'Create Baseline - Utkarsha')).toMatchObject({ stage: 'Baseline', assigneeHint: 'Utkarsha' });
     expect(resolveStatus(mapping, 'WEB_DEV', 'Mockup / Figma - Pranita')).toMatchObject({ stage: 'Design (Figma)', assigneeHint: 'Pranita' });
   });
 
@@ -168,7 +168,7 @@ describe('dry run from a ClickUp CSV export (invented data)', () => {
     const read = tasksFromExport(parseCsv(csvText), mapping);
     const plan = buildPlan(mapping, read.tasksByList);
     expect(plan.projects.find((p) => p.taskId === 't3')?.stage).toBe('Development');
-    expect(plan.projects.find((p) => p.taskId === 't1')?.stage).toBe('On-page creation');
+    expect(plan.projects.find((p) => p.taskId === 't1')?.stage).toBe('Mapped Page Content');
     expect(plan.subtasks).toBe(1);
     expect(plan.gaps.map((g) => g.clickupStatus.trim())).toEqual(['awaiting invoice']);
   });

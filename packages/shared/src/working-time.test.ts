@@ -4,16 +4,18 @@ import { workingHoursBetween } from './working-time';
 
 const ist = (s: string) => new Date(`${s}+05:30`);
 
-describe('working hours (Mon to Sat, 09:00 to 18:00 IST)', () => {
+describe('working hours (Mon to Fri, 09:00 to 18:00 IST)', () => {
   it('counts only inside the working day', () => {
     expect(workingHoursBetween(ist('2026-11-10T10:00:00'), ist('2026-11-10T14:30:00'))).toBe(4.5);
     expect(workingHoursBetween(ist('2026-11-10T07:00:00'), ist('2026-11-10T10:00:00'))).toBe(1);
     expect(workingHoursBetween(ist('2026-11-10T17:00:00'), ist('2026-11-11T10:00:00'))).toBe(2);
   });
 
-  it('skips Sundays and is zero backwards', () => {
-    // Saturday 16:00 to Monday 11:00: 2 h on Saturday + 2 h on Monday.
-    expect(workingHoursBetween(ist('2026-11-14T16:00:00'), ist('2026-11-16T11:00:00'))).toBe(4);
+  it('skips weekends and is zero backwards', () => {
+    // Friday 16:00 to Monday 11:00: 2 h on Friday + 2 h on Monday.
+    expect(workingHoursBetween(ist('2026-11-13T16:00:00'), ist('2026-11-16T11:00:00'))).toBe(4);
+    // Saturday counts nothing.
+    expect(workingHoursBetween(ist('2026-11-14T09:00:00'), ist('2026-11-14T18:00:00'))).toBe(0);
     expect(workingHoursBetween(ist('2026-11-10T12:00:00'), ist('2026-11-10T11:00:00'))).toBe(0);
   });
 });

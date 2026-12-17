@@ -1,11 +1,23 @@
-import { CLIENT_STATUS_LABELS, MARKETS, type ClientView, type MeView } from '@opshub/shared';
-import { Button, Card, Chip, EmptyState, Input, NativeSelect, PageHeader } from '@opshub/ui';
+import { CLIENT_STATUS_LABELS, MARKETS, dayDate, type ClientView, type ClientWorkView, type MeView } from '@opshub/shared';
+import { Button, Card, Chip, EmptyState, Input, NativeSelect, PageHeader, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
+import { hrs } from '@/features/daily-log/hrs';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { NewClientForm } from './new-client-form';
 import { plural } from '@/lib/format';
 
-export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ search?: string; market?: string; status?: string }> }) {
+const DOT = ['bg-[#2563eb]', 'bg-[#7c3aed]', 'bg-[#16a34a]', 'bg-[#c2410c]', 'bg-[#0891b2]', 'bg-[#be123c]', 'bg-[#a16207]', 'bg-[#4f46e5]'];
+const hash = (s: string) => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 0);
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+const lastFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ search?: string; market?: string; status?: string; show?: string }> }) {
   const q = await searchParams;
   const qs = new URLSearchParams();
   if (q.search) qs.set('search', q.search);
@@ -13,19 +25,41 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   // Opens on Active clients; "all" shows every status, including old ClickUp prospects.
   const status = q.status && ['ACTIVE', 'PAUSED', 'CHURNED', 'all'].includes(q.status) ? q.status : 'ACTIVE';
   if (status !== 'all') qs.set('status', status);
-  const [me, clients] = await Promise.all([api<MeView>('/me'), api<ClientView[]>(`/clients?${qs}`)]);
+  const [me, all, work] = await Promise.all([api<MeView>('/me'), api<ClientView[]>(`/clients?${qs}`), api<ClientWorkView[]>(`/clients/work?${qs}`).catch(() => [] as ClientWorkView[])]);
   const canCreate = me.permissions.includes('client.manage');
+  const byId = new Map(work.map((w) => [w.clientId, w]));
+  const activeOnly = q.show === 'active';
+  const clients = activeOnly ? all.filter((c) => byId.get(c.id)?.activeThisMonth) : all;
+  const keep = (extra: Record<string, string>) => {
+    const p = new URLSearchParams();
+    if (q.search) p.set('search', q.search);
+    if (q.market) p.set('market', q.market);
+    if (q.status) p.set('status', q.status);
+    for (const [k, val] of Object.entries(extra)) if (val) p.set(k, val);
+    const str = p.toString();
+    return `/clients${str ? `?${str}` : ''}`;
+  };
 
   return (
     <>
-      <PageHeader title="Clients" description="One record per client, with every service as a linked project." />
+      <PageHeader
+        title="Clients"
+        description="Open work, this month's progress and time spent for each client. Click a client to see everything about it."
+        actions={
+          <nav aria-label="Which clients" className="flex rounded-lg border border-border bg-canvas p-1 text-[14px]">
+            <Link href={keep({})} aria-current={!activeOnly ? 'page' : undefined} className={`rounded-md px-3 py-1 font-medium ${!activeOnly ? 'bg-primary text-on-primary' : 'text-muted hover:text-body'}`}>
+              All clients
+            </Link>
+            <Link href={keep({ show: 'active' })} aria-current={activeOnly ? 'page' : undefined} className={`rounded-md px-3 py-1 font-medium ${activeOnly ? 'bg-primary text-on-primary' : 'text-muted hover:text-body'}`}>
+              Active this month
+            </Link>
+          </nav>
+        }
+      />
       {canCreate ? <NewClientForm /> : null}
-      <form className="mb-4 flex flex-wrap gap-2" action="/clients">
-        <Input
-          name="search"
-          defaultValue={q.search ?? ''}
-          placeholder="Search by name or website"
-          className="min-h-10 min-w-64 flex-1 rounded-lg border border-border bg-canvas px-3" />
+      <form className="mb-4 flex flex-wrap items-center gap-2" action="/clients">
+        {activeOnly ? <input type="hidden" name="show" value="active" /> : null}
+        <Input name="search" type="search" defaultValue={q.search ?? ''} placeholder="Search clients..." aria-label="Search clients" className="w-72" />
         <NativeSelect name="market" defaultValue={q.market ?? ''} wrapperClassName="w-auto" aria-label="Market">
           <option value="">Any market</option>
           {MARKETS.map((m) => (
@@ -39,34 +73,64 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
           <option value="all">All statuses</option>
         </NativeSelect>
         <Button variant="outline">Search</Button>
+        <span className="text-[14px] text-muted">
+          {clients.length >= 500 ? 'First 500 clients. Search to narrow the list.' : plural(clients.length, 'client')}
+        </span>
       </form>
-      <p className="mb-2 text-[14px] text-muted">
-        {clients.length >= 500 ? 'Showing the first 500 clients. Search or filter to narrow the list.' : plural(clients.length, 'client')}
-      </p>
       <Card className="p-0">
-        <ul className="divide-y divide-surface-alt">
-          {clients.map((c) => (
-            <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-              <div>
-                <Link href={`/clients/${c.id}`} className="font-semibold hover:text-link">
-                  {c.companyName}
-                </Link>
-                <p className="font-mono text-[12px] text-muted">{c.website ?? ''}</p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {c.market ? <Chip>{c.market}</Chip> : null}
-                {c.status && c.status !== 'ACTIVE' ? <Chip tone="warning">{CLIENT_STATUS_LABELS[c.status]}</Chip> : null}
-                <Chip tone="muted">{plural(c.projectCount ?? 0, 'project')}</Chip>
-                <span className="text-[14px] text-muted">{c.pmName}</span>
-              </div>
-            </li>
-          ))}
-          {clients.length === 0 ? (
-            <li>
-              <EmptyState title="No clients found" hint="Try a different name or website, or set the market back to “Any market” and the status to “All statuses”." />
-            </li>
-          ) : null}
-        </ul>
+        {clients.length ? (
+          <Table aria-label="Clients">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Client</TableHead>
+                <TableHead className="w-20 text-right">Open</TableHead>
+                <TableHead className="w-20 text-right">Overdue</TableHead>
+                <TableHead className="w-32 text-right">Done this month</TableHead>
+                <TableHead className="w-28 text-right">Your hours</TableHead>
+                <TableHead className="w-36 text-right">Last worked on</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {clients.map((c) => {
+                const w = byId.get(c.id);
+                const dim = (n: number | undefined) => (n ? 'font-semibold' : 'text-muted');
+                return (
+                  <TableRow key={c.id} data-testid="client-row">
+                    <TableCell>
+                      <span className="flex flex-wrap items-center gap-2">
+                        <i aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${DOT[hash(c.id) % DOT.length]}`} />
+                        <Link href={`/clients/${c.id}`} className="font-medium hover:text-link">
+                          {c.companyName}
+                        </Link>
+                        {w?.people.length ? (
+                          <span className="flex -space-x-1.5" aria-label={`Working on it: ${w.people.map((p) => p.name).join(', ')}`}>
+                            {w.people.map((p) => (
+                              <span key={p.id} title={p.name} className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-canvas bg-primary text-[9px] font-semibold text-on-primary">
+                                {initials(p.name)}
+                              </span>
+                            ))}
+                          </span>
+                        ) : null}
+                        {c.status && c.status !== 'ACTIVE' ? <Chip tone="warning">{CLIENT_STATUS_LABELS[c.status]}</Chip> : null}
+                        {c.market ? <span className="text-[12px] text-muted">{c.market}</span> : null}
+                      </span>
+                    </TableCell>
+                    <TableCell className={`text-right tabular-nums ${dim(w?.open)}`}>{w?.open ?? 0}</TableCell>
+                    <TableCell className={`text-right tabular-nums ${w?.overdue ? 'font-semibold text-error' : 'text-muted'}`}>{w?.overdue ?? 0}</TableCell>
+                    <TableCell className={`text-right tabular-nums ${dim(w?.doneThisMonth)}`}>{w?.doneThisMonth ?? 0}</TableCell>
+                    <TableCell className={`text-right tabular-nums ${dim(w?.myMinutes)}`}>{hrs(w?.myMinutes ?? 0)}</TableCell>
+                    <TableCell className="text-right text-muted">{w?.lastWorkedOn ? lastFmt.format(dayDate(w.lastWorkedOn)) : '-'}</TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        ) : (
+          <EmptyState
+            title={activeOnly ? 'No client worked on this month' : 'No clients found'}
+            hint={activeOnly ? 'Switch to All clients to see the rest.' : 'Try a different name or website, or set the market back to “Any market” and the status to “All statuses”.'}
+          />
+        )}
       </Card>
     </>
   );

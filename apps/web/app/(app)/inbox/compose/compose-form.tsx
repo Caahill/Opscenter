@@ -4,7 +4,7 @@ import { Button, Card, Checkbox, Input, Label, NativeSelect, Textarea } from '@o
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { getJson, sendForm, useAction } from '@/lib/client';
-import { threadHref } from '../thread-row';
+import { threadHref } from '@/features/inbox/thread-row';
 
 const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(new Date());
 

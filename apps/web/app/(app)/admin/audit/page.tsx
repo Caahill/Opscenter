@@ -3,12 +3,13 @@ import { Card, Chip, PageHeader, Table, TableBody, TableCell, TableHead, TableHe
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { formatDateTime, plural } from '@/lib/format';
-import { NoAccess } from '../no-access';
+import { NoAccess } from '@/components/no-access';
 
 const TONE: Record<string, 'accent' | 'warning' | 'success' | 'neutral' | 'danger'> = {
   VIEW_UNMASKED: 'accent',
   REVEAL_CREDENTIAL: 'danger',
   ROLE_CHANGE: 'warning',
+  ACCESS_CHANGE: 'warning',
   USER_DEACTIVATED: 'warning',
   USER_CREATED: 'success',
 };
@@ -21,6 +22,7 @@ const ACTION_LABELS: Record<string, string> = {
   CREDENTIAL_GRANTED: 'Shared a credential',
   CREDENTIAL_GRANT_REVOKED: 'Removed credential access',
   ROLE_CHANGE: 'Changed role',
+  ACCESS_CHANGE: 'Changed extra access',
   USER_CREATED: 'Added a user',
   USER_DEACTIVATED: 'Deactivated a user',
   USER_REACTIVATED: 'Reactivated a user',

@@ -37,6 +37,13 @@ export class ClientsController {
     return this.clients.list(v, s, q);
   }
 
+  /** Clients list numbers (PRD 1.5, Loop parity): open, overdue, done this month, your hours, last worked on. */
+  @Get('clients/work')
+  @Requires('client.read')
+  work(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Query(new ZodPipe(ListClientsQuery)) q: ListClients) {
+    return this.clients.work(v, s, q);
+  }
+
   @Post('clients')
   @Requires('client.manage')
   create(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Body(new ZodPipe(CreateClientInput)) body: CreateClient) {
