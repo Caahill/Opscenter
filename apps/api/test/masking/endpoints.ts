@@ -98,6 +98,25 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
       return '/api/v1/content?month=2030-01';
     },
   },
+  {
+    route: '/api/v1/social',
+    url: async (c) => {
+      // A Demo Co post sent back with a note and the report ticked, so the crawler sees every field.
+      const clientId = await demoClient(c);
+      const user = await c.prisma.user.findFirstOrThrow({ where: { roles: { has: 'ADMIN' } } });
+      if (!(await c.prisma.socialPost.count({ where: { month: '2030-01', clientId } }))) {
+        const at = new Date().toISOString();
+        await c.prisma.socialPost.create({
+          data: {
+            month: '2030-01', clientId, title: 'Launch carousel', kind: 'CAROUSEL', step: 'DESIGN', note: 'Use the new logo', link: 'https://docs.example.com/demo-post', createdById: user.id,
+            history: [{ from: 'INTERNAL_REVIEW', to: 'DESIGN', at, byId: user.id, note: 'Fix the colours' }],
+          },
+        });
+        await c.prisma.socialReport.create({ data: { clientId, month: '2030-01', sentById: user.id } });
+      }
+      return '/api/v1/social?month=2030-01';
+    },
+  },
   { route: '/api/v1/rankings/queue', url: async () => '/api/v1/rankings/queue' },
   {
     route: '/api/v1/rankings/queue/:id',

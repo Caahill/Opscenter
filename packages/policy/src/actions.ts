@@ -7,8 +7,10 @@ import { EXTRA_ACCESS, type Department, type Role } from '@opshub/shared';
  * any other team holds nothing through it (PRD 6.4 ranking dashboard).
  * SALES_TEAM: the Pre-Sales team only. Billing requests they raised themselves, on any active client
  * (PRD 4.4 invoice requests). Dropped for a Team Leader or Member in any other team.
+ * SOCIAL_TEAM: the Social Media team only. Every client's posts in the Social Media Tracker (PRD 1.5).
+ * Dropped for a Team Leader or Member in any other team.
  */
-export const SCOPES = ['ALL', 'OWN_CLIENTS', 'OWN_TEAM', 'ASSIGNED', 'BILLING', 'PEOPLE', 'SEO_TEAMS', 'SALES_TEAM'] as const;
+export const SCOPES = ['ALL', 'OWN_CLIENTS', 'OWN_TEAM', 'ASSIGNED', 'BILLING', 'PEOPLE', 'SEO_TEAMS', 'SALES_TEAM', 'SOCIAL_TEAM'] as const;
 export type Scope = (typeof SCOPES)[number];
 
 export const ACTIONS = [
@@ -72,6 +74,9 @@ export const ACTIONS = [
   // Content Tracker (PRD 1.5, from Loop): monthly blog and page requests from SEO and Advanced SEO to the
   // Content team. SEO teams by role; anyone else only when Admin gives it to them (EXTRA_ACCESS).
   'content.tracker',
+  // Social Media Tracker (PRD 1.5): posts through plan, client approval, design, review and posting.
+  // Admin, PMs on their own clients, the Social Media team, and people Admin gives it to (EXTRA_ACCESS).
+  'social.tracker',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -113,6 +118,8 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'billing.create': 'OWN_CLIENTS',
     'billing.update': 'OWN_CLIENTS',
     'renewal.read': 'OWN_CLIENTS',
+    // Social Media Tracker (PRD 1.5): their own clients' posts, to chase client approvals.
+    'social.tracker': 'OWN_CLIENTS',
     // Dashboards (PRD 6.2): one per role, each built from that role's own scope.
     'dashboard.pm': 'OWN_CLIENTS',
     'worklog.write': 'ASSIGNED',
@@ -157,6 +164,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'rankings.manage': 'SEO_TEAMS',
     'rankings.run': 'SEO_TEAMS',
     'content.tracker': 'SEO_TEAMS',
+    'social.tracker': 'SOCIAL_TEAM',
     // Pre-Sales (the sales team) asks Accounts for invoices and approves them (PRD 4.4).
     'billing.read': 'SALES_TEAM',
     'billing.create': 'SALES_TEAM',
@@ -188,6 +196,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'rankings.manage': 'SEO_TEAMS',
     'rankings.run': 'SEO_TEAMS',
     'content.tracker': 'SEO_TEAMS',
+    'social.tracker': 'SOCIAL_TEAM',
     'billing.read': 'SALES_TEAM',
     'billing.create': 'SALES_TEAM',
   },
@@ -241,6 +250,7 @@ export function scopesFor(roles: readonly Role[], action: Action, teamDepartment
   }
   if (teamDepartments && out.has('SEO_TEAMS') && seoDepartmentsOf(teamDepartments).length === 0) out.delete('SEO_TEAMS');
   if (teamDepartments && out.has('SALES_TEAM') && !teamDepartments.includes('PRE_SALES')) out.delete('SALES_TEAM');
+  if (teamDepartments && out.has('SOCIAL_TEAM') && !teamDepartments.includes('SOCIAL_MEDIA')) out.delete('SOCIAL_TEAM');
   // Access Admin gave this one person (only actions listed in EXTRA_ACCESS can be given this way).
   if (extraAccess?.includes(action) && (EXTRA_ACCESS as readonly string[]).includes(action)) out.add('ALL');
   return [...out];

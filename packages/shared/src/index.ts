@@ -19,3 +19,4 @@ export * from './api-types-chat';
 export * from './api-types-rankings';
 export * from './task-groups';
 export * from './content';
+export * from './social';

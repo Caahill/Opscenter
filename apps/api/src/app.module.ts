@@ -65,6 +65,8 @@ import { UsersController } from './users/users.controller';
 import { UsersService } from './users/users.service';
 import { ContentController } from './content/content.controller';
 import { ContentService } from './content/content.service';
+import { SocialController } from './social/social.controller';
+import { SocialService } from './social/social.service';
 import { PlanController } from './plan/plan.controller';
 import { PlanService } from './plan/plan.service';
 import { NudgeController } from './worklog/nudge.controller';
@@ -112,6 +114,7 @@ export class AppModule {
         WorkLogController,
         PlanController,
         ContentController,
+        SocialController,
         TeamDashController,
         RankingsController,
         NudgeController,
@@ -160,6 +163,7 @@ export class AppModule {
         TeamDashService,
         RankingsService,
         ContentService,
+        SocialService,
         RankingReportsService,
         RankingSlotsService,
         RankingClientsService,

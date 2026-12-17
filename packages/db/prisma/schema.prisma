@@ -150,6 +150,8 @@ model User {
   notifications   Notification[]
   contentWriting  ContentItem[]  @relation("ContentWriter")
   contentAsked    ContentItem[]  @relation("ContentAskedBy")
+  socialDesigning SocialPost[]   @relation("SocialDesigner")
+  socialReviewing SocialPost[]   @relation("SocialReviewer")
 }
 
 // Server-side sessions: deactivation and the 12 h idle timeout take effect on the next request.
@@ -199,6 +201,8 @@ model Client {
   rankingRuns         RankingRun[]
   rankingBaselines    RankingBaseline[]
   contentItems        ContentItem[]
+  socialPosts         SocialPost[]
+  socialReports       SocialReport[]
   rankingConsolidated RankingConsolidated[]
 
   @@index([pmId])
@@ -1129,4 +1133,68 @@ model ContentItem {
 
   @@index([month, section])
   @@index([clientId])
+}
+
+/// Social Media Tracker (PRD 1.5): where a post is in the team's flow.
+enum SocialStep {
+  CONTENT_PLAN
+  CHECKLIST
+  PLAN_APPROVAL
+  DESIGN
+  INTERNAL_REVIEW
+  CREATIVE_APPROVAL
+  APPROVED
+  POSTED
+}
+
+enum SocialKind {
+  STATIC
+  CAROUSEL
+  REEL
+  STORY
+  OTHER
+}
+
+/// One post (creative) for a client's month, moved step by step (PRD 1.5).
+model SocialPost {
+  id          String     @id @default(cuid())
+  /// Month the post is for, as YYYY-MM.
+  month       String     @db.Char(7)
+  clientId    String
+  client      Client     @relation(fields: [clientId], references: [id])
+  title       String
+  kind        SocialKind @default(STATIC)
+  step        SocialStep @default(CONTENT_PLAN)
+  stepAt      DateTime   @default(now())
+  /// Who makes the creative (Design step).
+  designerId  String?
+  designer    User?      @relation("SocialDesigner", fields: [designerId], references: [id])
+  /// Who checks it before the client sees it (Internal review step).
+  reviewerId  String?
+  reviewer    User?      @relation("SocialReviewer", fields: [reviewerId], references: [id])
+  dueDate     DateTime?  @db.Date
+  postOn      DateTime?  @db.Date
+  link        String?
+  note        String?
+  /// Every move: [{from, to, at, byId, note}], newest last.
+  history     Json       @default("[]")
+  createdById String
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([month])
+  @@index([clientId])
+  @@index([step])
+}
+
+/// The client's monthly report for social media, ticked when sent (PRD 1.5).
+model SocialReport {
+  id       String   @id @default(cuid())
+  clientId String
+  client   Client   @relation(fields: [clientId], references: [id])
+  month    String   @db.Char(7)
+  sentAt   DateTime @default(now())
+  sentById String
+
+  @@unique([clientId, month])
 }

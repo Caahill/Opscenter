@@ -1,0 +1,323 @@
+'use client';
+// Social Media Tracker (PRD 1.5): every post moves through the Social Media team's flow. "All posts"
+// shows every step; "Design and review" is the designer's and reviewer's queue; "Monthly reports"
+// ticks each client's report when it goes out.
+import {
+  SOCIAL_CLIENT_STEPS,
+  SOCIAL_KIND_LABELS,
+  SOCIAL_MOVES,
+  SOCIAL_STEP_LABELS,
+  SOCIAL_STEPS,
+  type SocialMonthView,
+  type SocialPostView,
+  type SocialStep,
+} from '@opshub/shared';
+import { Button, Chip, cn, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, NativeSelect, Textarea } from '@opshub/ui';
+import Link from 'next/link';
+import { useState } from 'react';
+import { Icon } from '@/components/icons';
+import { dayMonth, monthName, shiftMonth } from '@/features/content/content-parts';
+import { send, useAction } from '@/lib/client';
+import { SocialForm } from './social-form';
+
+type Tab = 'all' | 'work' | 'reports';
+const TABS: Array<{ key: Tab; label: string }> = [
+  { key: 'all', label: 'All posts' },
+  { key: 'work', label: 'Design and review' },
+  { key: 'reports', label: 'Monthly reports' },
+];
+const WORK_STEPS: SocialStep[] = ['DESIGN', 'INTERNAL_REVIEW'];
+
+/** The last move, when it was a send-back: what to change. */
+function sentBack(p: SocialPostView) {
+  const last = p.history.at(-1);
+  if (!last || last.to !== p.step) return null;
+  return SOCIAL_MOVES[last.from].back === last.to ? last : null;
+}
+
+function BackDialog({ post, onClose }: { post: SocialPostView | null; onClose: () => void }) {
+  const [note, setNote] = useState('');
+  const { run, busy, error } = useAction();
+  const rule = post ? SOCIAL_MOVES[post.step] : null;
+  return (
+    <Dialog open={post !== null} onOpenChange={(o) => (o ? null : onClose())}>
+      {post && rule?.back ? (
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{rule.backLabel}</DialogTitle>
+            <DialogDescription>
+              {post.title} goes back to {SOCIAL_STEP_LABELS[rule.back]}. Say what needs to change.
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea aria-label="What to change" rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
+          {error ? (
+            <p className="text-[13px] text-error" role="alert">
+              {error}
+            </p>
+          ) : null}
+          <DialogFooter>
+            <Button variant="tertiary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button
+              disabled={busy || !note.trim()}
+              onClick={async () => {
+                if (await run(() => send('POST', `/social/${post.id}/move`, { to: rule.back, note: note.trim() }))) onClose();
+              }}
+            >
+              Send back
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      ) : null}
+    </Dialog>
+  );
+}
+
+function PostCard({ p, month, today, onEdit, onBack }: { p: SocialPostView; month: string; today: string; onEdit: () => void; onBack: () => void }) {
+  const { run, busy, error } = useAction();
+  const rule = SOCIAL_MOVES[p.step];
+  const back = sentBack(p);
+  const late = p.dueDate && p.dueDate < today && p.step !== 'APPROVED' && p.step !== 'POSTED';
+  const [showHistory, setShowHistory] = useState(false);
+  return (
+    <article data-testid="social-card" className="grid gap-1.5 rounded-lg border border-border bg-canvas p-3 shadow-card">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="text-[12px] text-muted">{p.clientName}</p>
+          <p className="break-words font-semibold leading-tight">{p.title}</p>
+        </div>
+        <button type="button" onClick={onEdit} aria-label={`Change ${p.title}`} className="rounded p-1 text-muted hover:text-body">
+          <Icon name="pencil" size={15} />
+        </button>
+      </div>
+      <div className="flex flex-wrap gap-1">
+        <Chip tone="muted">{SOCIAL_KIND_LABELS[p.kind]}</Chip>
+        {p.month < month ? <Chip tone="warning">From {monthName(p.month)}</Chip> : null}
+        {SOCIAL_CLIENT_STEPS.includes(p.step) ? <Chip tone="warning">Waiting on client</Chip> : null}
+      </div>
+      <p className="text-[13px] text-muted">
+        {p.designerName ? `Design: ${p.designerName}` : 'No designer'}
+        {' · '}
+        {p.reviewerName ? `Review: ${p.reviewerName}` : 'No reviewer'}
+      </p>
+      {p.dueDate || p.postOn ? (
+        <p className={cn('text-[13px]', late ? 'text-error' : 'text-muted')}>
+          {p.dueDate ? `Due ${dayMonth(p.dueDate)}` : ''}
+          {p.dueDate && p.postOn ? ' · ' : ''}
+          {p.postOn ? `Post on ${dayMonth(p.postOn)}` : ''}
+        </p>
+      ) : null}
+      {back ? (
+        <p className="rounded-md bg-[#fef2f2] px-2 py-1 text-[13px] text-[#b91c1c]">
+          Sent back{back.byName ? ` by ${back.byName}` : ''}: {back.note}
+        </p>
+      ) : null}
+      {p.link ? (
+        <a href={p.link} target="_blank" rel="noreferrer" className="truncate text-[13px] text-link">
+          Open the creative
+        </a>
+      ) : null}
+      {p.note ? <p className="whitespace-pre-line text-[13px]">{p.note}</p> : null}
+      <div className="mt-1 flex flex-wrap gap-1.5">
+        {rule.next ? (
+          <Button size="sm" disabled={busy} onClick={() => run(() => send('POST', `/social/${p.id}/move`, { to: rule.next }))}>
+            {rule.nextLabel}
+          </Button>
+        ) : null}
+        {rule.back ? (
+          <Button size="sm" variant="tertiary" disabled={busy} onClick={onBack}>
+            {rule.backLabel}
+          </Button>
+        ) : null}
+      </div>
+      {p.history.length ? (
+        <button type="button" className="justify-self-start text-[12px] text-muted hover:text-body" onClick={() => setShowHistory((s) => !s)}>
+          {showHistory ? 'Hide history' : `History (${p.history.length})`}
+        </button>
+      ) : null}
+      {showHistory ? (
+        <ol className="grid gap-1 border-l border-border pl-2 text-[12px] text-muted">
+          {p.history.map((h, i) => (
+            <li key={i}>
+              {dayMonth(h.at.slice(0, 10))} {h.byName ?? ''}: {SOCIAL_STEP_LABELS[h.from]} to {SOCIAL_STEP_LABELS[h.to]}
+              {h.note ? ` (${h.note})` : ''}
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      {error ? (
+        <p className="text-[12px] text-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </article>
+  );
+}
+
+function Columns({ steps, posts, month, today, onEdit, onBack }: { steps: SocialStep[]; posts: SocialPostView[]; month: string; today: string; onEdit: (p: SocialPostView) => void; onBack: (p: SocialPostView) => void }) {
+  return (
+    <div className="flex gap-3 overflow-x-auto pb-4">
+      {steps.map((step) => {
+        const here = posts.filter((p) => p.step === step);
+        return (
+          <section key={step} aria-label={SOCIAL_STEP_LABELS[step]} data-testid="social-column" className="flex w-64 shrink-0 flex-col rounded-xl border border-border bg-surface-alt p-2">
+            <header className="mb-2 flex items-center justify-between px-1">
+              <h2 className="text-[14px] font-semibold">{SOCIAL_STEP_LABELS[step]}</h2>
+              <span className="font-mono text-[12px] text-muted">{here.length}</span>
+            </header>
+            <div className="flex flex-col gap-2">
+              {here.map((p) => (
+                <PostCard key={p.id} p={p} month={month} today={today} onEdit={() => onEdit(p)} onBack={() => onBack(p)} />
+              ))}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function Reports({ view }: { view: SocialMonthView }) {
+  const { run, busy, error } = useAction();
+  const own = view.posts.filter((p) => p.month === view.month);
+  const ids = [...new Set([...own.map((p) => p.clientId), ...view.reports.map((r) => r.clientId)])];
+  const name = (id: string) => view.clients.find((c) => c.id === id)?.name ?? own.find((p) => p.clientId === id)?.clientName ?? '';
+  if (ids.length === 0) return <EmptyState title={`No posts in ${monthName(view.month)} yet`} hint="Clients show here once they have posts this month." />;
+  return (
+    <div className="overflow-x-auto rounded-xl border border-border bg-canvas">
+      <table className="w-full text-[14px]">
+        <thead className="text-left text-[12px] text-muted">
+          <tr>
+            <th className="px-3 py-2 font-medium">Client</th>
+            <th className="px-3 py-2 font-medium">Posted</th>
+            <th className="px-3 py-2 font-medium">Report sent</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ids
+            .sort((a, b) => name(a).localeCompare(name(b)))
+            .map((id) => {
+              const posts = own.filter((p) => p.clientId === id);
+              const sent = view.reports.find((r) => r.clientId === id);
+              return (
+                <tr key={id} className="border-t border-border">
+                  <td className="px-3 py-2">{name(id)}</td>
+                  <td className="px-3 py-2 font-mono text-[13px]">
+                    {posts.filter((p) => p.step === 'POSTED').length}/{posts.length}
+                  </td>
+                  <td className="px-3 py-2">
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        aria-label={`Report sent for ${name(id)}`}
+                        checked={Boolean(sent)}
+                        disabled={busy}
+                        onChange={(e) => run(() => send('POST', '/social/report', { clientId: id, month: view.month, sent: e.target.checked }))}
+                      />
+                      {sent ? (
+                        <span className="text-[13px] text-muted">
+                          {dayMonth(sent.sentAt.slice(0, 10))}
+                          {sent.sentByName ? ` by ${sent.sentByName}` : ''}
+                        </span>
+                      ) : null}
+                    </label>
+                  </td>
+                </tr>
+              );
+            })}
+        </tbody>
+      </table>
+      {error ? (
+        <p className="px-3 py-2 text-[13px] text-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function SocialTracker({ view, meId, today }: { view: SocialMonthView; meId: string; today: string }) {
+  const mineAny = view.posts.some((p) => p.designerId === meId || p.reviewerId === meId);
+  const [tab, setTab] = useState<Tab>('all');
+  const [clientId, setClientId] = useState('');
+  const [mine, setMine] = useState(mineAny);
+  const [editing, setEditing] = useState<SocialPostView | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [backOf, setBackOf] = useState<SocialPostView | null>(null);
+
+  const posts = view.posts.filter(
+    (p) =>
+      (!clientId || p.clientId === clientId) &&
+      (!mine || tab === 'all' || (p.step === 'DESIGN' ? p.designerId === meId : p.step === 'INTERNAL_REVIEW' ? p.reviewerId === meId : false)),
+  );
+  const prev = shiftMonth(view.month, -1);
+  const next = shiftMonth(view.month, 1);
+  const clients = view.clients.filter((c) => view.posts.some((p) => p.clientId === c.id));
+
+  return (
+    <div className="grid gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Link href={`/social?month=${prev}`} aria-label="Previous month" className="rounded px-2 text-[18px] text-muted hover:text-body">
+          ‹
+        </Link>
+        <h2 className="min-w-32 text-center text-[16px] font-semibold">{monthName(view.month)}</h2>
+        <Link href={`/social?month=${next}`} aria-label="Next month" className="rounded px-2 text-[18px] text-muted hover:text-body">
+          ›
+        </Link>
+        <Button className="ml-auto" onClick={() => setAdding(true)}>
+          Add a post
+        </Button>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex gap-1" role="tablist" aria-label="Views">
+          {TABS.map((t) => (
+            <Button key={t.key} role="tab" aria-selected={tab === t.key} size="sm" variant={tab === t.key ? 'default' : 'outline'} className="rounded-full" onClick={() => setTab(t.key)}>
+              {t.label}
+            </Button>
+          ))}
+        </div>
+        {tab !== 'reports' ? (
+          <>
+            <div className="w-56">
+              <NativeSelect aria-label="Client" value={clientId} onChange={(e) => setClientId(e.target.value)}>
+                <option value="">All clients</option>
+                {clients.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+            {tab === 'work' ? (
+              <label className="flex items-center gap-2 text-[14px]">
+                <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />
+                Only mine
+              </label>
+            ) : null}
+          </>
+        ) : null}
+      </div>
+
+      {tab === 'reports' ? (
+        <Reports view={view} />
+      ) : view.posts.length === 0 ? (
+        <EmptyState title={`No posts in ${monthName(view.month)} yet`} hint="Add a post to start its content plan." action={<Button onClick={() => setAdding(true)}>Add a post</Button>} />
+      ) : (
+        <Columns
+          steps={tab === 'work' ? WORK_STEPS : SOCIAL_STEPS.map((s) => s.key)}
+          posts={posts}
+          month={view.month}
+          today={today}
+          onEdit={setEditing}
+          onBack={setBackOf}
+        />
+      )}
+
+      {adding ? <SocialForm view={view} open onOpenChange={setAdding} /> : null}
+      {editing ? <SocialForm key={editing.id} view={view} post={editing} open onOpenChange={(o) => (o ? null : setEditing(null))} /> : null}
+      <BackDialog key={backOf?.id ?? 'none'} post={backOf} onClose={() => setBackOf(null)} />
+    </div>
+  );
+}

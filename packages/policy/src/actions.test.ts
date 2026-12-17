@@ -168,4 +168,16 @@ describe('rankings.read (PRD 6.4)', () => {
     expect(permissionsFor(['HR'], [], ['content.tracker'])).toContain('content.tracker');
     for (const role of ['PM', 'TEAM_LEADER', 'TEAM_MEMBER', 'ACCOUNTS', 'HR'] as const) expect(scopesFor([role], 'rankings.status', ['SEO']), role).toEqual([]);
   });
+
+  it('Social Media Tracker: Admin, PMs on own clients, the Social Media team, and people given it', () => {
+    expect(scopesFor(['ADMIN'], 'social.tracker')).toEqual(['ALL']);
+    expect(scopesFor(['PM'], 'social.tracker', [])).toEqual(['OWN_CLIENTS']);
+    for (const role of ['TEAM_LEADER', 'TEAM_MEMBER'] as const) {
+      expect(scopesFor([role], 'social.tracker', ['SOCIAL_MEDIA']), role).toEqual(['SOCIAL_TEAM']);
+      expect(scopesFor([role], 'social.tracker', ['GRAPHIC_DESIGN']), role).toEqual([]);
+    }
+    // A designer in another team gets it from Admin > Users > Extra access.
+    expect(scopesFor(['TEAM_MEMBER'], 'social.tracker', ['GRAPHIC_DESIGN'], ['social.tracker'])).toEqual(['ALL']);
+    for (const role of ['ACCOUNTS', 'HR'] as const) expect(scopesFor([role], 'social.tracker', ['SOCIAL_MEDIA']), role).toEqual([]);
+  });
 });
