@@ -3,8 +3,9 @@
 // Data lives in .local-postgres/ (git-ignored). Stop with Ctrl+C.
 import EmbeddedPostgres from 'embedded-postgres';
 import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
-const databaseDir = new URL('../.local-postgres', import.meta.url).pathname;
+const databaseDir = fileURLToPath(new URL('../.local-postgres', import.meta.url));
 const firstRun = !existsSync(databaseDir);
 
 const pg = new EmbeddedPostgres({
