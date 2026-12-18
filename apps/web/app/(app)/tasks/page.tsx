@@ -124,7 +124,17 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
 
       {tasks.length === 0 && !canCreate ? (
         <Card>
-          <EmptyState title="No tasks found" hint={filtered ? 'Try fewer filters, or clear them.' : 'Tasks assigned to you or your team show up here.'} />
+          <EmptyState
+            title="No tasks found"
+            hint={filtered ? 'Your filters hide every task. Clear them to see the full list.' : 'Tasks assigned to you or your team show up here.'}
+            action={
+              filtered ? (
+                <Button asChild variant="outline">
+                  <Link href="/tasks">Clear filters</Link>
+                </Button>
+              ) : null
+            }
+          />
         </Card>
       ) : (
         <div className="flex flex-col gap-4">

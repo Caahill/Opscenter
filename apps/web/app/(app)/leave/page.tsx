@@ -45,7 +45,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
             <Label>Current and upcoming</Label>
           </div>
           {leave.length === 0 ? (
-            <EmptyState title="No upcoming leave" hint="Leave recorded from today onwards will show here, with the tasks it affects." />
+            <EmptyState title="Everyone is in" hint="No leave is recorded from today onwards. When there is, it shows here with the tasks it affects." action={<Chip tone="success">All clear</Chip>} />
           ) : (
             <ul className="divide-y divide-surface-alt">
               {leave.map((l) => (

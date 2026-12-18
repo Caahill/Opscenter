@@ -5,11 +5,12 @@ import { api, isDevAuth } from '@/lib/api';
 import { AutoRefresh } from '@/components/auto-refresh';
 import { LiveRefresh } from '@/lib/realtime';
 import { SimulatePanel } from './simulate-panel';
+import { DevTools } from '@/components/dev-tools';
 import { ThreadRow } from '@/features/inbox/thread-row';
 
 const VIEWS: Array<{ key: InboxView; label: string; needs?: string }> = [
   { key: 'all', label: 'All' },
-  { key: 'triage', label: 'Needs triage' },
+  { key: 'triage', label: 'Needs a decision' },
   { key: 'unmatched', label: 'Unmatched', needs: 'inbox.link' },
   { key: 'sent', label: 'Sent' },
 ];
@@ -108,7 +109,11 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
         </p>
       ) : null}
 
-      {isDevAuth() ? <SimulatePanel /> : null}
+      {isDevAuth() ? (
+        <DevTools>
+          <SimulatePanel />
+        </DevTools>
+      ) : null}
     </>
   );
 }

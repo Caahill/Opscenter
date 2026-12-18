@@ -4,6 +4,18 @@ import { notFound } from 'next/navigation';
 import { api, isDevAuth } from '@/lib/api';
 import { formatDate, formatMoney } from '@/lib/format';
 
+// Plain names for the viewer classes the API reports, never the code words.
+const CLASS_LABELS: Record<string, string> = {
+  ADMIN: 'Admin',
+  PM_OWN: "This client's PM",
+  PM_OTHER: 'PM of other clients',
+  TEAM_LEADER: 'Team leader',
+  TEAM_MEMBER: 'Team member',
+  ACCOUNTS: 'Accounts',
+  HR: 'HR',
+};
+const classLabel = (c: string) => CLASS_LABELS[c] ?? c.charAt(0) + c.slice(1).toLowerCase().replace(/_/g, ' ');
+
 export default async function PolicyPreviewPage() {
   if (!isDevAuth()) notFound();
   const p = await api<PolicyPreviewView>('/dev/policy-preview');
@@ -12,13 +24,13 @@ export default async function PolicyPreviewPage() {
     <>
       <PageHeader
         title="Privacy preview"
-        description="One invented client, Demo Co, as the API sends it to you. Sign in as another role to compare. Nothing here is hidden by the browser: fields you cannot see were never sent."
+        description="One invented client, Demo Co, as Ops Hub sends it to you. Sign in as another role to compare. Nothing here is hidden by the browser: fields you cannot see were never sent."
       />
       <div className="mb-6 flex flex-wrap items-center gap-2 text-[14px] text-muted">
         You are viewing as
         {p.viewerClasses.map((c) => (
           <Chip key={c} tone="accent">
-            {c}
+            {classLabel(c)}
           </Chip>
         ))}
         <span>(Demo Co is assigned to Pavan PM)</span>

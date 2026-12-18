@@ -15,6 +15,7 @@ import { api, apiIfAllowed, isDevAuth } from '@/lib/api';
 import { formatDateTime, plural } from '@/lib/format';
 import { MessageCard } from '@/features/inbox/message-card';
 import { SimulateReply } from '../simulate-panel';
+import { DevTools } from '@/components/dev-tools';
 import { LiveThread } from './live-thread';
 import { MarkRead } from './mark-read';
 import { LinkForm, ReplyBox, TriageCard } from './thread-controls';
@@ -87,7 +88,9 @@ export default async function ThreadPage({ params }: { params: Promise<{ key: st
             <ReplyBox thread={thread} replyTo={lastInbound} contacts={contacts} mailboxes={mailboxes} templates={settings.whatsappTemplates} />
           ) : null}
           {isDevAuth() && thread.messages.some((m) => m.direction === 'INBOUND') && !thread.threadKey.startsWith('wa-group:') ? (
-            <SimulateReply threadKey={thread.threadKey} channel={thread.channel} />
+            <DevTools className="">
+              <SimulateReply threadKey={thread.threadKey} channel={thread.channel} />
+            </DevTools>
           ) : null}
         </div>
 

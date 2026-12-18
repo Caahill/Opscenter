@@ -128,7 +128,12 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
         ) : (
           <EmptyState
             title={activeOnly ? 'No client worked on this month' : 'No clients found'}
-            hint={activeOnly ? 'Switch to All clients to see the rest.' : 'Try a different name or website, or set the market back to “Any market” and the status to “All statuses”.'}
+            hint={activeOnly ? 'Nobody has logged work on a client yet this month.' : status === 'all' ? 'No client matches this name, website or market.' : 'Only active clients are shown, and none match. Old and paused clients are under All statuses.'}
+            action={
+              <Button asChild variant="outline">
+                <Link href="/clients?status=all">Show all clients</Link>
+              </Button>
+            }
           />
         )}
       </Card>

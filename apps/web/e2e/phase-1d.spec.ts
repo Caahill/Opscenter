@@ -130,7 +130,7 @@ test('the inbox filters (channel and view chips) open without errors', async ({ 
   await expect(page).not.toHaveURL(/undefined/);
   await expect(page.getByTestId('thread-row').filter({ hasText: `Chip check ${RUN}` })).toBeVisible();
   await expect(page.getByTestId('thread-row').filter({ hasText: 'Diwali banner' })).toHaveCount(0);
-  for (const view of ['Needs triage', 'Unmatched', 'Sent', 'All']) {
+  for (const view of ['Needs a decision', 'Unmatched', 'Sent', 'All']) {
     await page.getByRole('link', { name: view, exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Inbox' })).toBeVisible();
   }
@@ -144,6 +144,7 @@ test('the inbox filters (channel and view chips) open without errors', async ({ 
 test("Accounts sees a client's follow-up in a billing thread straight away, before anyone triages it", async ({ page }) => {
   await signIn(page, 'accounts@dev.local');
   await page.goto('/inbox/demo-thread-renewal-2023');
+  await page.getByTestId('dev-tools').locator('summary').click();
   const box = page.getByRole('form', { name: "Simulate the client's reply" });
   await box.getByLabel('Client reply').fill(`Any news on the quote? ${RUN}`);
   await box.getByRole('button', { name: 'Deliver reply' }).click();

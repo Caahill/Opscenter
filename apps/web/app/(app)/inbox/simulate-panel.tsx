@@ -23,8 +23,8 @@ export function SimulatePanel() {
     if (ok) setDone(true);
   }
   return (
-    <Card className="mt-6 border-dashed">
-      <Label>Dev: simulate a client message</Label>
+    <Card>
+      <Label>Simulate a client message</Label>
       <p className="mt-1 text-[13px] text-muted">Goes through the verified Gmail or WhatsApp webhook path with the fake services. Try +91 98200 12345 for WhatsApp.</p>
       <form onSubmit={submit} className="mt-3 grid gap-2 md:grid-cols-2" aria-label="Simulate a client message">
         <NativeSelect aria-label="Channel" value={form.channel} onChange={(e) => setForm({ ...form, channel: e.target.value, from: e.target.value === 'EMAIL' ? 'priya@demo.example.com' : '+91 98200 12345' })}>
@@ -58,7 +58,7 @@ export function SimulateReply({ threadKey, channel }: { threadKey: string; chann
   }
   return (
     <form onSubmit={submit} className="rounded-xl border border-dashed border-border p-4" aria-label="Simulate the client's reply">
-      <Label>Dev: simulate the client&apos;s reply</Label>
+      <Label>Simulate the client&apos;s reply</Label>
       <p className="mt-1 text-[13px] text-muted">As if the client answered from {channel === 'EMAIL' ? 'Gmail or their mail app' : 'their phone'}, through the verified webhook.</p>
       <Textarea className="mt-2 min-h-16" aria-label="Client reply" value={body} onChange={(e) => setBody(e.target.value)} />
       <div className="mt-2 flex items-center gap-3">

@@ -35,9 +35,15 @@ function Section({ title, children, testId }: { title: string; children: ReactNo
   );
 }
 
-function Stat({ label, value, href, tone }: { label: string; value: ReactNode; href?: string; tone?: 'warning' | 'error' }) {
+// Colours mean the same everywhere: red = late or a problem, orange = soon or check it, green = all clear.
+const STAT_EDGE = { error: 'border-l-4 border-l-error', warning: 'border-l-4 border-l-warning', good: 'border-l-4 border-l-success' } as const;
+const STAT_TAG = { error: ['Do this first', 'bg-error/10 text-error'], warning: ['Check soon', 'bg-warning/10 text-[#b45309]'], good: ['All clear', 'bg-success/10 text-success'] } as const;
+
+/** `zeroGood`: a count where nothing is good news (overdue, at risk), shown green with "All clear" at 0. */
+function Stat({ label, value, href, tone, zeroGood }: { label: string; value: ReactNode; href?: string; tone?: 'warning' | 'error'; zeroGood?: boolean }) {
+  const state = tone ?? (zeroGood && value === 0 ? 'good' : undefined);
   const body = (
-    <Card className={`h-full transition-colors ${href ? 'group-hover:border-border-strong' : ''}`}>
+    <Card className={`h-full transition-colors ${state ? STAT_EDGE[state] : ''} ${href ? 'group-hover:border-border-strong' : ''}`}>
       <div className="flex items-start justify-between gap-2">
         <Label>{label}</Label>
         {href ? (
@@ -48,6 +54,7 @@ function Stat({ label, value, href, tone }: { label: string; value: ReactNode; h
       </div>
       {/* Amber, not the bright warning yellow: it has to stay readable on white. */}
       <p className={`mt-2 font-display text-[32px] font-[650] leading-none tracking-[-0.03em] ${tone === 'error' ? 'text-error' : tone === 'warning' ? 'text-[#b45309]' : ''}`}>{value}</p>
+      {state ? <span className={`mt-2 inline-block rounded-md px-1.5 py-0.5 text-[12px] font-semibold ${STAT_TAG[state][1]}`}>{STAT_TAG[state][0]}</span> : null}
     </Card>
   );
   return href ? (
@@ -195,7 +202,7 @@ export function AdminDashboard({ d, timezone }: { d: AdminDashboardView; timezon
       <Stats>
         <Stat label="Active clients" value={d.activeClients} href="/clients" />
         <Stat label="Open projects" value={d.activeProjects} href="/boards" />
-        <Stat label="At risk or blocked" value={d.atRisk.length} tone={d.atRisk.length ? 'warning' : undefined} />
+        <Stat label="At risk or blocked" value={d.atRisk.length} tone={d.atRisk.length ? 'warning' : undefined} zeroGood />
         <Stat label="Renewals in 30 days" value={d.renewalsDue} href="/billing?tab=renewals" />
       </Stats>
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
@@ -243,8 +250,8 @@ export function PmDashboard({ d, timezone }: { d: PmDashboardView; timezone: str
     <Section title="Your clients" testId="dashboard-pm">
       <Stats>
         <Stat label="Active clients" value={d.clients} href="/clients" />
-        <Stat label="Messages to triage" value={d.needsTriage} href="/inbox?view=triage" tone={d.needsTriage ? 'warning' : undefined} />
-        <Stat label="Extra work to confirm" value={d.billableToConfirm.length} href="/billing" tone={d.billableToConfirm.length ? 'warning' : undefined} />
+        <Stat label="Messages needing a decision" value={d.needsTriage} href="/inbox?view=triage" tone={d.needsTriage ? 'warning' : undefined} zeroGood />
+        <Stat label="Extra work to confirm" value={d.billableToConfirm.length} href="/billing" tone={d.billableToConfirm.length ? 'warning' : undefined} zeroGood />
         <Stat label="Open billing requests" value={d.billingOpen} href="/billing" />
       </Stats>
       <div className="mt-4 flex flex-wrap gap-2 text-[14px]">
@@ -298,7 +305,7 @@ export function MeDashboard({ d, timezone }: { d: MeDashboardView; timezone: str
     <Section title="Your work" testId="dashboard-me">
       <Stats>
         <Stat label="Due today" value={d.today.length} href="/my-tasks" />
-        <Stat label="Overdue" value={d.overdue} href="/my-tasks" tone={d.overdue ? 'error' : undefined} />
+        <Stat label="Overdue" value={d.overdue} href="/my-tasks?filter=overdue" tone={d.overdue ? 'error' : undefined} zeroGood />
         <Stat label="Unread alerts" value={d.unreadAlerts} href="/notifications" />
         <Stat label="Unread chat" value={d.unreadChats} href="/chat" />
       </Stats>

@@ -27,7 +27,7 @@ export function ThreadRow({ t, timezone }: { t: ThreadSummaryView; timezone: str
             <Chip tone="muted" className="px-2 py-0 text-[11px]">
               {t.channel === 'WHATSAPP' ? 'WhatsApp' : 'Email'}
             </Chip>
-            {t.needsTriage ? <Chip tone="accent" className="px-2 py-0 text-[11px]">Needs triage</Chip> : null}
+            {t.needsTriage ? <Chip tone="accent" className="px-2 py-0 text-[11px]">Needs a decision</Chip> : null}
             {t.unmatched ? <Chip tone="warning" className="px-2 py-0 text-[11px]">Unmatched</Chip> : null}
             {t.mailboxLabel ? <span className="font-mono text-[11px] text-muted">{t.mailboxLabel}</span> : null}
           </div>

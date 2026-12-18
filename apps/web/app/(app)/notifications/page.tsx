@@ -1,5 +1,6 @@
 import type { NotificationListView } from '@opshub/shared';
-import { Card, EmptyState, PageHeader } from '@opshub/ui';
+import { Button, Card, EmptyState, PageHeader } from '@opshub/ui';
+import Link from 'next/link';
 import { api, getMe } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
 import { MarkAllRead, OpenAlert } from './alert-actions';
@@ -8,7 +9,15 @@ export default async function NotificationsPage() {
   const [me, list] = await Promise.all([getMe(), api<NotificationListView>('/notifications')]);
   return (
     <>
-      <PageHeader title="Alerts" description="Mentions, assignments, client messages, billing and leave. Choose what also reaches you by email or push in Notification settings." actions={list.unread ? <MarkAllRead /> : null} />
+      <PageHeader title="Alerts" description="Mentions, assignments, client messages, billing and leave. Choose what also reaches you by email or as pop-ups in Notification settings." actions={
+          <div className="flex flex-wrap gap-2">
+            {list.unread ? <MarkAllRead /> : null}
+            <Button asChild variant="outline">
+              <Link href="/settings/notifications">Settings</Link>
+            </Button>
+          </div>
+        }
+      />
       <Card className="p-0">
         {list.items.length === 0 ? (
           <EmptyState title="You’re all caught up" hint="Mentions, new tasks, client messages and billing updates will appear here." />

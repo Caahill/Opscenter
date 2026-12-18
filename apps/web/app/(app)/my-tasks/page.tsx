@@ -12,7 +12,7 @@ import {
   type UserView,
   type WorkLogView,
 } from '@opshub/shared';
-import { Card, CardTitle, EmptyState, Progress } from '@opshub/ui';
+import { Button, Card, CardTitle, EmptyState, Progress } from '@opshub/ui';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
@@ -170,6 +170,28 @@ export default async function MyTasksPage({ searchParams }: { searchParams: Prom
                   tab === 'queue' ? 'Nothing waiting in your team queue' : tab === 'assigned' ? 'You have not given anyone a task lately' : tab === 'done' ? 'Nothing finished in the last 30 days' : filter === 'all' ? 'Nothing on your list' : 'No tasks match this filter'
                 }
                 hint={tab === 'todo' && filter === 'all' ? 'Tasks given to you, and ones you take from the team queue, show up here, most urgent first.' : undefined}
+                action={
+                  tab === 'todo' && filter !== 'all' ? (
+                    <Button asChild variant="outline">
+                      <Link href="/my-tasks">Show all my tasks</Link>
+                    </Button>
+                  ) : tab === 'todo' ? (
+                    <div className="flex flex-wrap justify-center gap-2">
+                      <Button asChild>
+                        <Link href="/my-tasks?tab=queue">Open team queue</Link>
+                      </Button>
+                      {canLog ? (
+                        <Button asChild variant="outline">
+                          <Link href="/daily-log">Log my work</Link>
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <Button asChild variant="outline">
+                      <Link href="/my-tasks">Back to my list</Link>
+                    </Button>
+                  )
+                }
               />
             </Card>
           ) : (
