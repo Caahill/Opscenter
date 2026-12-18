@@ -42,8 +42,10 @@ export function actionsFor(n: MyNudgesView): Action[] {
   if (!n.hasPlan) {
     out.push({ id: 'plan', tone: 'warning', title: 'Your week has no plan yet', detail: 'Add your priorities so your team knows what you are on.', label: 'Plan my week', href: '/weekly-plan' });
   }
-  if (n.stuck.length) {
-    const c = n.stuck.length;
+  // Left out for roles that do not see task titles (HR).
+  const stuck = n.stuck ?? [];
+  if (stuck.length) {
+    const c = stuck.length;
     out.push({ id: 'stuck', tone: 'danger', title: `${c} ${c === 1 ? 'task you gave is' : 'tasks you gave are'} 3 or more days late`, detail: 'Check with the person or move the date.', label: 'See them', href: '/my-tasks?tab=assigned' });
   }
   const queue = n.staleQueues.find((q) => q.mine);

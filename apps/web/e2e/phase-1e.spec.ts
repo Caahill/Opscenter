@@ -6,6 +6,8 @@ import { apiAs, createClient, createProject, RUN, signIn } from './helpers';
 const PM = 'pm@dev.local';
 const MEMBER = 'member.seo@dev.local';
 const ACCOUNTS = 'accounts@dev.local';
+// An invented invoice: a valid PDF header and nothing else.
+const PDF = Buffer.from('%PDF-1.4\n% invented test invoice\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n');
 
 async function memberTask(api: APIRequestContext, projectId: string, title: string) {
   const member = await apiAs(MEMBER);
@@ -58,6 +60,7 @@ test('PRD 4.4: Accounts invoices and records payment, messages the PM, and never
   const client = await createClient(api, 'E2E Accounts');
   const project = await createProject(api, client.id, 'GOOGLE_ADS');
   await api.patch(`/api/v1/projects/${project.id}`, { data: { value: '76543.00' } });
+  await api.post(`/api/v1/clients/${client.id}/contacts`, { data: { role: 'BILLING', name: 'Bill Payer', email: `pay.${RUN}@billing.example` } });
   const created = await api.post('/api/v1/billing-requests', { data: { projectId: project.id, reason: 'NEW_PACKAGE', description: `Ads setup ${RUN}`, amount: '8800' } });
   expect(created.status()).toBe(201);
 
@@ -67,8 +70,14 @@ test('PRD 4.4: Accounts invoices and records payment, messages the PM, and never
   await expect(page.getByTestId('billing-amount')).toHaveText('INR 8,800.00');
   for (const value of ['76543', '76,543']) expect(await page.content()).not.toContain(value);
 
+  // Accounts uploads the invoice; the PM who asked approves it, and only then is it invoiced (PRD 4.4).
   await page.getByLabel('Invoice number').fill(`INV-${RUN}`);
-  await page.getByRole('button', { name: 'Mark invoiced' }).click();
+  await page.getByLabel('Invoice PDF').setInputFiles({ name: 'invoice.pdf', mimeType: 'application/pdf', buffer: PDF });
+  await page.getByRole('button', { name: 'Send for approval' }).click();
+  await expect(page.getByText(/Waiting for .* to approve/)).toBeVisible();
+  const { id } = (await created.json()) as { id: string };
+  expect((await api.post(`/api/v1/billing-requests/${id}/approve`)).status()).toBe(200);
+  await page.reload();
   await expect(page.getByText(`INV-${RUN}`).first()).toBeVisible();
   await page.getByRole('button', { name: 'Mark paid' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
