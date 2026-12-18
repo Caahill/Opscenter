@@ -70,7 +70,8 @@ export const SENSITIVE_FIXTURES: Array<{
   { what: 'billing amount', needle: '15750', visibleTo: ['ADMIN', 'PM_OWN', 'ACCOUNTS'] },
   { what: 'leave reason', needle: 'Dental surgery', visibleTo: ['ADMIN', 'HR'] },
   // Demo Co project values (apps/api/src/seed/demo-seed.ts); Demo Co's PM is pm@dev.local.
-  // Decimals serialize without trailing zeros ("45000"), so match the bare number.
-  { what: 'SEO project value', needle: '45000', visibleTo: ['ADMIN', 'PM_OWN'] },
-  { what: 'AMC project value', needle: '60000', visibleTo: ['ADMIN', 'PM_OWN'] },
+  // The values carry decimals so the needle can never turn up by chance inside a random id: a bare
+  // "60000" sometimes matched part of a generated record id and failed the crawl with no real leak.
+  { what: 'SEO project value', needle: '45125.25', visibleTo: ['ADMIN', 'PM_OWN'] },
+  { what: 'AMC project value', needle: '62483.75', visibleTo: ['ADMIN', 'PM_OWN'] },
 ];
