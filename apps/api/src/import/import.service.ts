@@ -216,7 +216,7 @@ export class ImportService {
         } else if (d.kind === 'CLICKUP') step.summary = await this.runClickUp(v, d);
         else if (d.kind === 'CONTENT') {
           const r = await this.content.importLoopView(v, { dryRun: false }, d.file);
-          step.summary = `${r.month}: ${r.created} rows added${r.skipped ? `, ${r.skipped} already there` : ''}${r.unmatchedClients.length ? `, ${r.unmatchedClients.length} clients not found` : ''}`;
+          step.summary = `${r.month}: ${r.created} rows added${r.skipped ? `, ${r.skipped} already there` : ''}${r.newClients.length ? `, ${r.newClients.length} new clients` : ''}${r.unmatchedClients.length ? `, ${r.unmatchedClients.length} clients not found` : ''}`;
         }
         step.state = 'DONE';
       } catch (e) {

@@ -5,6 +5,8 @@ import { api, apiIfAllowed } from '@/lib/api';
 import { HealthChip, StatusChip } from '@/components/chips';
 import { formatDate, formatDateTime, formatMoney, siteHref, siteLabel } from '@/lib/format';
 import { Phases } from '@/features/projects/phases';
+import { Timeline } from '@/features/projects/timeline';
+import { ReportsCard } from '@/features/projects/reports-card';
 import { BillingCard } from './billing-card';
 import { HandoffForm, StageChecklist, StageStepper, StatusControls } from './project-controls';
 import { ProjectTasks } from './project-tasks';
@@ -80,6 +82,10 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
 
       <StageStepper project={p} canManage={canManage && !closed} />
 
+      <div className="mt-4">
+        <Timeline project={p} canEdit={canManage && !closed} />
+      </div>
+
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           <ProjectTasks project={p} users={users} canCreate={canCreateTask && !closed} />
@@ -91,6 +97,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
             <Label>Stage checklist: {p.stageName}</Label>
             <StageChecklist projectId={p.id} items={currentChecklist} canEdit={canManage && !closed} />
           </Card>
+
+          <ReportsCard project={p} canEdit={canManage && !closed} canMarkSent={me.permissions.includes('task.update') && !closed} />
 
           <Card>
             <Label>Details</Label>

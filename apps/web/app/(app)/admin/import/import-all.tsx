@@ -222,6 +222,7 @@ function FileCard({ f, children }: { f: ImportFileView; children?: React.ReactNo
             {f.content.skipped ? `, ${f.content.skipped} already there` : ''}
             {f.content.bySection.length ? ` (${f.content.bySection.map((s) => `${CONTENT_SECTION_LABELS[s.section]} ${s.rows}`).join(', ')})` : ''}
           </p>
+          {f.content.newClients.length ? <p className="text-muted">New clients added (name only, you as PM): {f.content.newClients.join(', ')}</p> : null}
           {f.content.unmatchedClients.length ? <p className="text-error">Clients not found (rows left out): {f.content.unmatchedClients.join(', ')}</p> : null}
           {f.content.unmatchedPeople.length ? <p className="text-muted">Names not matched (left empty): {f.content.unmatchedPeople.join(', ')}</p> : null}
           {f.content.problems.length ? <p className="text-[#b45309]">Rows not read: {f.content.problems.join(' ')}</p> : null}

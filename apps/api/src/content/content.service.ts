@@ -301,6 +301,27 @@ export class ContentService {
     }
     const coming = new Set((opts.comingClients ?? []).flatMap((n) => [nameKey(n), baseKey(n)]));
     const clientFor = (name: string) => byName.get(nameKey(name)) ?? byBase.get(baseKey(name)) ?? byBase.get(nameKey(name)) ?? null;
+    // Clients Ops Hub does not have yet are added (name only, the importer as PM), unless another
+    // file in the same import adds them first. Loop's "All Clients" lines are not clients.
+    const newClients = new Map<string, { name: string; stoppedOnly: boolean }>();
+    for (const r of read.rows) {
+      if (clientFor(r.client) || NOT_A_CLIENT.test(r.client.trim())) continue;
+      if (coming.has(nameKey(r.client)) || coming.has(baseKey(r.client))) continue;
+      const k = nameKey(r.client);
+      const seen = newClients.get(k);
+      newClients.set(k, { name: seen?.name ?? r.client.trim(), stoppedOnly: (seen?.stoppedOnly ?? true) && r.section === 'STOPPED' });
+    }
+    for (const [k, c] of newClients) {
+      const id = input.dryRun
+        ? `new:${k}`
+        : (
+            await this.prisma.client.create({
+              data: { companyName: c.name, market: guessMarket(c.name), status: c.stoppedOnly ? 'PAUSED' : 'ACTIVE', pmId: v.userId, tags: ['loop-import'], emailDomains: [] },
+              select: { id: true },
+            })
+          ).id;
+      byName.set(k, id);
+    }
     // People by full name, or by first name when only one active person has it (Loop shows first names).
     const fullName = new Map(people.map((p) => [nameKey(p.name), p.id]));
     const firstName = new Map<string, string | null>();
@@ -322,6 +343,7 @@ export class ContentService {
     const last = await this.prisma.contentItem.aggregate({ where: { month }, _max: { sort: true } });
     let sort = last._max.sort ?? 0;
     for (const r of read.rows) {
+      if (NOT_A_CLIENT.test(r.client.trim())) continue;
       const clientId = clientFor(r.client);
       if (!clientId) {
         if (input.dryRun && (coming.has(nameKey(r.client)) || coming.has(baseKey(r.client)))) {
@@ -380,10 +402,24 @@ export class ContentService {
       skipped,
       bySection: [...bySection.entries()].map(([section, rows]) => ({ section, rows })),
       unmatchedClients: [...unmatchedClients].sort(),
+      newClients: [...newClients.values()].map((c) => c.name).sort(),
       unmatchedPeople: [...unmatchedPeople].sort(),
       problems: read.problems,
     };
   }
+}
+
+/** Loop lines that sum up other rows rather than name a client. */
+const NOT_A_CLIENT = /^(all clients?|total|grand total)$/i;
+
+/** A best guess at the market from a company name; the PM corrects it on the client page. */
+export function guessMarket(name: string): string {
+  if (/\b(L\.?L\.?C|FZ-?C|FZE|FZCO|DMCC|Dubai|Abu Dhabi|Sharjah|UAE)\b/i.test(name)) return 'AE';
+  if (/\b(Pty|Australia|Melbourne|Sydney|Brisbane|Perth|Adelaide)\b/i.test(name)) return 'AU';
+  if (/\b(Saudi|Riyadh|Jeddah|KSA)\b/i.test(name)) return 'SA';
+  if (/\b(NZ|New Zealand|Auckland)\b/i.test(name)) return 'NZ';
+  if (/\b(UK|London|Ltd\.? UK)\b/i.test(name)) return 'UK';
+  return 'IN';
 }
 
 const STEP_NAMES: Record<ContentStep, string> = { written: 'Written', images: 'Images', approval: 'Approved', uploaded: 'Uploaded', completed: 'Done' };

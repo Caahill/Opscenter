@@ -97,7 +97,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                       Raised by {r.raisedByName} on {formatDate(r.createdAt)}
                       {r.taskCount ? ` · ${r.taskCount} ${r.taskCount === 1 ? 'task' : 'tasks'}` : ''}
                       {r.messageCount ? ` · ${plural(r.messageCount, 'message')}` : ''}
-                      {r.invoiceNo ? ` · ${r.invoiceNo}` : ''}
+                      {r.invoiceNo ? ` · ${r.invoiceType === 'PROFORMA' ? 'Proforma ' : ''}${r.invoiceNo}` : ''}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">

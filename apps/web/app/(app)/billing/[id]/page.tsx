@@ -1,4 +1,4 @@
-import { BILLING_REASON_LABELS, BILLING_STATUS_LABELS, DEPARTMENT_LABELS, STATUS_LABELS, type BillingRequestDetailView, type MeView } from '@opshub/shared';
+import { BILLING_REASON_LABELS, BILLING_STATUS_LABELS, DEPARTMENT_LABELS, INVOICE_TYPE_LABELS, STATUS_LABELS, type BillingRequestDetailView, type MeView } from '@opshub/shared';
 import { Card, Chip, Field, Label, Masked, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { api } from '@/lib/api';
@@ -52,7 +52,7 @@ export default async function BillingRequestPage({ params }: { params: Promise<{
               </Field>
               <Field label="PM">{r.pmName}</Field>
               <Field label="Asked by">{r.raisedByName}</Field>
-              {r.invoiceNo ? <Field label="Invoice">{r.invoiceNo}{r.invoicedAt ? `, ${formatDate(r.invoicedAt)}` : ''}</Field> : null}
+              {r.invoiceNo ? <Field label={r.invoiceType ? INVOICE_TYPE_LABELS[r.invoiceType] : 'Invoice'}>{r.invoiceNo}{r.invoicedAt ? `, ${formatDate(r.invoicedAt)}` : ''}</Field> : null}
               {r.paidAt ? <Field label="Paid">{formatDate(r.paidAt)}</Field> : null}
               {r.cancelledAt ? <Field label="Cancelled">{formatDate(r.cancelledAt)}{r.cancelReason ? `: ${r.cancelReason}` : ''}</Field> : null}
             </dl>

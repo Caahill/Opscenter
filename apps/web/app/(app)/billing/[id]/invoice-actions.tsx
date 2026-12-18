@@ -1,16 +1,17 @@
 'use client';
 // Invoice approval (PRD 4.4): Accounts uploads the invoice PDF, the person who asked approves it (it
 // is then emailed to the client's billing contact) or sends it back with what to change.
-import type { BillingRequestDetailView } from '@opshub/shared';
-import { Button, Card, Input, Label, Textarea, useConfirm } from '@opshub/ui';
+import { INVOICE_TYPE_LABELS, INVOICE_TYPES, type BillingRequestDetailView, type InvoiceType } from '@opshub/shared';
+import { Button, Card, Input, Label, NativeSelect, Textarea, useConfirm } from '@opshub/ui';
 import { useState, type FormEvent } from 'react';
 import { send, SendError, useAction } from '@/lib/client';
 import { formatDate } from '@/lib/format';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-async function uploadInvoice(id: string, invoiceNo: string, invoicedAt: string, file: File) {
+async function uploadInvoice(id: string, invoiceType: InvoiceType, invoiceNo: string, invoicedAt: string, file: File) {
   const form = new FormData();
+  form.append('invoiceType', invoiceType);
   form.append('invoiceNo', invoiceNo);
   form.append('invoicedAt', invoicedAt);
   form.append('file', file);
@@ -23,6 +24,7 @@ async function uploadInvoice(id: string, invoiceNo: string, invoicedAt: string, 
 /** Accounts: the invoice PDF, while it is Requested or waiting for approval (a corrected one replaces it). */
 export function UploadInvoice({ request }: { request: BillingRequestDetailView }) {
   const { run, error, busy } = useAction();
+  const [invoiceType, setInvoiceType] = useState<InvoiceType>(request.invoiceType ?? 'TAX');
   const [invoiceNo, setInvoiceNo] = useState(request.invoiceNo ?? '');
   const [invoicedAt, setInvoicedAt] = useState(today());
   const [file, setFile] = useState<File | null>(null);
@@ -39,10 +41,20 @@ export function UploadInvoice({ request }: { request: BillingRequestDetailView }
         onSubmit={async (e: FormEvent) => {
           e.preventDefault();
           if (!file) return;
-          const ok = await run(() => uploadInvoice(request.id, invoiceNo, invoicedAt, file));
+          const ok = await run(() => uploadInvoice(request.id, invoiceType, invoiceNo, invoicedAt, file));
           if (ok) setFile(null);
         }}
       >
+        <label className="text-[13px] text-muted">
+          Invoice type
+          <NativeSelect aria-label="Invoice type" value={invoiceType} onChange={(e) => setInvoiceType(e.target.value as InvoiceType)}>
+            {INVOICE_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {INVOICE_TYPE_LABELS[t]}
+              </option>
+            ))}
+          </NativeSelect>
+        </label>
         <Input aria-label="Invoice number" placeholder="Invoice number" required value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} />
         <label className="text-[13px] text-muted">
           Invoice date
@@ -78,7 +90,7 @@ export function ApproveInvoice({ request }: { request: BillingRequestDetailView 
           type="button"
           disabled={busy}
           onClick={async () => {
-            const yes = await confirm({ title: 'Approve and email this invoice?', description: `Invoice ${request.invoiceNo ?? ''} goes to ${request.clientName}'s billing contact now. This cannot be undone.`, confirmLabel: 'Approve and send' });
+            const yes = await confirm({ title: 'Approve and email this invoice?', description: `${request.invoiceType ? INVOICE_TYPE_LABELS[request.invoiceType] : 'Invoice'} ${request.invoiceNo ?? ''} goes to ${request.clientName}'s billing contact now. This cannot be undone.`, confirmLabel: 'Approve and send' });
             if (yes) await run(() => send('POST', `/billing-requests/${request.id}/approve`));
           }}
         >

@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { extname } from 'node:path';
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@opshub/db';
 import { scopesFor, type Scope } from '@opshub/policy';
-import type { CreateProjectInput, HandoffInput, ListProjectsQuery, MoveStageInput, StopProjectInput, UpdateProjectInput } from '@opshub/shared';
+import { validReportDay, type CreateProjectInput, type HandoffInput, type ListProjectsQuery, type MarkReportSentInput, type MoveStageInput, type StopProjectInput, type UpdateProjectInput } from '@opshub/shared';
 import { ActivityService } from '../common/activity.service';
 import { DirectoryService } from '../common/directory.service';
 import { AppError, Errors } from '../common/errors';
@@ -114,9 +115,23 @@ export class ProjectsService {
       throw Errors.validation('holdReason: required when putting a project on hold');
     }
     if (input.teamId) await this.assertTeam(input.teamId);
+    if (input.timelinePlan) {
+      const ids = new Set((await this.prisma.stage.findMany({ where: { pipelineId: p.pipelineId }, select: { id: true } })).map((s) => s.id));
+      if (input.timelinePlan.some((t) => !ids.has(t.stageId))) throw Errors.validation('timelinePlan: a stage is not in this project pipeline');
+    }
+    if (input.reportDay != null && input.reportFrequency === undefined && p.reportFrequency && !validReportDay(p.reportFrequency, input.reportDay)) {
+      throw Errors.validation('reportDay: pick a weekday (1-7) for weekly or a day of the month (1-31) for monthly');
+    }
+    const { timelinePlan: _plan, ...fields } = input;
+    const timelineData =
+      input.timelinePlan === undefined
+        ? {}
+        : input.timelinePlan === null
+          ? { timelinePlan: Prisma.DbNull }
+          : { timelinePlan: input.timelinePlan, timelineDays: input.timelinePlan.reduce((n, t) => n + t.days, 0) || null };
 
     const changed: Record<string, { from: unknown; to: unknown }> = {};
-    for (const key of ['statusType', 'teamId', 'pmId', 'health', 'holdReason', 'endDate', 'renewalDate', 'cycleDay', 'packageId', 'memberSendEnabled'] as const) {
+    for (const key of ['statusType', 'teamId', 'pmId', 'health', 'holdReason', 'endDate', 'renewalDate', 'cycleDay', 'packageId', 'memberSendEnabled', 'timelineDays', 'reportFrequency', 'reportDay'] as const) {
       const next = input[key];
       if (next !== undefined && String(next) !== String(p[key])) changed[key] = { from: p[key], to: next };
     }
@@ -128,7 +143,8 @@ export class ProjectsService {
       await tx.project.update({
         where: { id },
         data: {
-          ...input,
+          ...fields,
+          ...timelineData,
           holdReason: input.statusType && input.statusType !== 'ON_HOLD' ? null : input.holdReason,
           ...(statusMove ? { stageId: statusMove.to.id, stageEnteredAt: new Date() } : {}),
         },
@@ -313,6 +329,17 @@ export class ProjectsService {
       data: { done, doneAt: done ? new Date() : null, doneById: done ? v.userId : null },
     });
     return presentChecklistItem(updated);
+  }
+
+  /** Client reports: anyone working on the project marks the report due on `due` as sent. */
+  async markReportSent(v: AuthedViewer, scopes: Scope[], id: string, input: MarkReportSentInput) {
+    const p = await this.scopes.requireProject(v, scopes, id);
+    if (!p.reportFrequency || !p.reportDay) throw Errors.invalidState('This project has no client reports set');
+    if (!p.reportSentFor || input.due > p.reportSentFor) {
+      await this.prisma.project.update({ where: { id }, data: { reportSentFor: input.due } });
+      await this.activity.log({ kind: 'REPORT_SENT', actorId: v.userId, projectId: id, from: { due: p.reportSentFor }, to: { due: input.due } });
+    }
+    return this.detail(v, scopesFor(v.roles, 'project.read'), id);
   }
 
   async addAttachment(v: AuthedViewer, scopes: Scope[], projectId: string, file: IncomingFile | undefined, taskId: string | null = null, stageId: string | null = null) {

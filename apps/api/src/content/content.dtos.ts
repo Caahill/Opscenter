@@ -44,6 +44,7 @@ export const ContentImportDto = defineDto('ContentImport', {
   skipped: 'contentImport.skipped',
   bySection: 'contentImport.bySection',
   unmatchedClients: 'contentImport.unmatchedClients',
+  newClients: 'contentImport.newClients',
   unmatchedPeople: 'contentImport.unmatchedPeople',
   problems: 'contentImport.problems',
 });

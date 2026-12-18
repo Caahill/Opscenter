@@ -31,6 +31,7 @@ export interface BillingRequestView {
   currency: string;
   status: BillingStatus;
   invoiceNo: string | null;
+  invoiceType: 'PROFORMA' | 'TAX' | null;
   invoicedAt: string | null;
   paidAt: string | null;
   cancelledAt: string | null;
