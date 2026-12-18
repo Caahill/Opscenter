@@ -676,6 +676,7 @@ export const FIELD_POLICY = {
   'contentImport.skipped': PUBLIC,
   'contentImport.bySection': PUBLIC,
   'contentImport.unmatchedClients': CLIENT_DIRECTORY,
+  'contentImport.newClients': CLIENT_DIRECTORY,
   'contentImport.unmatchedPeople': PUBLIC,
   'contentImport.problems': CLIENT_DIRECTORY,
   // Social Media Tracker (PRD 1.5). Same levels as the Content Tracker: client name and links at

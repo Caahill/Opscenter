@@ -30,7 +30,7 @@ async function contentFile() {
   ws.addRow(['Client', 'What', 'How many', 'Done', 'Words', 'Writer', 'Asked by', 'Due', 'Blog Creation', 'Images for Blog', 'Client approval', 'Uploading', 'Indexing', 'Completed', 'On hold', 'Comments', 'Link']);
   ws.addRow(['Demo Co', 'Blog', 1, 0, '', '', '', '', 1, '', '', '', '', '', '', '', '']);
   ws.addRow([`beta-example${RUN}.com`, 'Blog', 1, 0, '', '', '', '', '', '', '', '', '', '', '', '', '']);
-  ws.addRow(['Nowhere Example Ltd', 'Blog', 1, 0, '', '', '', '', '', '', '', '', '', '', '', '', '']);
+  ws.addRow([`Nowhere${RUN} Example Ltd`, 'Blog', 1, 0, '', '', '', '', '', '', '', '', '', '', '', '', '']);
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
 
@@ -89,8 +89,8 @@ describe('Admin > Import', () => {
     expect(staff.find((s) => s.name === 'Manoj Member')).toMatchObject({ status: 'EXISTS', check: null });
 
     expect(p.files[1]!.clickup).toMatchObject({ clients: 1, projects: 1, tasks: 1, gaps: 0, canWrite: false, unmatchedAssignees: [`Zorro${RUN} Example`] });
-    // Demo Co exists; the ClickUp client comes first; Nowhere is not found.
-    expect(p.files[2]!.content).toMatchObject({ month: MONTH, dryRun: true, toAdd: 2, unmatchedClients: ['Nowhere Example Ltd'] });
+    // Demo Co exists; the ClickUp client comes first; Nowhere is a new client the import adds.
+    expect(p.files[2]!.content).toMatchObject({ month: MONTH, dryRun: true, toAdd: 3, unmatchedClients: [], newClients: [`Nowhere${RUN} Example Ltd`] });
     expect(await ctx.prisma.contentItem.count({ where: { month: MONTH } })).toBe(0);
     expect(await ctx.prisma.user.count({ where: { name: QUINN } })).toBe(0);
   });
@@ -115,7 +115,7 @@ describe('Admin > Import', () => {
     expect(job.steps[0]!.summary).toBe('1 person added');
     expect(job.steps[1]!.error).toMatch(/live site/);
     expect(await ctx.prisma.user.findUnique({ where: { email } })).toMatchObject({ name: QUINN, roles: ['TEAM_MEMBER'] });
-    expect(await ctx.prisma.contentItem.count({ where: { month: MONTH } })).toBe(1); // Demo Co only: ClickUp did not run
+    expect(await ctx.prisma.contentItem.count({ where: { month: MONTH } })).toBe(3); // ClickUp did not run, so its client and Nowhere were added by name
   });
 });
 

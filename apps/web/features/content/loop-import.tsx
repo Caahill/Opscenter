@@ -44,6 +44,7 @@ export function LoopImport() {
   const ok = (results ?? []).flatMap((r) => (r.report ? [r.report] : []));
   const toAdd = ok.reduce((n, r) => n + (imported ? r.created : r.toAdd), 0);
   const missing = [...new Set(ok.flatMap((r) => r.unmatchedClients))].sort();
+  const added = [...new Set(ok.flatMap((r) => r.newClients))].sort();
   const people = [...new Set(ok.flatMap((r) => r.unmatchedPeople))].sort();
 
   return (
@@ -103,6 +104,12 @@ export function LoopImport() {
                     <p className="font-semibold text-error">{n(missing.length, 'client')} not found in Ops Hub. Their rows are left out:</p>
                     <p className="text-muted">{missing.join(', ')}</p>
                     <p className="text-muted">Add or rename them in Clients, then preview again.</p>
+                  </div>
+                ) : null}
+                {added.length ? (
+                  <div>
+                    <p className="font-semibold">{n(added.length, 'new client')} {imported ? 'added' : 'will be added'} (name only, you as PM):</p>
+                    <p className="text-muted">{added.join(', ')}</p>
                   </div>
                 ) : null}
                 {people.length ? <p className="font-semibold text-[#b45309]">Names not matched to a person (left empty): {people.join(', ')}</p> : null}
