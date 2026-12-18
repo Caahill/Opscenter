@@ -4,7 +4,7 @@ import { RANKING_DEPARTMENTS, type RankingDetailView } from '@opshub/shared';
 import { Card, CardTitle } from '@opshub/ui';
 import Link from 'next/link';
 import { NoAccess } from '@/components/no-access';
-import { apiIfAllowed } from '@/lib/api';
+import { apiIfAllowed, apiIfVisible } from '@/lib/api';
 import { KeywordTable } from '@/features/rankings/keyword-table';
 import { rankDay, ReportChip, Stat, teamLabel } from '@/features/rankings/parts';
 
@@ -15,6 +15,8 @@ export default async function ClientRankingsPage({ params, searchParams }: { par
   const d = await apiIfAllowed<RankingDetailView>(`/rankings/${encodeURIComponent(clientId)}${team ? `?department=${team}` : ''}`);
   if (!d) return <NoAccess title="Rankings" />;
   const s = d.summary;
+  // "Open client" only for people who can open the client page.
+  const canOpenClient = Boolean(await apiIfVisible<{ id: string }>(`/clients/${encodeURIComponent(s.clientId)}`));
   const most = Math.max(1, ...d.history.map((h) => h.top10));
 
   return (
@@ -31,9 +33,11 @@ export default async function ClientRankingsPage({ params, searchParams }: { par
             <Link href={`/rankings/runs?client=${s.clientId}`} className="text-accent hover:underline">
               All runs
             </Link>
-            <Link href={`/clients/${s.clientId}`} className="text-accent hover:underline">
-              Open client
-            </Link>
+            {canOpenClient ? (
+              <Link href={`/clients/${s.clientId}`} className="text-accent hover:underline">
+                Open client
+              </Link>
+            ) : null}
           </span>
         </div>
         <p className="mt-1 flex flex-wrap items-center gap-1 text-[14px] text-muted">

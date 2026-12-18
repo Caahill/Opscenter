@@ -17,7 +17,7 @@ export class ApiRequestError extends Error {
   }
 }
 
-export async function api<T>(path: string, opts: { allowForbidden?: boolean } = {}): Promise<T> {
+export async function api<T>(path: string, opts: { allowForbidden?: boolean; allowMissing?: boolean } = {}): Promise<T> {
   const cookieHeader = (await cookies()).toString();
   const res = await fetch(`${API_URL}/api/v1${path}`, {
     headers: { cookie: cookieHeader, accept: 'application/json', ...gateHeaders() },
@@ -25,7 +25,7 @@ export async function api<T>(path: string, opts: { allowForbidden?: boolean } = 
   });
   if (res.status === 401) redirect('/login');
   if (res.status === 403 && !opts.allowForbidden) redirect('/no-access');
-  if (res.status === 404) notFound();
+  if (res.status === 404 && !opts.allowMissing) notFound();
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as ApiError | null;
     throw new ApiRequestError(res.status, body?.error.code ?? 'ERROR', body?.error.message ?? res.statusText);
@@ -39,6 +39,16 @@ export async function apiIfAllowed<T>(path: string): Promise<T | null> {
     return await api<T>(path, { allowForbidden: true });
   } catch (err) {
     if (err instanceof ApiRequestError && err.status === 403) return null;
+    throw err;
+  }
+}
+
+/** Like api(), but returns null when the record is missing or outside the viewer's scope (403 or 404). */
+export async function apiIfVisible<T>(path: string): Promise<T | null> {
+  try {
+    return await api<T>(path, { allowForbidden: true, allowMissing: true });
+  } catch (err) {
+    if (err instanceof ApiRequestError && (err.status === 403 || err.status === 404)) return null;
     throw err;
   }
 }
