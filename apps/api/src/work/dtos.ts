@@ -15,7 +15,10 @@ import type {
   TaskComment,
 } from '@opshub/db';
 import { alt, defineDto, label, present, type Presentable } from '@opshub/policy';
-import { buildTimeline, type TimelinePlanInput } from '@opshub/shared';
+import { buildTimeline, reportStatus, type TimelinePlanInput } from '@opshub/shared';
+
+/** Today in India (reports are due on SySpree's working day). */
+const istToday = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
 import type { CryptoService } from '../crypto/crypto.service';
 
 type Names = Map<string, string>;
@@ -304,6 +307,9 @@ export const ProjectDetailDto = defineDto('Project', {
   timeline: 'project.timeline',
   timelineDays: 'project.timelineDays',
   timelinePlan: 'project.timelinePlan',
+  reportFrequency: 'project.reportFrequency',
+  reportDay: 'project.reportDay',
+  report: 'project.report',
   checklist: 'project.checklist',
   tasks: 'project.tasks',
   attachments: 'project.attachments',
@@ -331,6 +337,9 @@ export function presentProjectDetail(
         stages: parts.stages,
         currentStageId: p.stageId,
       }),
+      reportFrequency: p.reportFrequency,
+      reportDay: p.reportDay,
+      report: p.reportFrequency && p.reportDay ? reportStatus(p.reportFrequency, p.reportDay, istToday(), p.reportSentFor) : null,
       checklist: parts.checklist.map(presentChecklistItem),
       tasks: parts.tasks,
       attachments: parts.attachments,

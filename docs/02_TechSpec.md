@@ -740,6 +740,7 @@ As built (Phase 1B, dry run only): detection reuses `findSensitive` from `packag
 | `cycle.generate` | Daily 00:30 IST | Create monthly cycle tasks for projects whose `cycleDay` is today |
 | `tasks.unlock` | Hourly | Release dependent tasks after `unlockAfterDays` |
 | `renewal.alerts` | Daily 09:00 IST | 30-day and 7-day alerts to PM and Accounts |
+| `report.reminders` | Daily 09:00 IST | Weekly and monthly client reports: the day before, on the day, and the day after if not marked sent, to the PM and the project's team |
 | `health.evaluate` | Hourly | SLA breach, waiting-on-client over 5 working days, overdue count over 3 → AT_RISK |
 | `sla.response` (P1) | Every 15 min | Flag inbound messages with no reply or action after 4 working hours |
 | `grants.expire` | Hourly | Revoke expired credential grants |
@@ -848,6 +849,7 @@ As built (Phase 1E):
   - `POST /billing-requests/:id/approve` and `POST /billing-requests/:id/changes` (`billing.read`; only `raisedById` or Admin): approve claims the row (`approvedAt` null to set) so it sends once, then `SendService.deliver` emails the PDF to the client's `BILLING` contacts by contact id from the shared mailbox (`checkedBy: 'billing-approval'` skips only the role check on messaging the client); a failed send clears the approval. Changes moves it back to Requested and posts the note on the thread.
   - Scope `SALES_TEAM`: Team Leader and Member on the Pre-Sales team get `billing.read` and `billing.create`, dropped on any other team. `billingWhere` gives them rows they raised; PMs also see rows they raised.
   - Field policy: `RecordContext.requestedById`; whoever raised a request is treated as the client's PM for that request only, so they see its amount and invoice fields.
+- **Client report reminders (migration `report_reminders`).** `Project.reportFrequency` (WEEKLY or MONTHLY), `reportDay` (1-7 Monday first, or 1-31; short months use their last day) and `reportSentFor` (due date last marked sent), set with `PATCH /projects/:id` (`project.manage`). `POST /projects/:id/report-sent` (`task.update` in scope, body `{ due }`) marks a report sent (activity `REPORT_SENT`). `GET /projects/:id` returns `report` = `reportStatus()` from packages/shared (next unsent due date, days left, a missed one). `report.reminders` (packages/db, 09:00 IST) notifies the client's PM plus the project's team (its leader and members; with no team, every team of the department, so an SEO client reaches the SEO team and an Advanced SEO client the Advanced SEO team): kind `REPORT_DUE`, category DUE, keyed per person, project, due date and step (before, today, missed).
 - **`renewal.alerts`** lives in `packages/db` and runs in the worker at 09:00 IST. It works on the term end (renewal date, else end date), alerts at 30 and 7 days with catch-up, and keys each alert per person, project, term and stage.
 
 ---

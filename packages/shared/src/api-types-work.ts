@@ -175,6 +175,10 @@ export interface ProjectDetailView extends ProjectView {
   timeline?: import('./timeline').ProjectTimelineView | null;
   timelineDays?: number | null;
   timelinePlan?: Array<{ stageId: string; days: number }> | null;
+  /** Client reports (weekly or monthly) and where the next one stands. */
+  reportFrequency?: 'WEEKLY' | 'MONTHLY' | null;
+  reportDay?: number | null;
+  report?: import('./reports').ReportStatus | null;
   checklist?: ChecklistItemView[];
   tasks?: TaskView[];
   attachments?: AttachmentView[];

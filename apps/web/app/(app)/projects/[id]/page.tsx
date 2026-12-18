@@ -6,6 +6,7 @@ import { HealthChip, StatusChip } from '@/components/chips';
 import { formatDate, formatDateTime, formatMoney, siteHref, siteLabel } from '@/lib/format';
 import { Phases } from '@/features/projects/phases';
 import { Timeline } from '@/features/projects/timeline';
+import { ReportsCard } from '@/features/projects/reports-card';
 import { BillingCard } from './billing-card';
 import { HandoffForm, StageChecklist, StageStepper, StatusControls } from './project-controls';
 import { ProjectTasks } from './project-tasks';
@@ -96,6 +97,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
             <Label>Stage checklist: {p.stageName}</Label>
             <StageChecklist projectId={p.id} items={currentChecklist} canEdit={canManage && !closed} />
           </Card>
+
+          <ReportsCard project={p} canEdit={canManage && !closed} canMarkSent={me.permissions.includes('task.update') && !closed} />
 
           <Card>
             <Label>Details</Label>

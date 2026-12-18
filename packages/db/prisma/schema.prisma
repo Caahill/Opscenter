@@ -104,6 +104,11 @@ enum BillingReason {
   NEW_PACKAGE
 }
 
+enum ReportFrequency {
+  WEEKLY
+  MONTHLY
+}
+
 /// Proforma (before payment) or Tax invoice; Accounts picks one when uploading.
 enum InvoiceType {
   PROFORMA
@@ -308,6 +313,11 @@ model Project {
   /// Client timeline (PRD 1.1): days the PM planned, and [{stageId, days}] when set per stage.
   timelineDays      Int?
   timelinePlan      Json?
+  /// Client report reminders: weekly (reportDay 1-7, Monday first) or monthly (day of month).
+  reportFrequency   ReportFrequency?
+  reportDay         Int?
+  /// Due date (YYYY-MM-DD) of the report last marked sent.
+  reportSentFor     String?
   renewalDate       DateTime?
   cycleDay          Int? // day of month the cycle starts
   health            Health      @default(ON_TRACK)

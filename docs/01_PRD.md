@@ -151,6 +151,8 @@ Each department gets one pipeline built from the stages it uses today, cleaned u
 
 **Client timeline (added 18 Dec 2026, asked for by Vedika).** Every project can have a timeline: the client's PM (or Admin) picks how long it should take (10, 20, 30, 60 days or any number) and Ops Hub spreads the project's stages over it by each stage's usual days (Admin sets them in Pipelines), or the PM sets the days per stage (0 for a stage the client does not need). The project page shows it week by week from the start date (Week 1 SEO, Week 2 Design, Week 3 Development), each stage's dates, the current stage, and Running late when the current stage is past its last day. Everyone who can open the project sees it; only the client's PM and Admin change it. Closing, on-hold and monthly cycle stages are left out.
 
+**Client report reminders (added 18 Dec 2026, asked for by Vedika).** On the project page the client's PM sets whether the client gets a **weekly** report (and which weekday) or a **monthly** report (and which day of the month). The PM, for every client, and the project's team (an SEO client's SEO team, an Advanced SEO client's Advanced SEO team) get a reminder the day before it is due and on the day, and once more the day after if nobody marked it sent. Anyone working on the project presses **Mark report sent**; the next due date then moves on.
+
 Pre-Sales request types (SEO audit, keyword analysis, web estimate, SERP / backlinks / GA, Google Ads pitch) become a task type inside one Pre-Sales pipeline instead of five separate lists.
 
 **Client lifecycle (every client follows one path, and billing fires at two points)**

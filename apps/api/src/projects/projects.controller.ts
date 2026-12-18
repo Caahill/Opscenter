@@ -5,6 +5,7 @@ import {
   CreateProjectInput,
   HandoffInput,
   ListProjectsQuery,
+  MarkReportSentInput,
   MoveStageInput,
   StopProjectInput,
   UpdateChecklistItemInput,
@@ -12,6 +13,7 @@ import {
   type CreateProjectInput as CreateProject,
   type HandoffInput as Handoff,
   type ListProjectsQuery as ListProjects,
+  type MarkReportSentInput as MarkReportSent,
   type MoveStageInput as MoveStage,
   type StopProjectInput as StopProject,
   type UpdateProjectInput as UpdateProject,
@@ -85,6 +87,14 @@ export class ProjectsController {
   ) {
     if (body.done === undefined) throw Errors.validation('done: required');
     return this.projects.setChecklistItem(v, s, id, itemId, body.done);
+  }
+
+  /** Client reports: anyone working on the project (task.update in scope) marks the report sent. */
+  @Post(':id/report-sent')
+  @HttpCode(200)
+  @Requires('task.update')
+  reportSent(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string, @Body(new ZodPipe(MarkReportSentInput)) body: MarkReportSent) {
+    return this.projects.markReportSent(v, s, id, body);
   }
 
   /**
