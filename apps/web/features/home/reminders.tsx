@@ -4,7 +4,8 @@
 //   if it is short, your Weekly Plan if you have none, and tasks overdue, due today and due tomorrow;
 // - at 10 am, 2 pm and 6 pm, a card with your open tasks, soonest due first;
 // - at 6 pm on a working day, a nudge if today's MIS is under 8 hours (4 on a half day);
-// - once a day, tasks you gave that are 3 or more days overdue, and team queues waiting over a day.
+// - once a day, tasks you gave that are 3 or more days overdue, and team queues waiting over a day;
+// - on content request day (5th and 25th): SEO and Advanced SEO in the morning, Content from 2 pm.
 // Each shows once a day per browser. Big cards stay until closed; small ones go after 10 seconds.
 import type { MeView, MyNudgesView, NudgeTaskView } from '@opshub/shared';
 import Link from 'next/link';
@@ -29,6 +30,7 @@ interface Card {
 
 const SLOTS = [10, 14, 18];
 const MIS_AT = 18;
+const REVIEW_AT = 14;
 const slotLabel = (h: number) => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`;
 const fmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' });
@@ -155,6 +157,25 @@ export function dueCards(n: MyNudgesView, firstName: string, hour: number, mem: 
       actions: [['Open Daily Log', '/daily-log']],
     });
   }
+  const cd = n.contentDay;
+  if (cd?.role === 'ask' && hour < REVIEW_AT && mem.once('content-ask'))
+    out.push({
+      id: 'content-ask',
+      big: false,
+      title: "It's content request day",
+      body: 'Add what you need from the Content team (blogs, pages, changes) to the Content Tracker before 2 pm.',
+      actions: [['Open Content Tracker', '/content']],
+    });
+  if (cd?.role === 'review' && hour >= REVIEW_AT && mem.once('content-review'))
+    out.push({
+      id: 'content-review',
+      big: true,
+      title: 'Review the content requests from SEO and Advanced SEO',
+      body: cd.requests
+        ? `It's content request day. ${plural(cd.requests, 'request')} came in today. Review them and pick a writer for each.`
+        : "It's content request day. No requests have come in yet today. Check the Content Tracker.",
+      actions: [['Open Content Tracker', '/content']],
+    });
   return out;
 }
 

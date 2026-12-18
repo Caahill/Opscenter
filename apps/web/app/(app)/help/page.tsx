@@ -1,8 +1,8 @@
-import { ROLE_LABELS, type Role } from '@opshub/shared';
-import { Card, Chip, Label, PageHeader } from '@opshub/ui';
-import Link from 'next/link';
+import type { Role } from '@opshub/shared';
+import { PageHeader } from '@opshub/ui';
 import { getMe } from '@/lib/api';
 import { EVERYONE, ROLE_GUIDES, type Tip } from '@/lib/guide';
+import { HelpContent } from './help-content';
 
 const GLOSSARY: Array<{ term: string; meaning: string }> = [
   { term: 'Board', meaning: 'All projects of one department, in columns by stage.' },
@@ -13,22 +13,13 @@ const GLOSSARY: Array<{ term: string; meaning: string }> = [
   { term: 'Hidden for your role', meaning: 'Client phone numbers, emails, passwords and amounts are only shown to people who need them. This is on purpose, not an error.' },
 ];
 
-function TipList({ tips, permissions }: { tips: Tip[]; permissions: string[] }) {
-  const shown = tips.filter((t) => !t.needs || permissions.includes(t.needs));
-  if (shown.length === 0) return <p className="mt-3 text-[14px] text-muted">These pages aren’t part of your role.</p>;
-  return (
-    <ul className="mt-3 space-y-2">
-      {shown.map((t) => (
-        <li key={t.text} className="flex gap-2 text-[15px]">
-          <span aria-hidden className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
-          <Link href={t.href} className="hover:text-link">
-            {t.text}
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
+const STEPS: Tip[] = [
+  { text: 'Open My tasks and set status and progress on what you are working on', href: '/my-tasks', needs: 'task.read' },
+  { text: 'Check Alerts and Chat for mentions, new tasks and client messages', href: '/notifications' },
+  { text: 'Before you leave, log your time in the Daily Log', href: '/daily-log', needs: 'worklog.write' },
+];
+
+const allowed = (tips: Tip[], permissions: string[]) => tips.filter((t) => !t.needs || permissions.includes(t.needs));
 
 export default async function HelpPage() {
   const me = await getMe();
@@ -39,48 +30,13 @@ export default async function HelpPage() {
   return (
     <>
       <PageHeader title="Help and tips" description="How Ops Hub fits your day, what each role does in it, and what the words mean." />
-
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card>
-          <Label>Every day</Label>
-          <TipList tips={EVERYONE} permissions={me.permissions} />
-        </Card>
-
-        <Card>
-          <Label>Something wrong or confusing?</Label>
-          <ul className="mt-3 space-y-2 text-[15px]">
-            <li>Take a screenshot and note which page you were on and what you clicked.</li>
-            <li>Send it to the Ops Hub admin, or add it to the team’s testing sheet.</li>
-            <li>
-              Seeing <span className="rounded-sm bg-surface-alt px-1.5 py-0.5 text-[13px] text-muted">Hidden for your role</span> is normal: it
-              protects client details.
-            </li>
-          </ul>
-        </Card>
-
-        {ordered.map((r) => (
-          <Card key={r} className={mine.has(r) ? 'border-accent/40' : undefined}>
-            <div className="flex items-center justify-between gap-2">
-              <Label>{ROLE_LABELS[r]}</Label>
-              {mine.has(r) ? <Chip tone="accent">Your role</Chip> : null}
-            </div>
-            <p className="mt-2 text-[15px] text-muted">{ROLE_GUIDES[r].summary}</p>
-            {mine.has(r) ? <TipList tips={ROLE_GUIDES[r].tips} permissions={me.permissions} /> : null}
-          </Card>
-        ))}
-
-        <Card className="lg:col-span-2">
-          <Label>Words you’ll see</Label>
-          <dl className="mt-3 grid gap-x-8 gap-y-3 sm:grid-cols-2">
-            {GLOSSARY.map((g) => (
-              <div key={g.term}>
-                <dt className="font-semibold">{g.term}</dt>
-                <dd className="text-[14.5px] text-muted">{g.meaning}</dd>
-              </div>
-            ))}
-          </dl>
-        </Card>
-      </div>
+      <HelpContent
+        // Admin has no Daily Log in the menu (PRD 1.5), so the step is left out for them too.
+        steps={allowed(STEPS, me.permissions).filter((s) => !(mine.has('ADMIN') && s.href === '/daily-log'))}
+        everyday={allowed(EVERYONE, me.permissions)}
+        roles={ordered.map((r) => ({ role: r, summary: ROLE_GUIDES[r].summary, tips: mine.has(r) ? allowed(ROLE_GUIDES[r].tips, me.permissions) : [], mine: mine.has(r) }))}
+        glossary={GLOSSARY}
+      />
     </>
   );
 }

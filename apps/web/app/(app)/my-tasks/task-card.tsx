@@ -18,8 +18,7 @@ export interface Option {
 
 const STEPS = [0, 25, 50, 75, 100];
 const TONE = { overdue: 'danger', soon: 'warning', later: 'muted', none: 'muted' } as const;
-/** Coloured top edge and title dot, like Loop: by priority. */
-const STRIPE: Record<string, string> = { URGENT: 'border-t-error', HIGH: 'border-t-warning', NORMAL: 'border-t-link', LOW: 'border-t-border' };
+/** Title dot by priority, like Loop. */
 const DOT: Record<string, string> = { URGENT: 'bg-error', HIGH: 'bg-warning', NORMAL: 'bg-warning', LOW: 'bg-muted' };
 const initials = (name: string) =>
   name
@@ -42,6 +41,9 @@ export function TaskCard({ task, tab, today, meId, meName = 'You', people = [], 
   };
   const due = dueLabel(task.dueDate, task.statusType, today);
   const fromSomeoneElse = task.createdById && task.createdById !== meId;
+  // Left edge by state, matching the filter dots: red overdue, orange due within 2 days, blue team queue.
+  const queued = tab === 'queue' || (!task.assigneeId && Boolean(task.teamId) && task.statusType !== 'DONE' && task.statusType !== 'STOPPED');
+  const edge = due?.tone === 'overdue' ? 'border-l-4 border-l-error' : due?.tone === 'soon' ? 'border-l-4 border-l-warning' : queued ? 'border-l-4 border-l-link' : '';
 
   let who: string;
   if (tab === 'assigned') who = task.assigneeId ? `→ ${task.assigneeName ?? 'Someone'}` : `${task.teamName ?? 'Team'} · waiting`;
@@ -49,7 +51,7 @@ export function TaskCard({ task, tab, today, meId, meName = 'You', people = [], 
   else who = fromSomeoneElse ? `From ${task.createdByName ?? 'a colleague'}` : `${meName} (own task)`;
 
   return (
-    <li className={`flex flex-col gap-3 rounded-xl border border-t-4 border-border bg-canvas p-4 shadow-card ${STRIPE[task.priority ?? 'NORMAL'] ?? 'border-t-link'}`} data-testid="my-task">
+    <li className={`flex flex-col gap-3 rounded-xl border border-border bg-canvas p-4 shadow-card ${edge}`} data-testid="my-task">
       <div className="flex items-start justify-between gap-2">
         <p className="truncate font-mono text-[12px] font-medium tracking-wide text-muted uppercase">{task.clientName ?? 'No client'}</p>
         {due ? <Chip tone={TONE[due.tone]}>{due.text}</Chip> : null}

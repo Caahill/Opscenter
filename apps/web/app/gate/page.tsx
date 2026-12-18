@@ -1,6 +1,7 @@
-import { Button, Card, Input, Label } from '@opshub/ui';
+import { Button, Card, Label } from '@opshub/ui';
 import { notFound } from 'next/navigation';
 import { isStaging, safeNext } from '@/lib/staging-gate';
+import { PasswordField } from './password-field';
 
 export default async function GatePage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
   if (!isStaging()) notFound();
@@ -21,7 +22,7 @@ export default async function GatePage({ searchParams }: { searchParams: Promise
           <label htmlFor="staging-password">
             <Label>Test site password</Label>
           </label>
-          <Input id="staging-password" name="password" type="password" autoComplete="current-password" required autoFocus className="mt-2" />
+          <PasswordField />
           <Button type="submit" className="mt-4 w-full rounded-xl px-[18px]">
             Continue
           </Button>

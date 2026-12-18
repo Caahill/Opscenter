@@ -1,8 +1,9 @@
 import { CLIENT_STATUS_LABELS, MARKETS, dayDate, type ClientView, type ClientWorkView, type MeView } from '@opshub/shared';
-import { Button, Card, Chip, EmptyState, Input, NativeSelect, PageHeader, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
+import { Button, Card, Chip, EmptyState, PageHeader, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
 import { hrs } from '@/features/daily-log/hrs';
 import Link from 'next/link';
 import { api } from '@/lib/api';
+import { ClientSearch } from './client-search';
 import { NewClientForm } from './new-client-form';
 import { plural } from '@/lib/format';
 
@@ -15,6 +16,23 @@ const initials = (name: string) =>
     .join('')
     .slice(0, 2)
     .toUpperCase();
+const STATUS_TABS = [
+  { value: 'ACTIVE', label: 'Active' },
+  { value: 'PAUSED', label: 'On hold' },
+  { value: 'CHURNED', label: 'Stopped' },
+  { value: 'all', label: 'All' },
+] as const;
+const MARKET_NAMES: Record<(typeof MARKETS)[number], string> = {
+  IN: 'India',
+  AE: 'UAE',
+  SA: 'Saudi Arabia',
+  AU: 'Australia',
+  UK: 'United Kingdom',
+  CA: 'Canada',
+  US: 'United States',
+  NZ: 'New Zealand',
+};
+const chip = (on: boolean) => `rounded-full border px-3 py-1 text-[13px] font-medium transition-colors ${on ? 'border-body bg-primary text-on-primary' : 'border-border bg-canvas text-muted hover:text-body'}`;
 const lastFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ search?: string; market?: string; status?: string; show?: string }> }) {
@@ -30,11 +48,12 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   const byId = new Map(work.map((w) => [w.clientId, w]));
   const activeOnly = q.show === 'active';
   const clients = activeOnly ? all.filter((c) => byId.get(c.id)?.activeThisMonth) : all;
-  const keep = (extra: Record<string, string>) => {
+  const keep = (extra: Record<string, string>, drop: string[] = []) => {
     const p = new URLSearchParams();
     if (q.search) p.set('search', q.search);
-    if (q.market) p.set('market', q.market);
-    if (q.status) p.set('status', q.status);
+    if (q.market && !drop.includes('market')) p.set('market', q.market);
+    if (q.status && !drop.includes('status')) p.set('status', q.status);
+    if (activeOnly && !('show' in extra)) p.set('show', 'active');
     for (const [k, val] of Object.entries(extra)) if (val) p.set(k, val);
     const str = p.toString();
     return `/clients${str ? `?${str}` : ''}`;
@@ -47,7 +66,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
         description="Open work, this month's progress and time spent for each client. Click a client to see everything about it."
         actions={
           <nav aria-label="Which clients" className="flex rounded-lg border border-border bg-canvas p-1 text-[14px]">
-            <Link href={keep({})} aria-current={!activeOnly ? 'page' : undefined} className={`rounded-md px-3 py-1 font-medium ${!activeOnly ? 'bg-primary text-on-primary' : 'text-muted hover:text-body'}`}>
+            <Link href={keep({ show: '' })} aria-current={!activeOnly ? 'page' : undefined} className={`rounded-md px-3 py-1 font-medium ${!activeOnly ? 'bg-primary text-on-primary' : 'text-muted hover:text-body'}`}>
               All clients
             </Link>
             <Link href={keep({ show: 'active' })} aria-current={activeOnly ? 'page' : undefined} className={`rounded-md px-3 py-1 font-medium ${activeOnly ? 'bg-primary text-on-primary' : 'text-muted hover:text-body'}`}>
@@ -57,22 +76,37 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
         }
       />
       {canCreate ? <NewClientForm /> : null}
+      <nav aria-label="Client status" className="mb-3 flex flex-wrap gap-1 border-b border-border">
+        {STATUS_TABS.map((t) => {
+          const on = status === t.value;
+          return (
+            <Link
+              key={t.value}
+              href={keep({ status: t.value === 'ACTIVE' ? '' : t.value }, ['status'])}
+              aria-current={on ? 'page' : undefined}
+              className={`-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-[14px] font-medium ${on ? 'border-body text-body' : 'border-transparent text-muted hover:text-body'}`}
+            >
+              {t.label}
+              {on ? <span className="rounded-full bg-surface-alt px-1.5 text-[12px] tabular-nums text-muted">{clients.length >= 500 ? '500+' : clients.length}</span> : null}
+            </Link>
+          );
+        })}
+      </nav>
       <form className="mb-4 flex flex-wrap items-center gap-2" action="/clients">
         {activeOnly ? <input type="hidden" name="show" value="active" /> : null}
-        <Input name="search" type="search" defaultValue={q.search ?? ''} placeholder="Search clients..." aria-label="Search clients" className="w-72" />
-        <NativeSelect name="market" defaultValue={q.market ?? ''} wrapperClassName="w-auto" aria-label="Market">
-          <option value="">Any market</option>
+        {q.market ? <input type="hidden" name="market" value={q.market} /> : null}
+        {q.status ? <input type="hidden" name="status" value={q.status} /> : null}
+        <ClientSearch defaultValue={q.search ?? ''} keep={Object.fromEntries(Object.entries({ market: q.market ?? '', status: q.status ?? '', show: q.show ?? '' }).filter(([, v]) => v))} />
+        <div role="group" aria-label="Market" className="flex flex-wrap gap-1.5">
+          <Link href={keep({}, ['market'])} aria-current={!q.market ? 'true' : undefined} className={chip(!q.market)}>
+            Any market
+          </Link>
           {MARKETS.map((m) => (
-            <option key={m}>{m}</option>
+            <Link key={m} href={keep({ market: q.market === m ? '' : m }, ['market'])} aria-current={q.market === m ? 'true' : undefined} title={m} className={chip(q.market === m)}>
+              {MARKET_NAMES[m]}
+            </Link>
           ))}
-        </NativeSelect>
-        <NativeSelect name="status" defaultValue={status} wrapperClassName="w-auto" aria-label="Status">
-          <option value="ACTIVE">Active</option>
-          <option value="PAUSED">On hold</option>
-          <option value="CHURNED">Inactive</option>
-          <option value="all">All statuses</option>
-        </NativeSelect>
-        <Button variant="outline">Search</Button>
+        </div>
         <span className="text-[14px] text-muted">
           {clients.length >= 500 ? 'First 500 clients. Search to narrow the list.' : plural(clients.length, 'client')}
         </span>
@@ -80,8 +114,8 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
       <Card className="p-0">
         {clients.length ? (
           <Table aria-label="Clients">
-            <TableHeader>
-              <TableRow>
+            <TableHeader className="bg-surface-alt">
+              <TableRow className="hover:bg-surface-alt">
                 <TableHead>Client</TableHead>
                 <TableHead className="w-20 text-right">Open</TableHead>
                 <TableHead className="w-20 text-right">Overdue</TableHead>
@@ -128,7 +162,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
         ) : (
           <EmptyState
             title={activeOnly ? 'No client worked on this month' : 'No clients found'}
-            hint={activeOnly ? 'Nobody has logged work on a client yet this month.' : status === 'all' ? 'No client matches this name, website or market.' : 'Only active clients are shown, and none match. Old and paused clients are under All statuses.'}
+            hint={activeOnly ? 'Nobody has logged work on a client yet this month.' : status === 'all' ? 'No client matches this name, website or market.' : 'Only active clients are shown, and none match. Clients on hold or stopped are under the other tabs.'}
             action={
               <Button asChild variant="outline">
                 <Link href="/clients?status=all">Show all clients</Link>

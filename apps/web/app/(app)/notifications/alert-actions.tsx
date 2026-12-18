@@ -22,7 +22,7 @@ export function MarkAllRead() {
   const { run, busy } = useAction();
   return (
     <Button variant="tertiary" disabled={busy} onClick={() => run(() => send('POST', '/notifications/read-all'))}>
-      Mark all read
+      Mark all as read
     </Button>
   );
 }

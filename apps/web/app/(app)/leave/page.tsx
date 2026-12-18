@@ -6,6 +6,30 @@ import { formatDay, formatLeave } from '@/lib/format';
 import { OutToday } from '@/features/home/out-today';
 import { BulkHolidayForm, HolidayForm, LeaveForm, LeaveRowActions, RemoveHoliday } from './leave-forms';
 
+const countdown = (days: number) => (days <= 0 ? 'is today' : days === 1 ? 'is tomorrow' : `in ${days} days`);
+
+function HolidayRow({ h, isNext = false, past = false, canRemove }: { h: HolidayView; isNext?: boolean; past?: boolean; canRemove: boolean }) {
+  const d = new Date(`${h.date.slice(0, 10)}T00:00:00Z`);
+  return (
+    <li className={`group flex items-center gap-3 rounded-lg hover:bg-surface ${past ? 'px-2 py-1 text-muted' : 'px-3 py-2'}`}>
+      <span
+        aria-hidden
+        className={`flex shrink-0 flex-col items-center rounded-md border leading-none ${past ? 'w-9 py-0.5' : 'w-11 py-1'} ${isNext ? 'border-[#fdba74] bg-pale-orange text-[#b45309]' : 'border-border bg-canvas'}`}
+      >
+        <span className={`text-[10px] font-medium uppercase ${isNext ? '' : 'text-muted'}`}>{d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' })}</span>
+        <span className={`mt-0.5 font-semibold tabular-nums ${past ? 'text-[13px]' : 'text-[15px]'}`}>{d.getUTCDate()}</span>
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className={`block truncate font-medium ${past ? 'text-[13px]' : 'text-sm'}`}>{h.name}</span>
+        {past ? null : <span className="block text-xs text-muted">{d.toLocaleString('en-GB', { weekday: 'long', timeZone: 'UTC' })}</span>}
+      </span>
+      {isNext ? <Chip tone="warning">Next</Chip> : null}
+      {h.location !== 'IN' ? <Chip tone="muted">{h.location}</Chip> : null}
+      {canRemove ? <RemoveHoliday id={h.id} name={h.name} /> : null}
+    </li>
+  );
+}
+
 /** PRD 3.1: HR records leave; everyone else sees availability within their scope. */
 export default async function LeavePage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
   const me = await getMe();
@@ -23,6 +47,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
   const showReason = leave.some((l) => 'reason' in l || 'kind' in l);
   const today = todayIn(DEFAULT_TIMEZONE);
   const upcoming = holidays.filter((h) => h.date.slice(0, 10) >= today);
+  const past = holidays.filter((h) => h.date.slice(0, 10) < today);
   const next = upcoming[0];
   const daysUntil = (date: string) => Math.round((Date.parse(`${date.slice(0, 10)}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
 
@@ -81,6 +106,17 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
               <LeaveForm users={users.filter((u) => u.active)} />
             </Card>
           ) : null}
+          {next ? (
+            <div className="rounded-xl border border-[#fed7aa] bg-pale-orange p-5" data-testid="next-holiday">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[#b45309]">Next holiday</p>
+              <p className="mt-1 text-xl font-semibold text-body">
+                {next.name} {countdown(daysUntil(next.date))}
+              </p>
+              <p className="mt-1 text-sm text-muted">
+                {formatDay(next.date)}, {new Date(`${next.date.slice(0, 10)}T00:00:00Z`).toLocaleString('en-GB', { weekday: 'long', timeZone: 'UTC' })}
+              </p>
+            </div>
+          ) : null}
           <Card className="p-0">
             <div className="flex items-start justify-between gap-3 px-5 pt-5">
               <div>
@@ -106,50 +142,31 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
               </nav>
             </div>
 
-            {next ? (
-              <div className="mx-5 mt-4 flex items-center gap-3 rounded-lg bg-primary px-3 py-2.5 text-on-primary">
-                <span className="text-xs font-medium uppercase tracking-wide opacity-70">Next</span>
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold">{next.name}</span>
-                <span className="text-xs opacity-80">
-                  {formatDay(next.date)} · {daysUntil(next.date) === 0 ? 'today' : daysUntil(next.date) === 1 ? 'tomorrow' : `in ${daysUntil(next.date)} days`}
-                </span>
-              </div>
-            ) : null}
-
             <ul className="mt-3 px-2 pb-2">
-              {holidays.map((h) => {
-                const day = h.date.slice(0, 10);
-                const past = day < today;
-                const d = new Date(`${day}T00:00:00Z`);
-                return (
-                  <li key={h.id} className={`group flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-surface ${past ? 'opacity-55' : ''}`}>
-                    <span
-                      aria-hidden
-                      className={`flex w-11 shrink-0 flex-col items-center rounded-md border py-1 leading-none ${next?.id === h.id ? 'border-primary bg-primary text-on-primary' : 'border-border bg-canvas'}`}
-                    >
-                      <span className={`text-[10px] font-medium uppercase ${next?.id === h.id ? 'opacity-80' : 'text-muted'}`}>
-                        {d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' })}
-                      </span>
-                      <span className="mt-0.5 text-[15px] font-semibold tabular-nums">{d.getUTCDate()}</span>
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{h.name}</span>
-                      <span className="block text-xs text-muted">
-                        {d.toLocaleString('en-GB', { weekday: 'long', timeZone: 'UTC' })}
-                        {past ? ' · passed' : ''}
-                      </span>
-                    </span>
-                    {h.location !== 'IN' ? <Chip tone="muted">{h.location}</Chip> : null}
-                    {holidaysManage ? <RemoveHoliday id={h.id} name={h.name} /> : null}
-                  </li>
-                );
-              })}
+              {upcoming.map((h) => (
+                <HolidayRow key={h.id} h={h} isNext={next?.id === h.id} canRemove={holidaysManage} />
+              ))}
               {holidays.length === 0 ? (
                 <li>
                   <EmptyState title={`No holidays for ${year} yet`} hint="Add them one by one below, or paste the whole list from HR." className="py-6" />
                 </li>
+              ) : upcoming.length === 0 ? (
+                <li className="px-3 py-2 text-sm text-muted">No more holidays this year.</li>
               ) : null}
             </ul>
+            {past.length ? (
+              <details className="group mx-5 mb-4 rounded-lg border border-border">
+                <summary className="cursor-pointer list-none px-3 py-2 text-[13px] font-medium text-muted hover:text-body">
+                  <span aria-hidden className="mr-1 inline-block transition-transform group-open:rotate-90">›</span>
+                  Past holidays ({past.length})
+                </summary>
+                <ul className="px-1 pb-2 text-[13px]">
+                  {past.map((h) => (
+                    <HolidayRow key={h.id} h={h} past canRemove={holidaysManage} />
+                  ))}
+                </ul>
+              </details>
+            ) : null}
             {holidaysManage ? (
               <div className="border-t border-border px-5 pt-1 pb-5">
                 <HolidayForm />

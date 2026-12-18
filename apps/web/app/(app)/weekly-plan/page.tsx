@@ -22,6 +22,7 @@ import { api } from '@/lib/api';
 import { PlanBoard } from './plan-board';
 import { CarryOver, type Opt } from './plan-controls';
 import { STATUS_LABEL as STATUS, flag, fmtDay, fmtShort } from './plan-format';
+import { ProgressRing } from '@/features/daily-log/progress-ring';
 
 const isDay = (s: string | undefined): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
 function Counts({ items }: { items: PlanItemView[] }) {
@@ -436,26 +437,24 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {[
-              [plan.items.length, plan.items.length === 1 ? 'priority' : 'priorities'],
-              [clients, clients === 1 ? 'client' : 'clients'],
-              [`${planned(plan)}/${plan.days.length}`, 'days planned'],
-            ].map(([n, l]) => (
-              <span key={String(l)} className="min-w-20 rounded-lg border border-border bg-surface px-3 py-1.5 text-center">
-                <span className="block text-[18px] font-semibold tabular-nums">{n}</span>
-                <span className="block text-[12px] text-muted">{l}</span>
-              </span>
-            ))}
-            <span className="flex items-center gap-2 pl-1" aria-label={`${pct}% done`}>
-              <span aria-hidden className="relative h-11 w-11 rounded-full" style={{ background: `conic-gradient(var(--color-success) ${pct * 3.6}deg, var(--color-surface-alt) 0deg)` }}>
-                <span className="absolute inset-[5px] rounded-full bg-canvas" />
-              </span>
-              <span>
-                <span className="block text-[18px] font-semibold tabular-nums">{pct}%</span>
-                <span className="block text-[12px] text-muted">done</span>
-              </span>
-            </span>
+          <div className="flex items-center gap-4">
+            <ProgressRing value={pct} size={72} stroke={8} barClassName="text-success" label={`${done} of ${plan.items.length} priorities done`}>
+              <span className="text-[16px] font-semibold tabular-nums">{pct}%</span>
+            </ProgressRing>
+            <div>
+              <p className="text-[16px] font-semibold">
+                {plan.items.length
+                  ? `${done} of ${plan.items.length} ${plan.items.length === 1 ? 'priority' : 'priorities'} done`
+                  : past
+                    ? 'Nothing was planned this week.'
+                    : 'Your week is empty. Add your first priority.'}
+              </p>
+              {plan.items.length ? (
+                <p className="text-[13px] text-muted">
+                  {clients} {clients === 1 ? 'client' : 'clients'} · {planned(plan)} of {plan.days.length} days planned
+                </p>
+              ) : null}
+            </div>
           </div>
         </div>
 
@@ -473,7 +472,7 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
             'This week is over. You can look at it, but not change it.'
           ) : (
             <>
-              Use <b className="text-body">+ Add</b> under a day to plan work for it. <b className="text-body">Drag</b> a card to move it to another day, or click it to change it.
+              Use <b className="text-body">Add priority</b>, or <b className="text-body">Add here</b> under a day. <b className="text-body">Drag</b> a card to move it to another day, or click it to change it.
             </>
           )}
         </p>

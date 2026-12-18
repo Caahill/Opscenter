@@ -1,6 +1,7 @@
 'use client';
 // Weekly Plan board (PRD 1.5 weekly plan, Loop parity): a column per working day plus "Any day this
-// week". "+ Add" under a day plans work for it; click a card to change it; drag a card to another day.
+// week". "Add priority" at the top is the main action; "Add here" under a day plans work straight into
+// it. Today has a strong border and past days are faded. Click a card to change it; drag it to move it.
 import type { PlanItemView } from '@opshub/shared';
 import { Button, Chip, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, NativeSelect, SearchSelect } from '@opshub/ui';
 import Link from 'next/link';
@@ -23,7 +24,7 @@ const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: '
 const dayMonth = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const at = (d: string) => new Date(`${d}T00:00:00.000Z`);
 
-type Editing = { mode: 'add'; day: string | null } | { mode: 'edit'; item: PlanItemView } | null;
+type Editing = { mode: 'add'; day: string | null; title?: string } | { mode: 'edit'; item: PlanItemView } | null;
 
 export function PlanBoard({
   weekOf,
@@ -54,6 +55,7 @@ export function PlanBoard({
 }) {
   const [editing, setEditing] = useState<Editing>(null);
   const [dragOver, setDragOver] = useState<string | null>(null);
+  const [quick, setQuick] = useState('');
   const { run, error } = useAction();
 
   const move = (id: string, day: string | null) => {
@@ -80,36 +82,71 @@ export function PlanBoard({
   const card = (it: PlanItemView) => (
     <PlanCard key={it.id} it={it} over={over} editable={editable} onOpen={() => setEditing({ mode: 'edit', item: it })} teams={teams} people={people} webTeam={webTeam} canAssign={canAssign} />
   );
+  // Today and later days get "Add here"; a past day of this week keeps a quiet "+ Add".
   const addButton = (day: string | null) =>
     editable ? (
-      <button
-        type="button"
-        onClick={() => setEditing({ mode: 'add', day })}
-        className="mt-1 flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-border py-2 text-[13px] font-medium text-muted hover:border-primary hover:text-body"
-      >
-        + Add
-      </button>
+      day === null || day >= today ? (
+        <button
+          type="button"
+          onClick={() => setEditing({ mode: 'add', day })}
+          className="mt-1 flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-primary/50 bg-canvas py-2 text-[13px] font-semibold text-primary hover:border-primary hover:bg-surface-alt"
+        >
+          + Add here
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setEditing({ mode: 'add', day })}
+          className="mt-1 flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-border py-2 text-[13px] font-medium text-muted hover:border-primary hover:text-body"
+        >
+          + Add
+        </button>
+      )
     ) : null;
   const anyDay = items.filter((i) => !i.day);
+  // "Add priority" puts it on today when today is in this week, otherwise on any day.
+  const quickDay = days.includes(today) ? today : null;
+  const startQuick = (e: FormEvent) => {
+    e.preventDefault();
+    setEditing({ mode: 'add', day: quickDay, title: quick.trim() });
+    setQuick('');
+  };
 
   return (
     <>
+      {editable ? (
+        <form onSubmit={startQuick} aria-label="Quick add" className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface-alt p-2">
+          <Input
+            aria-label="New priority"
+            maxLength={300}
+            placeholder="What is your next priority? e.g. 20 backlinks for the blog pages"
+            value={quick}
+            onChange={(e) => setQuick(e.target.value)}
+            className="min-w-56 flex-1 bg-canvas"
+          />
+          <Button type="submit" size="lg">
+            + Add priority
+          </Button>
+        </form>
+      ) : null}
       {error ? <p className="mb-3 text-[14px] text-error">{error}</p> : null}
       <section aria-label="Your week" className="grid gap-3 md:grid-cols-3 xl:grid-cols-[repeat(var(--cols),minmax(0,1fr))]" style={{ ['--cols' as string]: days.length }}>
         {days.map((d) => {
           const list = items.filter((i) => i.day === d);
           const isToday = d === today;
+          const isPast = d < today;
           return (
             <div
               key={d}
               data-testid="plan-day"
               aria-label={`${weekday.format(at(d))} ${dayMonth.format(at(d))}`}
-              className={`flex min-h-64 flex-col gap-2 rounded-xl border p-2 transition-colors ${isToday ? 'border-primary border-t-[3px]' : 'border-border'} ${dragOver === d ? 'bg-surface-alt' : 'bg-surface'}`}
+              aria-current={isToday ? 'date' : undefined}
+              className={`flex min-h-64 flex-col gap-2 rounded-xl p-2 transition-colors ${isToday ? 'border-2 border-primary shadow-card' : 'border border-border'} ${isPast ? 'opacity-60' : ''} ${dragOver === d ? 'bg-surface-alt' : 'bg-surface'}`}
               {...dropProps(d, d)}
             >
               <div className="flex items-start justify-between border-b border-border px-1 pb-2">
                 <div>
-                  <p className="font-mono text-[11px] font-medium tracking-wide text-muted uppercase">{isToday ? 'Today' : weekday.format(at(d))}</p>
+                  <p className={`font-mono text-[11px] font-medium tracking-wide uppercase ${isToday ? 'text-primary' : 'text-muted'}`}>{isToday ? 'Today' : weekday.format(at(d))}</p>
                   <p className="text-[22px] leading-tight font-semibold tabular-nums">
                     {at(d).getUTCDate()} <span className="text-[14px] font-normal text-muted">{dayMonth.format(at(d)).split(' ')[1]}</span>
                   </p>
@@ -118,7 +155,7 @@ export function PlanBoard({
                   <span className={`flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[12px] font-semibold ${isToday ? 'bg-primary text-on-primary' : 'border border-border text-muted'}`}>{list.length}</span>
                 ) : null}
               </div>
-              {list.length ? <ul className="flex flex-col gap-2">{list.map(card)}</ul> : <p className="flex flex-1 items-center justify-center py-6 text-[13px] text-muted">Free day</p>}
+              {list.length ? <ul className="flex flex-col gap-2">{list.map(card)}</ul> : <p className="flex flex-1 items-center justify-center py-6 text-[13px] text-muted">{isPast ? 'Nothing planned' : 'Free day'}</p>}
               {addButton(d)}
             </div>
           );
@@ -127,13 +164,21 @@ export function PlanBoard({
 
       <section
         aria-label="Any day this week"
-        className={`mt-4 rounded-xl border border-dashed p-3 transition-colors ${dragOver === 'any' ? 'border-primary bg-surface-alt' : 'border-border'}`}
+        className={`mt-4 rounded-xl border p-3 transition-colors ${dragOver === 'any' ? 'border-dashed border-primary bg-surface-alt' : 'border-border bg-surface'}`}
         {...dropProps('any', null)}
       >
-        <p className="mb-2 text-[14px] font-semibold">
+        <p className="text-[14px] font-semibold">
           Any day this week <span className="font-normal text-muted">· due {weekday.format(at(lastDay))} {dayMonth.format(at(lastDay))}</span>
         </p>
-        {anyDay.length ? <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{anyDay.map(card)}</ul> : <p className="text-[13px] text-muted">Priorities without a day show here.</p>}
+        <p className="mb-2 text-[13px] text-muted">For work with no fixed day. Do it any time before the week ends.</p>
+        {anyDay.length ? (
+          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{anyDay.map(card)}</ul>
+        ) : (
+          <p className="flex items-center gap-2 rounded-lg bg-surface-alt px-3 py-2 text-[13px] text-muted">
+            <Icon name="calendar" size={16} />
+            Nothing here yet.{editable ? ' Drag a card here, or add one below.' : ''}
+          </p>
+        )}
         <div className="mt-2 max-w-60">{addButton(null)}</div>
       </section>
 
@@ -221,7 +266,7 @@ function PlanCard({
 function PlanItemDialog({ editing, weekOf, days, projects, onClose }: { editing: NonNullable<Editing>; weekOf: string; days: string[]; projects: ProjectOpt[]; onClose: () => void }) {
   const item = editing.mode === 'edit' ? editing.item : null;
   const { run, busy, error, setError } = useAction();
-  const [title, setTitle] = useState(item?.title ?? '');
+  const [title, setTitle] = useState(item?.title ?? (editing.mode === 'add' ? (editing.title ?? '') : ''));
   const [client, setClient] = useState(item ? (item.projectId ?? NONE) : '');
   const [day, setDay] = useState<string | null>(item ? item.day : editing.mode === 'add' ? editing.day : null);
   const [status, setStatus] = useState<Status>(item && STATUS.some(([s]) => s === item.statusType) ? (item.statusType as Status) : 'NOT_STARTED');

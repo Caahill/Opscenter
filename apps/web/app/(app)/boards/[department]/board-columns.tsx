@@ -1,10 +1,21 @@
 'use client';
-import type { BoardView, ProjectView } from '@opshub/shared';
+import { STATUS_LABELS, type BoardView, type ProjectView, type StatusType } from '@opshub/shared';
 import Link from 'next/link';
 import { useState } from 'react';
 import { HealthChip, StatusChip } from '@/components/chips';
 import { useStageMove } from '@/features/projects/stage-move';
 import { siteLabel } from '@/lib/format';
+import { ScrollRow } from './scroll-row';
+
+/** Column dot by the stage's status type. */
+const DOT: Record<StatusType, string> = {
+  NOT_STARTED: 'bg-muted',
+  ACTIVE: 'bg-link',
+  WAITING_ON_CLIENT: 'bg-warning',
+  ON_HOLD: 'bg-warning',
+  DONE: 'bg-success',
+  STOPPED: 'bg-error',
+};
 
 function ProjectCard({ p, canMove, onDragStart }: { p: ProjectView; canMove: boolean; onDragStart: () => void }) {
   // PRD 1.1 Phases: cards lead with the client's website; the card opens the client's phase dashboard.
@@ -52,7 +63,7 @@ export function BoardColumns({ board, canMove }: { board: BoardView; canMove: bo
     <>
       {dialogs}
       {error ? <p className="mb-3 text-[14px] text-error">{error}</p> : null}
-      <div className="flex gap-3 overflow-x-auto pb-4">
+      <ScrollRow className="gap-3 pb-4" note="More steps to the right">
         {board.columns.map((c) => (
           <section
             key={c.stageId}
@@ -72,22 +83,30 @@ export function BoardColumns({ board, canMove }: { board: BoardView; canMove: bo
               const card = board.columns.flatMap((col) => col.projects).find((p) => p.id === id);
               if (id && card && card.stageId !== c.stageId) void move(id, { stageId: c.stageId, name: c.stageName, statusType: c.statusType });
             }}
-            className={`flex w-64 shrink-0 flex-col rounded-xl border p-2 ${over === c.stageId ? 'border-accent bg-pale-purple' : 'border-border bg-surface-alt'}`}
+            className={`flex min-h-96 w-64 shrink-0 flex-col rounded-xl border p-2 ${over === c.stageId ? 'border-accent bg-pale-purple' : 'border-border bg-surface-alt'}`}
           >
             <header className="mb-2 flex items-center justify-between px-1">
-              <h2 className="text-[14px] font-semibold">{c.stageName}</h2>
+              <h2 className="flex min-w-0 items-center gap-2 text-[14px] font-semibold">
+                <i aria-hidden title={STATUS_LABELS[c.statusType]} className={`h-2 w-2 shrink-0 rounded-full ${DOT[c.statusType] ?? 'bg-muted'}`} />
+                <span className="truncate">{c.stageName}</span>
+              </h2>
               <span className="font-mono text-[12px] text-muted">{c.projects.length}</span>
             </header>
             {c.phase === 'CYCLE' ? <p className="mb-2 px-1 font-mono text-[11px] uppercase text-muted">Monthly cycle</p> : null}
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-1 flex-col gap-2">
               {c.projects.map((p) => (
                 <ProjectCard key={p.id} p={p} canMove={canMove} onDragStart={() => setDragging(p.id)} />
               ))}
-              {c.statusType === 'STOPPED' && c.projects.length === 0 ? <p className="px-1 text-[13px] text-muted">Tick Closed to see stopped clients.</p> : null}
+              {c.projects.length === 0 ? (
+                <div className="flex flex-1 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border px-3 py-6 text-center text-[13px] text-muted">
+                  No projects
+                  {c.statusType === 'STOPPED' ? <span className="text-[12px]">Turn on Show closed to see stopped clients.</span> : null}
+                </div>
+              ) : null}
             </div>
           </section>
         ))}
-      </div>
+      </ScrollRow>
     </>
   );
 }

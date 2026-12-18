@@ -28,10 +28,11 @@ const TABS: Array<{ id: MyTab; label: string }> = [
   { id: 'done', label: 'Done' },
 ];
 type Filter = 'all' | 'overdue' | 'soon' | 'progress' | 'waiting';
-const FILTERS: Array<{ id: Filter; label: string }> = [
+/** Dots match the card edges in task-card.tsx: red overdue, orange due soon. */
+const FILTERS: Array<{ id: Filter; label: string; dot?: string }> = [
   { id: 'all', label: 'All' },
-  { id: 'overdue', label: 'Overdue' },
-  { id: 'soon', label: 'Due soon' },
+  { id: 'overdue', label: 'Overdue', dot: 'bg-error' },
+  { id: 'soon', label: 'Due soon', dot: 'bg-warning' },
   { id: 'progress', label: 'In progress' },
   { id: 'waiting', label: 'Waiting' },
 ];
@@ -47,11 +48,6 @@ function matches(t: TaskView, f: Filter, today: string): boolean {
 
 /** "SEO" -> "SEO team"; "Web team" stays as it is. */
 const teamLabel = (name: string) => (/team$/i.test(name.trim()) ? name : `${name} team`);
-
-function greeting(timeZone: string): string {
-  const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone }).format(new Date()));
-  return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-}
 
 export default async function MyTasksPage({ searchParams }: { searchParams: Promise<{ tab?: string; filter?: string }> }) {
   const q = await searchParams;
@@ -82,46 +78,45 @@ export default async function MyTasksPage({ searchParams }: { searchParams: Prom
   const todays = alerts.items.filter((n) => todayIn(me.timezone, new Date(n.createdAt)) === today).slice(0, 6);
   const dateLine = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: me.timezone }).format(new Date());
   const tabHref = (id: MyTab) => (id === 'todo' ? '/my-tasks' : `/my-tasks?tab=${id}`);
-  const tabCount: Partial<Record<MyTab, number>> = { todo: summary.todo, queue: summary.queue, assigned: summary.assigned };
+  // Counts come from the task summary already loaded above; Done is counted only when it is the open tab.
+  const tabCount: Partial<Record<MyTab, number>> = { todo: summary.todo, queue: summary.queue, assigned: summary.assigned, ...(tab === 'done' ? { done: tasks.length } : {}) };
 
   return (
     <>
-      <section className="mb-6 rounded-2xl bg-primary px-6 py-6 text-on-primary" aria-label="Your day">
+      <section className="mb-6 rounded-2xl border border-border bg-surface-alt px-6 py-5" aria-label="Your day">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
-            <p className="text-[14px] opacity-80">
+            <h1 className="text-[24px] font-semibold leading-tight">My tasks</h1>
+            <p className="mt-1 text-[14px] text-muted">
               {dateLine}
               {me.teamName ? ` · ${me.teamName}` : ''}
             </p>
-            <h1 className="mt-1 text-[28px] font-semibold leading-tight">
-              {greeting(me.timezone)}, {me.name.split(' ')[0]}
-            </h1>
           </div>
           <dl className="flex flex-wrap gap-8">
             {canLog && misTarget ? (
               <div className="min-w-48">
-                <dt className="text-[13px] opacity-80">Today&apos;s MIS</dt>
+                <dt className="text-[13px] text-muted">Today&apos;s MIS</dt>
                 <dd className="text-[28px] font-semibold tabular-nums">
                   {hrs(misMin)}{' '}
-                  <span className="text-[14px] font-normal opacity-80">
+                  <span className="text-[14px] font-normal text-muted">
                     / {hrs(misTarget)}
                     {misLeft ? ` · ${hrs(misLeft)} left` : ' · done'}
                   </span>
                 </dd>
-                <Progress value={(misMin / misTarget) * 100} className="mt-1 bg-white/20" barClassName="bg-white" />
+                <Progress value={(misMin / misTarget) * 100} className="mt-1 bg-canvas" />
               </div>
             ) : null}
             <div>
-              <dt className="text-[13px] opacity-80">Overdue</dt>
+              <dt className="text-[13px] text-muted">Overdue</dt>
               <dd className={`text-[28px] font-semibold tabular-nums ${summary.overdue ? 'text-error' : ''}`}>{summary.overdue}</dd>
             </div>
             <div>
-              <dt className="text-[13px] opacity-80">Due this week</dt>
+              <dt className="text-[13px] text-muted">Due this week</dt>
               <dd className="text-[28px] font-semibold tabular-nums">{summary.dueThisWeek}</dd>
             </div>
             <div>
-              <dt className="text-[13px] opacity-80">Team queue</dt>
-              <dd className="text-[28px] font-semibold tabular-nums">{summary.queue}</dd>
+              <dt className="text-[13px] text-muted">Team queue</dt>
+              <dd className={`text-[28px] font-semibold tabular-nums ${summary.queue ? 'text-link' : ''}`}>{summary.queue}</dd>
             </div>
           </dl>
           {canAssign ? <AssignTaskDialog people={people} teams={teamOptions} projects={projects} meId={me.id} meName={me.name} /> : null}
@@ -147,7 +142,9 @@ export default async function MyTasksPage({ searchParams }: { searchParams: Prom
               <Link key={t.id} href={tabHref(t.id)} aria-current={tab === t.id ? 'page' : undefined}
                 className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-[14px] ${tab === t.id ? 'bg-canvas font-semibold shadow-sm' : 'text-muted hover:text-ink'}`}>
                 {t.label}
-                {tabCount[t.id] ? <span className={`rounded-full px-1.5 text-[12px] ${t.id === 'queue' ? 'bg-error text-on-primary' : 'bg-surface text-muted'}`}>{tabCount[t.id]}</span> : null}
+                {tabCount[t.id] !== undefined ? (
+                  <span className={`rounded-full px-1.5 text-[12px] tabular-nums ${t.id === 'queue' && tabCount[t.id] ? 'bg-link text-on-primary' : 'bg-surface text-muted'}`}>{tabCount[t.id]}</span>
+                ) : null}
               </Link>
             ))}
           </nav>
@@ -157,7 +154,10 @@ export default async function MyTasksPage({ searchParams }: { searchParams: Prom
               {FILTERS.map((f) => (
                 <Link key={f.id} href={f.id === 'all' ? '/my-tasks' : `/my-tasks?filter=${f.id}`} aria-current={filter === f.id ? 'true' : undefined}
                   className={`rounded-full border px-3 py-1 text-[14px] ${filter === f.id ? 'border-primary bg-primary text-on-primary' : 'border-border hover:border-border-strong'}`}>
-                  {f.label} <span className="opacity-70">{counts[f.id]}</span>
+                  <span className="inline-flex items-center gap-1.5">
+                    {f.dot ? <i aria-hidden className={`h-2 w-2 rounded-full ${f.dot}`} /> : null}
+                    {f.label} <span className="opacity-70">{counts[f.id]}</span>
+                  </span>
                 </Link>
               ))}
             </div>

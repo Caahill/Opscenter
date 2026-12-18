@@ -474,4 +474,9 @@ export interface MyNudgesView {
   stuck: Array<{ id: string; title: string; assigneeName: string; dueDate: string; daysLate: number }>;
   /** Team queues with tasks nobody took for over a day: your team, or every team for Admin. */
   staleQueues: Array<{ teamName: string; count: number; mine: boolean }>;
+  /**
+   * Content request day (the 5th and 25th, or the next working day): SEO and Advanced SEO teams are
+   * asked what they need ('ask'); the Content team reviews what came in ('review'). Null on other days.
+   */
+  contentDay: { role: 'ask' | 'review'; requests: number } | null;
 }

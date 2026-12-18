@@ -1,9 +1,11 @@
 'use client';
 // "Log your work" (PRD 1.5 daily log, Loop parity): one line per piece of work with the time it took.
-// Used on the Daily Log page and in the "Add this to your MIS?" pop-up on My tasks.
+// Used on the Daily Log page and in the "Add this to your MIS?" pop-up on My tasks. Each question is
+// numbered so people know what to fill next; client, work and time stand out. Quick time buttons set
+// the time in one click.
 import type { MisOptionsView } from '@opshub/shared';
 import { Button, Input, NativeSelect, SearchSelect } from '@opshub/ui';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { IconLabel as Label } from '@/components/icon-label';
 import { Icon, type IconName } from '@/components/icons';
 import { send, useAction } from '@/lib/client';
@@ -29,6 +31,12 @@ interface SaveResult {
 
 const HOURS = Array.from({ length: 9 }, (_, i) => i);
 const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5);
+/** The main questions (client, work, time) get a soft tint so they stand out. */
+const KEY = 'rounded-lg border border-primary/30 bg-primary/5 p-3';
+/** Same box without the tint, so fields in a row line up. */
+const PLAIN = 'rounded-lg border border-transparent p-3';
+/** One click time: 15m, 30m, 1h, 2h, 4h. */
+const QUICK = [15, 30, 60, 120, 240];
 const STATUS: Array<{ id: LogStatus; label: string; hint: string; icon?: IconName }> = [
   { id: 'ACTIVE', label: 'In progress', hint: 'Worked on it, not finished', icon: 'progress' },
   { id: 'DONE', label: 'Done', hint: 'Finished', icon: 'check' },
@@ -111,20 +119,29 @@ export function LogWorkForm({
   }
 
   const id = (s: string) => `log-${defaults.taskId ?? 'new'}-${s}`;
+  // Question numbers follow the fields shown (no client question in the pop-up).
+  const n = (() => {
+    const order = ['date', ...(lockTask ? [] : ['project']), 'title', 'activity', 'product', 'time', 'qty', 'status', 'notes'];
+    return (k: string) => order.indexOf(k) + 1;
+  })();
   return (
     <form onSubmit={save} className="grid gap-5" aria-label="Log your work" noValidate>
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]">
-        <div className="grid content-start gap-2">
-          <Label icon="calendar" htmlFor={id('date')} required>
-            Date
-          </Label>
+        <div className={`grid content-start gap-2 ${PLAIN}`}>
+          <Step n={n('date')}>
+            <Label icon="calendar" htmlFor={id('date')} required>
+              Date
+            </Label>
+          </Step>
           <Input id={id('date')} type="date" max={today} required value={form.date} onChange={(e) => set({ date: e.target.value })} />
         </div>
         {lockTask ? null : (
-          <div className="grid content-start gap-2">
-            <Label icon="folder" htmlFor={id('project')} required={todo}>
-              Client / project
-            </Label>
+          <div className={`grid content-start gap-2 ${KEY}`}>
+            <Step n={n('project')} main>
+              <Label icon="folder" htmlFor={id('project')} required={todo}>
+                Client / project
+              </Label>
+            </Step>
             <SearchSelect
               id={id('project')}
               options={pickerOptions}
@@ -136,19 +153,23 @@ export function LogWorkForm({
             />
           </div>
         )}
-        <div className={`grid content-start gap-2 ${lockTask ? 'md:col-span-2' : ''}`}>
-          <Label icon="list" htmlFor={id('title')} required>
-            What did you work on?
-          </Label>
+        <div className={`grid content-start gap-2 ${KEY} ${lockTask ? 'md:col-span-2' : ''}`}>
+          <Step n={n('title')} main>
+            <Label icon="list" htmlFor={id('title')} required>
+              What did you work on?
+            </Label>
+          </Step>
           <Input id={id('title')} required maxLength={300} placeholder="e.g. On-page fixes for 5 pages" value={form.title} onChange={(e) => set({ title: e.target.value })} readOnly={lockTask} />
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="grid content-start gap-2">
-          <Label icon="tag" htmlFor={id('activity')} required>
-            Activity
-          </Label>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.8fr)_minmax(0,0.7fr)]">
+        <div className={`grid content-start gap-2 ${PLAIN}`}>
+          <Step n={n('activity')}>
+            <Label icon="tag" htmlFor={id('activity')} required>
+              Activity
+            </Label>
+          </Step>
           <NativeSelect id={id('activity')} required value={form.activityId} onChange={(e) => set({ activityId: e.target.value })}>
             <option value="">Choose...</option>
             {options.activities.map((a) => (
@@ -158,10 +179,12 @@ export function LogWorkForm({
             ))}
           </NativeSelect>
         </div>
-        <div className="grid content-start gap-2">
-          <Label icon="box" htmlFor={id('product')} required>
-            Product
-          </Label>
+        <div className={`grid content-start gap-2 ${PLAIN}`}>
+          <Step n={n('product')}>
+            <Label icon="box" htmlFor={id('product')} required>
+              Product
+            </Label>
+          </Step>
           <NativeSelect id={id('product')} required value={form.productId} onChange={(e) => set({ productId: e.target.value })}>
             <option value="">Choose...</option>
             {options.products.map((p) => (
@@ -171,10 +194,31 @@ export function LogWorkForm({
             ))}
           </NativeSelect>
         </div>
-        <div className="grid content-start gap-2">
-          <Label icon="clock" htmlFor={id('hours')} required={!todo}>
-            Time spent
-          </Label>
+        <div className={`grid content-start gap-2 ${KEY}`}>
+          <Step n={n('time')} main>
+            <Label icon="clock" htmlFor={id('hours')} required={!todo}>
+              Time spent
+            </Label>
+          </Step>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick time">
+            {QUICK.map((q) => {
+              const on = minutes === q;
+              return (
+                <button
+                  key={q}
+                  type="button"
+                  disabled={todo}
+                  aria-pressed={on}
+                  onClick={() => set({ h: String(Math.floor(q / 60)), m: String(q % 60) })}
+                  className={`rounded-full border px-3 py-1 text-[13px] font-semibold tabular-nums transition-colors disabled:opacity-50 ${
+                    on ? 'border-primary bg-primary text-on-primary' : 'border-border bg-canvas hover:border-primary hover:bg-surface-alt'
+                  }`}
+                >
+                  {hrs(q)}
+                </button>
+              );
+            })}
+          </div>
           <div className="grid grid-cols-2 gap-2">
             <NativeSelect id={id('hours')} aria-label="Hours" value={form.h} disabled={todo} onChange={(e) => set({ h: e.target.value })}>
               <option value="">Hours</option>
@@ -194,10 +238,12 @@ export function LogWorkForm({
             </NativeSelect>
           </div>
         </div>
-        <div className="grid content-start gap-2">
-          <Label icon="hash" htmlFor={id('qty')}>
-            No. of activities
-          </Label>
+        <div className={`grid content-start gap-2 ${PLAIN}`}>
+          <Step n={n('qty')}>
+            <Label icon="hash" htmlFor={id('qty')}>
+              No. of activities
+            </Label>
+          </Step>
           <Input id={id('qty')} type="number" min={1} max={999} value={form.qty} onChange={(e) => set({ qty: e.target.value })} />
         </div>
       </div>
@@ -205,7 +251,9 @@ export function LogWorkForm({
       <div className="grid gap-4 md:grid-cols-2">
         <fieldset className="grid content-start gap-2">
           <legend className="mb-2">
-            <Label icon="check">Status</Label>
+            <Step n={n('status')}>
+              <Label icon="check">Status</Label>
+            </Step>
           </legend>
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Status">
             {STATUS.map((s) => {
@@ -227,9 +275,11 @@ export function LogWorkForm({
           </div>
         </fieldset>
         <div className="grid content-start gap-2">
-          <Label icon="note" htmlFor={id('notes')} optional>
-            Notes
-          </Label>
+          <Step n={n('notes')}>
+            <Label icon="note" htmlFor={id('notes')} optional>
+              Notes
+            </Label>
+          </Step>
           <Input id={id('notes')} maxLength={2000} placeholder="Links, numbers, blockers..." value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
         </div>
       </div>
@@ -250,5 +300,23 @@ export function LogWorkForm({
         </Button>
       </div>
     </form>
+  );
+}
+
+
+/** Question number before a label. The number is decoration; the label stays the field's name. */
+function Step({ n, main = false, children }: { n: number; main?: boolean; children: ReactNode }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span
+        aria-hidden
+        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold tabular-nums ${
+          main ? 'bg-primary text-on-primary' : 'border border-border bg-surface-alt text-muted'
+        }`}
+      >
+        {n}
+      </span>
+      {children}
+    </div>
   );
 }
