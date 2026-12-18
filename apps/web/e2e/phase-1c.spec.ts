@@ -2,7 +2,7 @@
 // SEO team members of its own and works in the next week with no office holiday; afterwards it closes its tasks and
 // deactivates them, so reruns on the e2e database start from the same picture.
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { SEED_HOLIDAYS } from '../../../packages/db/src/seed-data';
+import { SEED_HOLIDAYS } from '../../../packages/db/src/seed-holidays';
 import { apiAs, createClient, createProject, RUN, signIn } from './helpers';
 
 const HR = 'hr@dev.local';
