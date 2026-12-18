@@ -171,6 +171,10 @@ export interface ProjectView {
 
 export interface ProjectDetailView extends ProjectView {
   stages?: StageView[];
+  /** Client timeline, week by week (null until the PM sets a length). */
+  timeline?: import('./timeline').ProjectTimelineView | null;
+  timelineDays?: number | null;
+  timelinePlan?: Array<{ stageId: string; days: number }> | null;
   checklist?: ChecklistItemView[];
   tasks?: TaskView[];
   attachments?: AttachmentView[];

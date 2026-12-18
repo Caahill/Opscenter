@@ -305,6 +305,9 @@ model Project {
   statusType        StatusType  @default(NOT_STARTED)
   startDate         DateTime?
   endDate           DateTime?
+  /// Client timeline (PRD 1.1): days the PM planned, and [{stageId, days}] when set per stage.
+  timelineDays      Int?
+  timelinePlan      Json?
   renewalDate       DateTime?
   cycleDay          Int? // day of month the cycle starts
   health            Health      @default(ON_TRACK)

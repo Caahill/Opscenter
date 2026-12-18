@@ -15,6 +15,7 @@ import type {
   TaskComment,
 } from '@opshub/db';
 import { alt, defineDto, label, present, type Presentable } from '@opshub/policy';
+import { buildTimeline, type TimelinePlanInput } from '@opshub/shared';
 import type { CryptoService } from '../crypto/crypto.service';
 
 type Names = Map<string, string>;
@@ -300,6 +301,9 @@ export const presentProject = (p: ProjectRow, names: Names, counts?: ProjectCoun
 export const ProjectDetailDto = defineDto('Project', {
   ...ProjectDto.fields,
   stages: 'project.stages',
+  timeline: 'project.timeline',
+  timelineDays: 'project.timelineDays',
+  timelinePlan: 'project.timelinePlan',
   checklist: 'project.checklist',
   tasks: 'project.tasks',
   attachments: 'project.attachments',
@@ -318,6 +322,15 @@ export function presentProjectDetail(
     {
       ...projectData(p, names, counts),
       stages: parts.stages.map(presentStage),
+      timelineDays: p.timelineDays,
+      timelinePlan: (p.timelinePlan as TimelinePlanInput | null) ?? null,
+      timeline: buildTimeline({
+        days: p.timelineDays,
+        plan: (p.timelinePlan as TimelinePlanInput | null) ?? null,
+        start: p.startDate ?? p.createdAt,
+        stages: parts.stages,
+        currentStageId: p.stageId,
+      }),
       checklist: parts.checklist.map(presentChecklistItem),
       tasks: parts.tasks,
       attachments: parts.attachments,

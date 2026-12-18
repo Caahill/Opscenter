@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { CONTACT_ROLES, CLIENT_STATUSES, DEPARTMENTS, PRIORITIES, PROJECT_TYPES, STATUS_TYPES, STOP_REASONS, TASK_TYPES } from './enums';
 import { ChecklistTemplate, MARKETS, TaskTemplates } from './templates';
+import { TimelinePlanInput } from './timeline';
 
 const id = z.string().min(1).max(64);
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -101,6 +102,10 @@ export const UpdateProjectInput = z
     billingCycle: optionalText(40),
     /** PRD OQ10: Team Members may email this client from a shared mailbox. Off by default. */
     memberSendEnabled: z.boolean(),
+    /** Client timeline: how many days the project should take (10, 20, 30, 60 or any). */
+    timelineDays: z.number().int().min(1).max(365).nullable(),
+    /** Days per stage, when the PM sets them; null goes back to spreading the length. */
+    timelinePlan: TimelinePlanInput.nullable(),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });

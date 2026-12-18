@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { extname } from 'node:path';
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@opshub/db';
 import { scopesFor, type Scope } from '@opshub/policy';
 import type { CreateProjectInput, HandoffInput, ListProjectsQuery, MoveStageInput, StopProjectInput, UpdateProjectInput } from '@opshub/shared';
 import { ActivityService } from '../common/activity.service';
@@ -114,9 +115,20 @@ export class ProjectsService {
       throw Errors.validation('holdReason: required when putting a project on hold');
     }
     if (input.teamId) await this.assertTeam(input.teamId);
+    if (input.timelinePlan) {
+      const ids = new Set((await this.prisma.stage.findMany({ where: { pipelineId: p.pipelineId }, select: { id: true } })).map((s) => s.id));
+      if (input.timelinePlan.some((t) => !ids.has(t.stageId))) throw Errors.validation('timelinePlan: a stage is not in this project pipeline');
+    }
+    const { timelinePlan: _plan, ...fields } = input;
+    const timelineData =
+      input.timelinePlan === undefined
+        ? {}
+        : input.timelinePlan === null
+          ? { timelinePlan: Prisma.DbNull }
+          : { timelinePlan: input.timelinePlan, timelineDays: input.timelinePlan.reduce((n, t) => n + t.days, 0) || null };
 
     const changed: Record<string, { from: unknown; to: unknown }> = {};
-    for (const key of ['statusType', 'teamId', 'pmId', 'health', 'holdReason', 'endDate', 'renewalDate', 'cycleDay', 'packageId', 'memberSendEnabled'] as const) {
+    for (const key of ['statusType', 'teamId', 'pmId', 'health', 'holdReason', 'endDate', 'renewalDate', 'cycleDay', 'packageId', 'memberSendEnabled', 'timelineDays'] as const) {
       const next = input[key];
       if (next !== undefined && String(next) !== String(p[key])) changed[key] = { from: p[key], to: next };
     }
@@ -128,7 +140,8 @@ export class ProjectsService {
       await tx.project.update({
         where: { id },
         data: {
-          ...input,
+          ...fields,
+          ...timelineData,
           holdReason: input.statusType && input.statusType !== 'ON_HOLD' ? null : input.holdReason,
           ...(statusMove ? { stageId: statusMove.to.id, stageEnteredAt: new Date() } : {}),
         },
