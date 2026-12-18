@@ -38,7 +38,7 @@ const clickupCsv = () =>
   Buffer.from(
     [
       'Folder,List,Task ID,Task Name,Subtask of,Status,Assignees,Created,Description,Comments,Archived',
-      `Development,Web Development,imp${RUN},beta-example${RUN}.com,,in progress/ development,Nobody Example,2026-03-03 10:00:00.000000,,,no`,
+      `Development,Web Development,imp${RUN},beta-example${RUN}.com,,in progress/ development,Zorro${RUN} Example,2026-03-03 10:00:00.000000,,,no`,
     ].join('\n'),
   );
 
@@ -88,7 +88,7 @@ describe('Admin > Import', () => {
     expect(pat.check).toMatch(/guessed/);
     expect(staff.find((s) => s.name === 'Manoj Member')).toMatchObject({ status: 'EXISTS', check: null });
 
-    expect(p.files[1]!.clickup).toMatchObject({ clients: 1, projects: 1, tasks: 1, gaps: 0, canWrite: false, unmatchedAssignees: ['Nobody Example'] });
+    expect(p.files[1]!.clickup).toMatchObject({ clients: 1, projects: 1, tasks: 1, gaps: 0, canWrite: false, unmatchedAssignees: [`Zorro${RUN} Example`] });
     // Demo Co exists; the ClickUp client comes first; Nowhere is not found.
     expect(p.files[2]!.content).toMatchObject({ month: MONTH, dryRun: true, toAdd: 2, unmatchedClients: ['Nowhere Example Ltd'] });
     expect(await ctx.prisma.contentItem.count({ where: { month: MONTH } })).toBe(0);
