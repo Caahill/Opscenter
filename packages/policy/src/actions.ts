@@ -74,6 +74,8 @@ export const ACTIONS = [
   // Content Tracker (PRD 1.5, from Loop): monthly blog and page requests from SEO and Advanced SEO to the
   // Content team. SEO teams by role; anyone else only when Admin gives it to them (EXTRA_ACCESS).
   'content.tracker',
+  /** One-time import of Loop's Content Tracker Excel (Admin only, via ALL). */
+  'content.import',
   // Social Media Tracker (PRD 1.5): posts through plan, client approval, design, review and posting.
   // Admin, PMs on their own clients, the Social Media team, and people Admin gives it to (EXTRA_ACCESS).
   'social.tracker',

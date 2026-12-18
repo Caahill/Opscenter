@@ -85,6 +85,32 @@ export type ContentStepInput = z.infer<typeof ContentStepInput>;
 export const CopyContentMonthInput = z.object({ from: month, to: month });
 export type CopyContentMonthInput = z.infer<typeof CopyContentMonthInput>;
 
+/** Loop Content Tracker import (Admin): the month the rows belong to, and whether to only preview. */
+export const ContentImportInput = z.object({
+  /** Optional: taken from the file (Loop writes the month in it) when left out. */
+  month: month.optional(),
+  dryRun: z.enum(['true', 'false']).transform((v) => v === 'true'),
+});
+export type ContentImportInput = z.infer<typeof ContentImportInput>;
+
+export interface ContentImportView {
+  month: string;
+  dryRun: boolean;
+  /** Rows read from the file (a blog asked for twice counts as two). */
+  rows: number;
+  /** Rows saved (0 on a preview). */
+  created: number;
+  /** Rows already in Ops Hub for that month, so not added again. */
+  skipped: number;
+  bySection: Array<{ section: ContentSection; rows: number }>;
+  /** Client names in the file with no Ops Hub client: those rows are left out. */
+  unmatchedClients: string[];
+  /** Writer or Asked by names with no active Ops Hub person: the row is kept, the name left empty. */
+  unmatchedPeople: string[];
+  /** Rows that could not be read, with the reason. */
+  problems: string[];
+}
+
 export interface ContentItemView {
   id: string;
   month: string;

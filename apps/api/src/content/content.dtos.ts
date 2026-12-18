@@ -34,3 +34,15 @@ export const ContentMonthDto = defineDto('ContentMonth', {
 });
 
 export const ContentCopyDto = defineDto('ContentCopy', { copied: 'contentCopy.copied', month: 'contentCopy.month' });
+
+export const ContentImportDto = defineDto('ContentImport', {
+  month: 'contentImport.month',
+  dryRun: 'contentImport.dryRun',
+  rows: 'contentImport.rows',
+  created: 'contentImport.created',
+  skipped: 'contentImport.skipped',
+  bySection: 'contentImport.bySection',
+  unmatchedClients: 'contentImport.unmatchedClients',
+  unmatchedPeople: 'contentImport.unmatchedPeople',
+  problems: 'contentImport.problems',
+});
