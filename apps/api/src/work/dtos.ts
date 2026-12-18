@@ -736,4 +736,5 @@ export const MyNudgesDto = defineDto('MyNudges', {
   openCount: 'myNudges.openCount',
   stuck: 'myNudges.stuck',
   staleQueues: 'myNudges.staleQueues',
+  contentDay: 'myNudges.contentDay',
 });

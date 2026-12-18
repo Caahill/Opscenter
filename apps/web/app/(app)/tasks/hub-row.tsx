@@ -1,7 +1,7 @@
 'use client';
 // One task in the Tasks hub. Status always edits inline; owner, priority and due date edit inline
 // for people who may change them (the API checks again on every change).
-import { DEPARTMENT_LABELS, PRIORITIES, PRIORITY_LABELS, STATUS_LABELS, STATUS_TYPES, type Priority, type StatusType, type TaskView } from '@opshub/shared';
+import { DEPARTMENT_LABELS, dueLabel, PRIORITIES, PRIORITY_LABELS, STATUS_LABELS, STATUS_TYPES, type Priority, type StatusType, type TaskView } from '@opshub/shared';
 import { Input, NativeSelect } from '@opshub/ui';
 import Link from 'next/link';
 import { PriorityChip } from '@/components/chips';
@@ -22,6 +22,10 @@ export function HubRow({ task, timezone, fullEdit, people }: { task: TaskView; t
   const due = task.dueDate ? task.dueDate.slice(0, 10) : '';
   const closed = task.statusType === 'DONE' || task.statusType === 'STOPPED';
   const overdue = due !== '' && due < today && !closed;
+  // Left edge, as in the colour key on the page: red late, orange due soon, blue team queue, green done.
+  const soon = !overdue && dueLabel(task.dueDate, task.statusType, today)?.tone === 'soon';
+  const queued = !closed && !task.assigneeId && Boolean(task.teamId);
+  const edge = task.statusType === 'DONE' ? 'border-l-success' : overdue ? 'border-l-error' : soon ? 'border-l-warning' : queued ? 'border-l-link' : 'border-l-transparent';
   // The current owner stays in the list even when they are outside the viewer's assignable people.
   const owners = task.assigneeId && !people.some((p) => p.id === task.assigneeId) ? [{ id: task.assigneeId, name: task.assigneeName ?? 'Someone' }, ...people] : people;
   const extras = [
@@ -30,7 +34,7 @@ export function HubRow({ task, timezone, fullEdit, people }: { task: TaskView; t
   ].filter(Boolean);
 
   return (
-    <li className="px-4 py-2.5" data-testid="hub-task">
+    <li className={`border-l-4 px-4 py-2.5 ${edge}`} data-testid="hub-task">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="min-w-0 flex-1 basis-64">
           <Link href={`/tasks/${task.id}`} className="font-semibold hover:text-link">

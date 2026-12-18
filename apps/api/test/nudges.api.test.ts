@@ -2,6 +2,7 @@
 // 10 am / 2 pm / 6 pm reminders show. Own data only.
 import { addDays, dayDate, isWorkingDay, mondayOf, todayIn, ymd } from '@opshub/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { isContentRequestDay } from '../src/worklog/nudge.service';
 import { AS, RUN, startApp, type TestContext } from './helpers';
 
 let ctx: TestContext;
@@ -25,7 +26,28 @@ type Nudges = {
   openCount: number;
   stuck: Array<{ title: string; assigneeName: string; daysLate: number }>;
   staleQueues: Array<{ teamName: string; count: number; mine: boolean }>;
+  contentDay: { role: string; requests: number } | null;
 };
+
+describe('content request day (5th and 25th, Loop parity)', () => {
+  const weekend = (d: string) => !isWorkingDay(d);
+  it('is the 5th and the 25th on working days', () => {
+    expect(isContentRequestDay('2026-11-05', weekend)).toBe(true); // Thursday
+    expect(isContentRequestDay('2026-11-25', weekend)).toBe(true); // Wednesday
+    expect(isContentRequestDay('2026-11-06', weekend)).toBe(false);
+    expect(isContentRequestDay('2026-11-24', weekend)).toBe(false);
+  });
+  it('moves to the next working day when the day falls on a weekend or holiday', () => {
+    // 25 Oct 2026 is a Sunday: Monday 26 Oct takes its place.
+    expect(isContentRequestDay('2026-10-25', weekend)).toBe(false);
+    expect(isContentRequestDay('2026-10-26', weekend)).toBe(true);
+    expect(isContentRequestDay('2026-10-27', weekend)).toBe(false);
+    // 25 Dec 2026 is a Friday holiday: Monday 28 Dec takes its place.
+    const xmas = (d: string) => weekend(d) || d === '2026-12-25';
+    expect(isContentRequestDay('2026-12-25', xmas)).toBe(false);
+    expect(isContentRequestDay('2026-12-28', xmas)).toBe(true);
+  });
+});
 const nudges = async (who: string) => {
   const res = await ctx.http().get('/api/v1/me/nudges').set('Cookie', await as(who));
   expect(res.status, JSON.stringify(res.body)).toBe(200);
@@ -110,5 +132,12 @@ describe('PRD 1.5 reminders', () => {
     const n = await nudges(crew.ben);
     expect(n.onLeave).toBe(true);
     expect(n.todayGoal).toBe(0);
+  });
+
+  it('asks the SEO team on content request day and only then; others never', async () => {
+    const n = await nudges(crew.ana);
+    if (isContentRequestDay(today, (d) => !isWorkingDay(d))) expect(n.contentDay).toEqual({ role: 'ask', requests: expect.any(Number) });
+    else expect(n.contentDay).toBeNull();
+    expect((await nudges(AS.ACCOUNTS)).contentDay).toBeNull();
   });
 });

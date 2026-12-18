@@ -33,11 +33,11 @@ export function GettingStarted({ name, tips }: { name: string; tips: Tip[] }) {
   }
 
   return (
-    <Card className="mb-8 border-pale-purple bg-gradient-to-br from-canvas to-pale-purple/40" aria-labelledby="getting-started">
+    <Card className="mb-6 border-pale-purple bg-gradient-to-br from-canvas to-pale-purple/40 py-4" aria-labelledby="getting-started">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Label>Getting started</Label>
-          <h2 id="getting-started" className="mt-1 font-display text-[19px] font-[650] tracking-[-0.02em]">
+          <h2 id="getting-started" className="mt-1 font-display text-[16px] font-[650] tracking-[-0.02em]">
             {name}, here’s how to get the most out of Ops Hub
           </h2>
         </div>
@@ -45,8 +45,8 @@ export function GettingStarted({ name, tips }: { name: string; tips: Tip[] }) {
           Hide tips
         </Button>
       </div>
-      <ol className="mt-4 grid gap-2 sm:grid-cols-2">
-        {tips.slice(0, 6).map((t, i) => (
+      <ol className="mt-3 grid gap-2 sm:grid-cols-3">
+        {tips.slice(0, 3).map((t, i) => (
           <li key={t.text}>
             <Link href={t.href} className="flex h-full gap-3 rounded-lg border border-border bg-canvas p-3 text-[14.5px] hover:border-accent">
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-pale-purple text-[12px] font-bold text-accent-pressed">{i + 1}</span>
@@ -55,8 +55,8 @@ export function GettingStarted({ name, tips }: { name: string; tips: Tip[] }) {
           </li>
         ))}
       </ol>
-      <p className="mt-4 text-[13px] text-muted">
-        You can find these again any time under{' '}
+      <p className="mt-3 text-[13px] text-muted">
+        {tips.length > 3 ? `${tips.length - 3} more tips, and these again any time, under ` : 'You can find these again any time under '}
         <Link href="/help" className="text-link hover:underline">
           Help and tips
         </Link>

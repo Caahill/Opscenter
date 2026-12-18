@@ -115,23 +115,47 @@ export function EditEntry({ entry }: { entry: WorkLogView }) {
   );
 }
 
-export function LeaveButtons({ date, label, state, canMark, canUndo }: { date: string; label: string; state: string; canMark: boolean; canUndo: boolean }) {
+/**
+ * Mark a day as leave or half day, or undo it. With `today` the buttons read "I'm on leave today" and
+ * "Half day today", for the top of the Daily Log.
+ */
+export function LeaveButtons({
+  date,
+  label,
+  state,
+  canMark,
+  canUndo,
+  today = false,
+}: {
+  date: string;
+  label: string;
+  state: string;
+  canMark: boolean;
+  canUndo: boolean;
+  today?: boolean;
+}) {
   const { run, busy, error } = useAction();
+  const leaveText = today ? "I'm on leave today" : `Mark ${label} as leave`;
+  const halfText = today ? 'Half day today' : `Mark ${label} as my half day`;
+  const half = () => run(() => send('POST', '/me/mis/leave', { date, half: true }));
   return (
     <div className="flex flex-wrap items-center gap-2">
       {canMark && state === 'missing' ? (
         <>
           <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => run(() => send('POST', '/me/mis/leave', { date }))}>
-            Mark {label} as leave
+            {today ? <Icon name="calendar" size={16} /> : null}
+            {leaveText}
           </Button>
-          <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => run(() => send('POST', '/me/mis/leave', { date, half: true }))}>
-            Mark {label} as my half day
+          <Button type="button" size="sm" variant={today ? 'outline' : 'ghost'} disabled={busy} onClick={half}>
+            {today ? <Icon name="clock" size={16} /> : null}
+            {halfText}
           </Button>
         </>
       ) : null}
       {canMark && state === 'short' ? (
-        <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => run(() => send('POST', '/me/mis/leave', { date, half: true }))}>
-          Mark {label} as my half day
+        <Button type="button" size="sm" variant={today ? 'outline' : 'ghost'} disabled={busy} onClick={half}>
+          {today ? <Icon name="clock" size={16} /> : null}
+          {halfText}
         </Button>
       ) : null}
       {canUndo ? (

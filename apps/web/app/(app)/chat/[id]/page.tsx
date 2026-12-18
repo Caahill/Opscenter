@@ -1,5 +1,6 @@
-import type { ChatHistoryView, UserView } from '@opshub/shared';
-import { buttonVariants, PageHeader } from '@opshub/ui';
+import type { ChatChannelView, ChatHistoryView, UserView } from '@opshub/shared';
+import { buttonVariants, Card, PageHeader } from '@opshub/ui';
+import { ChatList } from '@/features/chat-list';
 import Link from 'next/link';
 import { api, getMe } from '@/lib/api';
 import { GroupSettings } from '../group-dialogs';
@@ -9,7 +10,7 @@ const KIND_LABEL = { DIRECT: 'Direct message', GROUP: 'Group', TEAM: 'Team chann
 
 export default async function ChannelPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [me, history] = await Promise.all([getMe(), api<ChatHistoryView>(`/chat/channels/${id}/messages`)]);
+  const [me, history, channels] = await Promise.all([getMe(), api<ChatHistoryView>(`/chat/channels/${id}/messages`), api<ChatChannelView[]>('/chat/channels')]);
   const c = history.channel;
   const users = c.kind === 'GROUP' ? await api<UserView[]>('/users') : [];
   const colleagues = users.filter((u) => u.active).map((u) => ({ id: u.id, name: u.name }));
@@ -33,13 +34,18 @@ export default async function ChannelPage({ params }: { params: Promise<{ id: st
         actions={
           <>
             {c.kind === 'GROUP' ? <GroupSettings key={`${c.name}:${c.memberCount}`} channel={c} colleagues={colleagues} meId={me.id} /> : null}
-            <Link href="/chat" className={buttonVariants({ variant: 'ghost' })}>
+            <Link href="/chat" className={`${buttonVariants({ variant: 'ghost' })} md:hidden`}>
               All chats
             </Link>
           </>
         }
       />
-      <ChatRoom key={id} initial={history} meId={me.id} timezone={me.timezone} />
+      <div className="grid gap-4 md:grid-cols-[320px_minmax(0,1fr)]">
+        <Card className="hidden h-[70vh] overflow-hidden p-0 md:block">
+          <ChatList channels={channels} activeId={id} timezone={me.timezone} />
+        </Card>
+        <ChatRoom key={id} initial={history} meId={me.id} timezone={me.timezone} />
+      </div>
     </>
   );
 }

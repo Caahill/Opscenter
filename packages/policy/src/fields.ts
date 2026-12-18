@@ -777,6 +777,7 @@ export const FIELD_POLICY = {
   'myNudges.openCount': PUBLIC,
   'myNudges.stuck': CLIENT_DIRECTORY,
   'myNudges.staleQueues': PUBLIC,
+  'myNudges.contentDay': PUBLIC,
   'notifications.unread': PUBLIC,
   'notifications.items': PUBLIC,
   'notification.id': PUBLIC,

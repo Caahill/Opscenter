@@ -71,6 +71,7 @@ test('PRD 5.3: notification settings save per category, and a test alert arrives
   await expect(page.getByTestId('toast')).toContainText('Notifications are working');
 
   // The dev outbox sends the digest now.
+  await page.getByTestId('dev-tools').locator('summary').click();
   await page.getByRole('button', { name: 'Send the digest now' }).click();
   await expect(page.getByText(/Digest sent to \d+/)).toBeVisible();
   await expect(page.getByTestId('outbox-mail').first()).toContainText(/Ops Hub: \d+ updates? for you/);

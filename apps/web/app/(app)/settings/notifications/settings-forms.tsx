@@ -106,26 +106,26 @@ export function PushDevice({ publicKey, devices }: { publicKey: string | null; d
 
   async function test() {
     const out = await run(() => send('POST', '/notifications/test'));
-    if (out) setNote('Test sent. It shows in Alerts now, and as a push on every device that has push turned on.');
+    if (out) setNote('Test sent. It shows in Alerts now, and as a pop-up on every device that has pop-ups turned on.');
   }
 
   return (
     <Card>
-      <Label>Push on this device</Label>
+      <Label>Pop-ups on this device</Label>
       <p className="mt-2 text-[15px]">
         {state === 'checking' && 'Checking this browser...'}
-        {state === 'unsupported' && 'This browser cannot receive push from Ops Hub.'}
+        {state === 'unsupported' && 'This browser cannot show pop-ups from Ops Hub.'}
         {state === 'blocked' && 'Notifications are blocked for Ops Hub in this browser. Allow them in the browser settings, then come back.'}
-        {state === 'off' && 'Push is off on this device.'}
-        {state === 'on' && 'Push is on for this device.'}
+        {state === 'off' && 'Pop-ups are off on this device.'}
+        {state === 'on' && 'Pop-ups are on for this device.'}
       </p>
       <p className="mt-1 text-[13px] text-muted">
-        {devices} {devices === 1 ? 'device has' : 'devices have'} push turned on for you.
+        {devices} {devices === 1 ? 'device has' : 'devices have'} pop-ups turned on for you.
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
         {state === 'off' ? (
           <Button onClick={turnOn} disabled={busy}>
-            Turn on push
+            Turn on pop-ups
           </Button>
         ) : null}
         {state === 'on' ? (
@@ -167,12 +167,12 @@ export function DevOutbox() {
   return (
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Label>Local outbox (dev)</Label>
+        <Label>Local outbox</Label>
         <Button variant="secondary" onClick={digest}>
           Send the digest now
         </Button>
       </div>
-      <p className="mt-2 text-[13px] text-muted">Digest emails written to .local-mail for you. In production they go out over SMTP at 18:30 IST.</p>
+      <p className="mt-2 text-[13px] text-muted">Digest emails written to .local-mail for you. On the live site they go out by email at 6:30 pm India time.</p>
       {box?.sent !== null && box?.sent !== undefined ? <p className="mt-2 text-[14px]">Digest sent to {box.sent} {box.sent === 1 ? 'person' : 'people'}.</p> : null}
       {error ? <p className="mt-2 text-[14px] text-error">{error}</p> : null}
       {box && box.items.length === 0 ? <p className="mt-3 text-[14px] text-muted">No emails for you yet.</p> : null}

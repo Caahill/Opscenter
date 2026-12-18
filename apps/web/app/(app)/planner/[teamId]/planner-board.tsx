@@ -186,7 +186,7 @@ export function PlannerBoard({ planner, canManage }: { planner: PlannerView; can
                     <div className="mt-1 flex flex-wrap gap-1">
                       {r.member.leaveDays ? <Chip tone="warning" className="px-2 py-0 text-[11px]">Leave {r.member.leaveDays}d</Chip> : null}
                       {r.member.holidayDays ? <Chip tone="muted" className="px-2 py-0 text-[11px]">Holiday {r.member.holidayDays}d</Chip> : null}
-                      {r.member.unestimatedCount ? <Chip tone="muted" className="px-2 py-0 text-[11px]">{r.member.unestimatedCount} unestimated</Chip> : null}
+                      {r.member.unestimatedCount ? <Chip tone="muted" className="px-2 py-0 text-[11px]">{r.member.unestimatedCount} no time guess</Chip> : null}
                     </div>
                     <Utilisation m={r.member} />
                   </>

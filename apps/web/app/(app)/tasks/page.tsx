@@ -10,7 +10,9 @@ import {
   TASK_GROUP_BY_LABELS,
   TASK_GROUP_BYS,
   type TaskGroupBy,
+  type Department,
   type MeView,
+  type Priority,
   type ProjectView,
   type StatusType,
   type TaskView,
@@ -20,11 +22,20 @@ import { Button, Card, EmptyState, Input, NativeSelect, PageHeader } from '@opsh
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { plural } from '@/lib/format';
+import { AutoFilterForm } from '@/features/filters/auto-filter-form';
 import { HubRow, type Person } from './hub-row';
 import { QuickAdd } from './quick-add';
 
 const LIMIT = 500;
 const OPEN: StatusType[] = ['NOT_STARTED', 'ACTIVE', 'WAITING_ON_CLIENT', 'ON_HOLD'];
+const compact = 'min-h-9 py-1 text-[13px]';
+/** Matches the left edge on each row (hub-row.tsx). */
+const KEY = [
+  { label: 'Late', dot: 'bg-error' },
+  { label: 'Due soon', dot: 'bg-warning' },
+  { label: 'Team queue', dot: 'bg-link' },
+  { label: 'Done', dot: 'bg-success' },
+];
 
 type Params = { search?: string; department?: string; assignee?: string; priority?: string; show?: string; sort?: string; group?: string };
 
@@ -63,14 +74,33 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     .sort((a, b) => a.label.localeCompare(b.label));
 
   const groups = groupTasks(tasks, groupBy, { timezone: me.timezone, statuses: show === 'all' ? STATUS_TYPES : OPEN });
-  const filtered = Boolean(q.search || q.department || q.priority || q.assignee);
+  const filtered = Boolean(q.search || q.department || q.priority || q.assignee || show === 'all');
+
+  // Chosen filters as chips; each x link drops just that one filter and keeps the rest of the URL.
+  const without = (key: keyof Params) => {
+    const next = new URLSearchParams();
+    for (const [k, v] of Object.entries(q)) if (k !== key && typeof v === 'string' && v !== '') next.set(k, v);
+    const s = next.toString();
+    return s ? `/tasks?${s}` : '/tasks';
+  };
+  const assigneeName = q.assignee === 'me' ? 'Me' : (people.find((p) => p.id === q.assignee)?.name ?? 'Someone');
+  // The selects are uncontrolled, so remount the form when a chip or Clear filters link changes the URL.
+  // Typing in search keeps the same key (only "has search" counts), so the box keeps focus.
+  const formKey = [q.department, q.assignee, q.priority, show, groupBy, sort, q.search ? 's' : ''].join('|');
+  type FilterChip = { key: keyof Params; label: string };
+  const chips: FilterChip[] = [];
+  if (q.search) chips.push({ key: 'search', label: `"${q.search}"` });
+  if (q.department && (DEPARTMENTS as readonly string[]).includes(q.department)) chips.push({ key: 'department', label: DEPARTMENT_LABELS[q.department as Department] });
+  if (q.assignee) chips.push({ key: 'assignee', label: `Owner: ${assigneeName}` });
+  if (q.priority && (PRIORITIES as readonly string[]).includes(q.priority)) chips.push({ key: 'priority', label: `${PRIORITY_LABELS[q.priority as Priority]} priority` });
+  if (show === 'all') chips.push({ key: 'show', label: 'Open and closed' });
 
   return (
     <>
       <PageHeader title="Tasks" description="Every task you can see, across departments. Change status, owner, priority or due date right in the list." />
-      <form className="mb-4 flex flex-wrap gap-2" action="/tasks">
-        <Input name="search" defaultValue={q.search ?? ''} placeholder="Search tasks or clients" className="min-h-10 min-w-56 flex-1" />
-        <NativeSelect name="department" defaultValue={q.department ?? ''} wrapperClassName="w-auto" aria-label="Department">
+      <AutoFilterForm key={formKey} className="mb-3 flex flex-wrap items-center gap-2" action="/tasks" aria-label="Filter tasks">
+        <Input name="search" type="search" defaultValue={q.search ?? ''} placeholder="Search tasks or clients" aria-label="Search tasks or clients" className={`${compact} w-56`} />
+        <NativeSelect name="department" defaultValue={q.department ?? ''} className={compact} wrapperClassName="w-auto" aria-label="Department">
           <option value="">All departments</option>
           {DEPARTMENTS.map((d) => (
             <option key={d} value={d}>
@@ -78,7 +108,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
             </option>
           ))}
         </NativeSelect>
-        <NativeSelect name="assignee" defaultValue={q.assignee ?? ''} wrapperClassName="w-auto" aria-label="Assignee">
+        <NativeSelect name="assignee" defaultValue={q.assignee ?? ''} className={compact} wrapperClassName="w-auto" aria-label="Assignee">
           <option value="">Anyone</option>
           <option value="me">Me</option>
           {people.map((p) => (
@@ -87,7 +117,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
             </option>
           ))}
         </NativeSelect>
-        <NativeSelect name="priority" defaultValue={q.priority ?? ''} wrapperClassName="w-auto" aria-label="Priority">
+        <NativeSelect name="priority" defaultValue={q.priority ?? ''} className={compact} wrapperClassName="w-auto" aria-label="Priority">
           <option value="">Any priority</option>
           {PRIORITIES.map((p) => (
             <option key={p} value={p}>
@@ -95,36 +125,80 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
             </option>
           ))}
         </NativeSelect>
-        <NativeSelect name="show" defaultValue={show} wrapperClassName="w-auto" aria-label="Show">
+        <NativeSelect name="show" defaultValue={show} className={compact} wrapperClassName="w-auto" aria-label="Show">
           <option value="open">Open tasks</option>
           <option value="all">Open and closed</option>
         </NativeSelect>
-        <NativeSelect name="group" defaultValue={groupBy} wrapperClassName="w-auto" aria-label="Group by">
+        <NativeSelect name="group" defaultValue={groupBy} className={compact} wrapperClassName="w-auto" aria-label="Group by">
           {TASK_GROUP_BYS.map((g) => (
             <option key={g} value={g}>
               Group by {TASK_GROUP_BY_LABELS[g].toLowerCase()}
             </option>
           ))}
         </NativeSelect>
-        <NativeSelect name="sort" defaultValue={sort} wrapperClassName="w-auto" aria-label="Sort">
-          <option value="priority">Priority, then due date</option>
-          <option value="due">Due date</option>
+        <NativeSelect name="sort" defaultValue={sort} className={compact} wrapperClassName="w-auto" aria-label="Sort">
+          <option value="priority">Sort by priority</option>
+          <option value="due">Sort by due date</option>
           <option value="recent">Newest first</option>
         </NativeSelect>
-        <Button variant="outline">Apply</Button>
-        {filtered ? (
-          <Link href="/tasks" className="self-center text-[14px] text-link hover:underline">
+        <noscript>
+          <Button variant="outline" size="sm">
+            Apply
+          </Button>
+        </noscript>
+      </AutoFilterForm>
+
+      {chips.length ? (
+        <div className="mb-3 flex flex-wrap items-center gap-2" aria-label="Chosen filters">
+          {chips.map((c) => (
+            <span key={c.key} className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-alt py-0.5 pr-1 pl-3 text-[13px]">
+              {c.label}
+              <Link href={without(c.key)} aria-label={`Remove filter ${c.label}`} className="flex h-5 w-5 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-ink">
+                ×
+              </Link>
+            </span>
+          ))}
+          <Link href="/tasks" className="text-[13px] text-link hover:underline">
             Clear filters
           </Link>
-        ) : null}
-      </form>
-      <p className="mb-3 text-[14px] text-muted">
-        {tasks.length >= LIMIT ? `Showing the first ${LIMIT} tasks. Search or filter to narrow the list.` : plural(tasks.length, 'task')}
-      </p>
+        </div>
+      ) : null}
+
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <p className="text-[15px] font-semibold" data-testid="task-count">
+          {tasks.length >= LIMIT ? `Showing the first ${LIMIT} tasks. Search or filter to narrow the list.` : plural(tasks.length, 'task')}
+        </p>
+        <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted" aria-label="Colour key">
+          {KEY.map((k) => (
+            <li key={k.label} className="flex items-center gap-1.5">
+              <i aria-hidden className={`h-2.5 w-2.5 rounded-full ${k.dot}`} />
+              {k.label}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="mb-2 hidden items-center gap-x-3 border-b border-border px-4 pb-2 pl-5 font-mono text-[11px] uppercase tracking-wide text-muted md:flex" aria-hidden>
+        <span className="flex-1 basis-64">Task</span>
+        <span className="w-40">Owner</span>
+        <span className="w-40">Due</span>
+        <span className="w-28">Priority</span>
+        <span className="w-44">Status</span>
+      </div>
 
       {tasks.length === 0 && !canCreate ? (
         <Card>
-          <EmptyState title="No tasks found" hint={filtered ? 'Try fewer filters, or clear them.' : 'Tasks assigned to you or your team show up here.'} />
+          <EmptyState
+            title="No tasks found"
+            hint={filtered ? 'Your filters hide every task. Clear them to see the full list.' : 'Tasks assigned to you or your team show up here.'}
+            action={
+              filtered ? (
+                <Button asChild variant="outline">
+                  <Link href="/tasks">Clear filters</Link>
+                </Button>
+              ) : null
+            }
+          />
         </Card>
       ) : (
         <div className="flex flex-col gap-4">

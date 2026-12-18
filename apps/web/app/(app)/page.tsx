@@ -1,5 +1,7 @@
-import type { AccountsDashboardView, AdminDashboardView, HrDashboardView, MeDashboardView, PmDashboardView, Role, TlDashboardView } from '@opshub/shared';
-import { PageHeader } from '@opshub/ui';
+import type { AccountsDashboardView, AdminDashboardView, HrDashboardView, MeDashboardView, MyNudgesView, PmDashboardView, Role, TlDashboardView } from '@opshub/shared';
+import { Button, PageHeader } from '@opshub/ui';
+import Link from 'next/link';
+import { NeedsAction } from '@/features/home/needs-action';
 import { api, getMe } from '@/lib/api';
 import { tipsFor } from '@/lib/guide';
 import { LiveRefresh } from '@/lib/realtime';
@@ -13,13 +15,17 @@ const BY_ROLE: Partial<Record<Role, 'admin' | 'pm' | 'tl' | 'accounts' | 'hr'>> 
 export default async function HomePage() {
   const me = await getMe();
   const kinds = new Set(me.roles.map((r) => BY_ROLE[r]).filter(Boolean));
-  const [mine, admin, pm, tl, accounts, hr] = await Promise.all([
+  // Admin keeps no Daily Log, so the action box is for everyone else who logs work.
+  const logs = me.permissions.includes('worklog.write') && !kinds.has('admin');
+  const canAssign = me.permissions.includes('task.assign');
+  const [mine, admin, pm, tl, accounts, hr, nudges] = await Promise.all([
     api<MeDashboardView>('/dashboards/me'),
     kinds.has('admin') ? api<AdminDashboardView>('/dashboards/admin') : null,
     kinds.has('pm') ? api<PmDashboardView>('/dashboards/pm') : null,
     kinds.has('tl') ? api<TlDashboardView>('/dashboards/tl') : null,
     kinds.has('accounts') ? api<AccountsDashboardView>('/dashboards/accounts') : null,
     kinds.has('hr') ? api<HrDashboardView>('/dashboards/hr') : null,
+    logs ? api<MyNudgesView>('/me/nudges').catch(() => null) : null,
   ]);
   const tz = me.timezone;
   const firstName = me.name.split(' ')[0] ?? me.name;
@@ -31,7 +37,27 @@ export default async function HomePage() {
 
   return (
     <>
-      <PageHeader title={`${greeting()}, ${firstName}`} description="Here’s what needs your attention today." />
+      <PageHeader
+        title={`${greeting()}, ${firstName}`}
+        description="Here’s what needs your attention today."
+        actions={
+          logs || canAssign ? (
+            <div className="flex flex-wrap gap-2">
+              {logs ? (
+                <Button asChild>
+                  <Link href="/daily-log">Log my work</Link>
+                </Button>
+              ) : null}
+              {canAssign ? (
+                <Button asChild variant="outline">
+                  <Link href="/my-tasks">Assign a task</Link>
+                </Button>
+              ) : null}
+            </div>
+          ) : null
+        }
+      />
+      {nudges ? <NeedsAction n={nudges} /> : null}
       <GettingStarted name={firstName} tips={tipsFor(me.roles, me.permissions)} />
       <OutToday className="mb-6" hideWhenEmpty />
       <LiveRefresh events={['inbox.message_new', 'notification.new']} />

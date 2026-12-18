@@ -1,6 +1,7 @@
 // Reminders (PRD 1.5 reminders; same as SySpree's Loop app). One call gives the browser what it needs
 // for the Good morning card, the 10 am / 2 pm / 6 pm task reminders, the 6 pm "MIS not full" nudge,
-// tasks you gave that are 3 or more days overdue, and team queues nobody has picked from for a day.
+// tasks you gave that are 3 or more days overdue, team queues nobody has picked from for a day, and
+// content request days (the 5th and 25th) for the SEO, Advanced SEO and Content teams.
 // Only the signed-in person's own tasks and plan, in SQL.
 import { Injectable } from '@nestjs/common';
 import { present } from '@opshub/policy';
@@ -12,6 +13,23 @@ import { WorkLogService } from './worklog.service';
 
 const OPEN = ['NOT_STARTED', 'ACTIVE', 'WAITING_ON_CLIENT', 'ON_HOLD'] as const;
 const DAY_MS = 86_400_000;
+const ASK_TEAMS = ['SEO', 'ADVANCED_SEO'];
+const REQUEST_DAYS = [5, 25];
+
+/**
+ * Content request day (Loop parity): the 5th and the 25th. When one falls on a weekend or holiday,
+ * the next working day takes its place.
+ */
+export function isContentRequestDay(day: string, offDay: (d: string) => boolean): boolean {
+  if (offDay(day)) return false;
+  let d = day;
+  for (let i = 0; i < 10; i++) {
+    if (REQUEST_DAYS.includes(dayDate(d).getUTCDate())) return true;
+    d = ymd(addDays(dayDate(d), -1));
+    if (!offDay(d)) return false;
+  }
+  return false;
+}
 
 @Injectable()
 export class NudgeService {
@@ -21,8 +39,12 @@ export class NudgeService {
   ) {}
 
   async mine(v: AuthedViewer) {
-    const me = await this.prisma.user.findUniqueOrThrow({ where: { id: v.userId }, select: { id: true, location: true, timezone: true, teamId: true } });
-    const today = todayIn(me.timezone ?? DEFAULT_TIMEZONE);
+    const me = await this.prisma.user.findUniqueOrThrow({
+      where: { id: v.userId },
+      select: { id: true, location: true, timezone: true, teamId: true, team: { select: { department: true } } },
+    });
+    const tz = me.timezone ?? DEFAULT_TIMEZONE;
+    const today = todayIn(tz);
     const tomorrow = ymd(addDays(dayDate(today), 1));
     const facts = (await this.log.dayFacts([me], ymd(addDays(dayDate(today), -21)), today)).get(me.id);
     const state = this.log.dayState(today, today, 0, facts);
@@ -62,6 +84,16 @@ export class NudgeService {
       (await this.prisma.team.findMany({ where: { id: { in: queues.map((q) => q.teamId).filter((x): x is string => !!x) } }, select: { id: true, name: true } })).map((t) => [t.id, t.name]),
     );
 
+    // Content request day: only for the SEO, Advanced SEO and Content teams.
+    const dept = me.team?.department ?? null;
+    const role = dept && ASK_TEAMS.includes(dept) ? 'ask' : dept === 'CONTENT' ? 'review' : null;
+    let contentDay: { role: 'ask' | 'review'; requests: number } | null = null;
+    if (role && isContentRequestDay(today, (d) => !isWorkingDay(d) || !!facts?.holidays.has(d))) {
+      // Rows added to the Content Tracker today (in your time zone). Only a count leaves the API.
+      const recent = await this.prisma.contentItem.findMany({ where: { createdAt: { gte: new Date(Date.now() - 1.5 * DAY_MS) } }, select: { createdAt: true } });
+      contentDay = { role, requests: recent.filter((r) => todayIn(tz, r.createdAt) === today).length };
+    }
+
     const when = (d: Date | null) => {
       const s = d ? ymd(d) : null;
       return !s ? 'later' : s < today ? 'overdue' : s === today ? 'today' : s === tomorrow ? 'tomorrow' : 'later';
@@ -91,6 +123,7 @@ export class NudgeService {
         .filter((q) => q.teamId && teamNames.has(q.teamId))
         .map((q) => ({ teamName: teamNames.get(q.teamId!)!, count: q._count, mine: q.teamId === me.teamId }))
         .sort((a, b) => Number(b.mine) - Number(a.mine) || a.teamName.localeCompare(b.teamName)),
+      contentDay,
     });
   }
 }

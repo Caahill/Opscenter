@@ -25,7 +25,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         {showDemoLabels() ? (
           <div role="note" data-testid="staging-banner" className="bg-error px-4 py-1.5 text-center text-[13px] font-bold text-white">
-            Staging. Demo data only: do not enter real client details.
+            Test site. Demo data only: do not enter real client details.
           </div>
         ) : null}
         {children}
