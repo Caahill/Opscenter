@@ -470,8 +470,11 @@ export interface MyNudgesView {
   /** Your open tasks, soonest due first. */
   tasks: NudgeTaskView[];
   openCount: number;
-  /** Tasks you gave someone else that are 3 or more days overdue. */
-  stuck: Array<{ id: string; title: string; assigneeName: string; dueDate: string; daysLate: number }>;
+  /**
+   * Tasks you gave someone else that are 3 or more days overdue. Left out for roles that do not see
+   * the client directory (HR), so always treat it as possibly missing.
+   */
+  stuck?: Array<{ id: string; title: string; assigneeName: string; dueDate: string; daysLate: number }>;
   /** Team queues with tasks nobody took for over a day: your team, or every team for Admin. */
   staleQueues: Array<{ teamName: string; count: number; mine: boolean }>;
   /**

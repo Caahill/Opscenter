@@ -73,8 +73,9 @@ test('PRD 1.4: starting a project from a package creates its setup tasks', async
   await page.getByLabel('Package').selectOption({ label: 'Social 12 posts a month' });
   await page.getByRole('button', { name: 'Create project' }).click();
   await page.waitForURL(/\/projects\//);
-  await expect(page.getByRole('link', { name: 'Collect brand kit and page access' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Content strategy' })).toBeVisible();
+  // Each setup task shows in the task list and again under its phase.
+  await expect(page.getByRole('link', { name: 'Collect brand kit and page access' }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Content strategy' }).first()).toBeVisible();
 });
 
 test('PRD 1.5: a Team Member updates status and progress from My tasks in two clicks or fewer', async ({ page }) => {

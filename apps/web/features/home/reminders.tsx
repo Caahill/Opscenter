@@ -122,19 +122,21 @@ export function dueCards(n: MyNudgesView, firstName: string, hour: number, mem: 
     });
   }
 
-  if (n.stuck.length && mem.once('stuck')) {
-    const t = n.stuck[0]!;
+  // Left out for roles that do not see task titles (HR).
+  const stuck = n.stuck ?? [];
+  if (stuck.length && mem.once('stuck')) {
+    const t = stuck[0]!;
     out.push(
-      n.stuck.length === 1
+      stuck.length === 1
         ? { id: 'stuck', big: false, title: `${t.assigneeName}'s task is ${t.daysLate} days overdue`, body: `"${t.title}", which you gave, was due ${day(t.dueDate)}.`, actions: [['Open task', `/tasks/${t.id}`]] }
         : {
             id: 'stuck',
             big: false,
-            title: `${n.stuck.length} tasks you gave are 3+ days overdue`,
-            body: `${n.stuck
+            title: `${stuck.length} tasks you gave are 3+ days overdue`,
+            body: `${stuck
               .slice(0, 3)
               .map((x) => `${x.title} (${x.assigneeName})`)
-              .join(', ')}${n.stuck.length > 3 ? '…' : ''}`,
+              .join(', ')}${stuck.length > 3 ? '…' : ''}`,
             actions: [['I assigned', '/my-tasks?tab=assigned']],
           },
     );
