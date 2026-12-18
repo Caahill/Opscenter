@@ -16,6 +16,7 @@ import {
   type FlagBillableInput,
   type ListBillingQuery,
   type UpdateBillingRequestInput,
+  INVOICE_TYPE_LABELS,
   type UploadInvoiceInput,
 } from '@opshub/shared';
 import { ActivityService } from '../common/activity.service';
@@ -260,6 +261,7 @@ export class BillingService {
       data: {
         status: 'AWAITING_APPROVAL',
         invoiceNo: input.invoiceNo,
+        invoiceType: input.invoiceType,
         invoicedAt: day(input.invoicedAt),
         invoiceFileKey: key,
         invoiceFileName: fileName,
@@ -273,7 +275,7 @@ export class BillingService {
     }
     await this.notify.notify(
       [r.raisedById],
-      { kind: 'BILLING', title: `Invoice ready for your approval: ${r.client.companyName}`, body: `Invoice ${input.invoiceNo}. Check it and approve, and it is emailed to the client.`, link: `/billing/${id}` },
+      { kind: 'BILLING', title: `Invoice ready for your approval: ${r.client.companyName}`, body: `${INVOICE_TYPE_LABELS[input.invoiceType]} ${input.invoiceNo}. Check it and approve, and it is emailed to the client.`, link: `/billing/${id}` },
       v.userId,
     );
     return this.detail(v, scopes, id);
@@ -299,6 +301,7 @@ export class BillingService {
     try {
       const pdf = await this.storage.read(r.invoiceFileKey);
       const fileName = r.invoiceFileName ?? 'invoice.pdf';
+      const kind = r.invoiceType ? INVOICE_TYPE_LABELS[r.invoiceType] : 'Invoice';
       const commId = await this.sender.deliver(
         v,
         scopesFor(v.roles, 'inbox.send'),
@@ -310,8 +313,8 @@ export class BillingService {
           ccContactIds: [],
           toSender: false,
           addresses: [],
-          subject: `Invoice ${r.invoiceNo} from SySpree Digital`,
-          body: `Hello,\n\nPlease find attached invoice ${r.invoiceNo}.\n\nIf you have any questions, just reply to this email.\n\nThanks,\nAccounts team\nSySpree Digital`,
+          subject: `${kind} ${r.invoiceNo} from SySpree Digital`,
+          body: `Hello,\n\nPlease find attached ${kind.toLowerCase()} ${r.invoiceNo}.\n\nIf you have any questions, just reply to this email.\n\nThanks,\nAccounts team\nSySpree Digital`,
           projectId: r.projectId,
           taskId: null,
         },

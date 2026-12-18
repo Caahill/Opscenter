@@ -896,6 +896,7 @@ export const FIELD_POLICY = {
   'billingRequest.description': BILLING_VIEW,
   'billingRequest.status': BILLING_VIEW,
   'billingRequest.invoiceNo': BILLING_VIEW,
+  'billingRequest.invoiceType': BILLING_VIEW,
   'billingRequest.invoicedAt': BILLING_VIEW,
   'billingRequest.paidAt': BILLING_VIEW,
   'billingRequest.cancelledAt': BILLING_VIEW,

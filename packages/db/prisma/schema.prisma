@@ -104,6 +104,12 @@ enum BillingReason {
   NEW_PACKAGE
 }
 
+/// Proforma (before payment) or Tax invoice; Accounts picks one when uploading.
+enum InvoiceType {
+  PROFORMA
+  TAX
+}
+
 enum BillingStatus {
   REQUESTED
   /// Accounts uploaded the invoice; the person who asked approves it before it is emailed.
@@ -499,6 +505,7 @@ model BillingRequest {
   currency            String           @default("INR")
   status              BillingStatus    @default(REQUESTED)
   invoiceNo           String?
+  invoiceType         InvoiceType?
   invoicedAt          DateTime?
   paidAt              DateTime?
   cancelledAt         DateTime?

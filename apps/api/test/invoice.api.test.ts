@@ -16,13 +16,16 @@ const cookie = (who: string) => ctx.cookieFor(who in AS ? AS[who as Who] : who);
 const get = async (who: string, url: string) => ctx.http().get(url).set('Cookie', await cookie(who));
 const post = async (who: string, url: string, body: object = {}) => ctx.http().post(url).set('Cookie', await cookie(who)).send(body);
 const PDF = Buffer.from('%PDF-1.4\n% invented test invoice\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n');
-const upload = async (who: string, id: string, invoiceNo: string, file = PDF, name = 'invoice.pdf') =>
-  ctx
+const upload = async (who: string, id: string, invoiceNo: string, file = PDF, name = 'invoice.pdf', invoiceType?: 'PROFORMA' | 'TAX') => {
+  const req = ctx
     .http()
     .post(`/api/v1/billing-requests/${id}/invoice`)
     .set('Cookie', await cookie(who))
-    .field('invoiceNo', invoiceNo)
+    .field('invoiceNo', invoiceNo);
+  if (invoiceType) req.field('invoiceType', invoiceType);
+  return req
     .attach('file', file, { filename: name, contentType: 'application/pdf' });
+};
 
 let n = 0;
 async function client(withBillingContact = true) {
@@ -76,6 +79,22 @@ describe('PRD 4.4 who asks for invoices', () => {
 });
 
 describe('PRD 4.4 invoice approval', () => {
+  it('Accounts can send a Proforma invoice instead of a Tax invoice', async () => {
+    const s = await client();
+    const r = (await post(SALES, '/api/v1/billing-requests', { projectId: s.projectId, reason: 'NEW_PACKAGE', description: 'Advance', amount: '5000' })).body as BillingRequestDetailView;
+    expect((await upload('ACCOUNTS', r.id, `PI-${n}`, PDF, 'invoice.pdf', 'PROFORMA')).body).toMatchObject({ invoiceType: 'PROFORMA', invoiceNo: `PI-${n}` });
+    const before = gmail.sent.length;
+    expect((await post(SALES, `/api/v1/billing-requests/${r.id}/approve`)).status).toBe(200);
+    const sent = gmail.sent.at(-1)!;
+    expect(gmail.sent.length).toBe(before + 1);
+    const parsed = parseGmailMessage({ id: sent.id, threadId: sent.threadId, payload: mimeToGmailPayload(sent.raw) });
+    expect(parsed.subject).toBe(`Proforma invoice PI-${n} from SySpree Digital`);
+    // Any other type is refused.
+    const other = (await post(SALES, '/api/v1/billing-requests', { projectId: s.projectId, reason: 'NEW_PACKAGE', description: 'Other', amount: '10' })).body as BillingRequestDetailView;
+    const bad = await ctx.http().post(`/api/v1/billing-requests/${other.id}/invoice`).set('Cookie', await cookie('ACCOUNTS')).field('invoiceNo', 'X-1').field('invoiceType', 'RECEIPT').attach('file', PDF, { filename: 'i.pdf', contentType: 'application/pdf' });
+    expect(bad.status).toBe(400);
+  });
+
   it('Accounts uploads the PDF, the person who asked approves, and it is emailed once', async () => {
     const s = await client();
     const r = (await post(SALES, '/api/v1/billing-requests', { projectId: s.projectId, reason: 'NEW_PACKAGE', description: 'SEO setup', amount: '15000' })).body as BillingRequestDetailView;
@@ -86,7 +105,7 @@ describe('PRD 4.4 invoice approval', () => {
     const before = gmail.sent.length;
     const up = await upload('ACCOUNTS', r.id, `INV-${n}`);
     expect(up.status, JSON.stringify(up.body)).toBe(200);
-    expect(up.body).toMatchObject({ status: 'AWAITING_APPROVAL', invoiceNo: `INV-${n}`, invoiceFileName: `INV-${n}.pdf`, sentAt: null });
+    expect(up.body).toMatchObject({ status: 'AWAITING_APPROVAL', invoiceNo: `INV-${n}`, invoiceType: 'TAX', invoiceFileName: `INV-${n}.pdf`, sentAt: null });
     expect(gmail.sent.length).toBe(before);
 
     // The person who asked is told, and can open the PDF.
@@ -108,7 +127,7 @@ describe('PRD 4.4 invoice approval', () => {
     const sent = gmail.sent.at(-1)!;
     const parsed = parseGmailMessage({ id: sent.id, threadId: sent.threadId, payload: mimeToGmailPayload(sent.raw) });
     expect(parsed.to).toEqual([{ name: null, address: s.address }]);
-    expect(parsed.subject).toBe(`Invoice INV-${n} from SySpree Digital`);
+    expect(parsed.subject).toBe(`Tax invoice INV-${n} from SySpree Digital`);
     expect(sent.raw).toContain(`INV-${n}.pdf`);
     // Once only.
     expect((await post(SALES, `/api/v1/billing-requests/${r.id}/approve`)).status).toBe(422);
