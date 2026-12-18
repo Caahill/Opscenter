@@ -661,6 +661,23 @@ export const FIELD_POLICY = {
   'contentMonth.writers': PUBLIC,
   'contentMonth.askers': PUBLIC,
   'contentCopy.copied': PUBLIC,
+  // Loop Content Tracker import report (Admin only route): counts, and client and staff names that did not match.
+  // Admin > Import (Admin only route): file previews hold client and staff names; the job holds counts.
+  'importPreview.files': CLIENT_DIRECTORY,
+  'importPreview.teams': PUBLIC,
+  'importJob.id': PUBLIC,
+  'importJob.state': PUBLIC,
+  'importJob.steps': CLIENT_DIRECTORY,
+  'contentImport.month': PUBLIC,
+  'contentImport.dryRun': PUBLIC,
+  'contentImport.rows': PUBLIC,
+  'contentImport.created': PUBLIC,
+  'contentImport.toAdd': PUBLIC,
+  'contentImport.skipped': PUBLIC,
+  'contentImport.bySection': PUBLIC,
+  'contentImport.unmatchedClients': CLIENT_DIRECTORY,
+  'contentImport.unmatchedPeople': PUBLIC,
+  'contentImport.problems': CLIENT_DIRECTORY,
   // Social Media Tracker (PRD 1.5). Same levels as the Content Tracker: client name and links at
   // directory level, notes masked like other free text.
   'social.id': PUBLIC,

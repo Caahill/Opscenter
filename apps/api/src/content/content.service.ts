@@ -9,7 +9,10 @@ import {
   CONTENT_SECTION_LABELS,
   CONTENT_STEP_KEYS,
   CONTENT_TABS,
+  type ContentImportInput,
+  type ContentImportView,
   type ContentItemView,
+  type ContentSection,
   type ContentStep,
   type CopyContentMonthInput,
   type CreateContentInput,
@@ -19,7 +22,9 @@ import { Errors } from '../common/errors';
 import type { AuthedViewer } from '../common/request';
 import { PrismaService } from '../prisma/prisma.service';
 import { buildReportXlsx, ReportSheet } from '../worklog/report-xlsx';
-import { ContentCopyDto, ContentItemDto, ContentMonthDto } from './content.dtos';
+import type { IncomingFile } from '../projects/projects.service';
+import { ContentCopyDto, ContentImportDto, ContentItemDto, ContentMonthDto } from './content.dtos';
+import { baseKey, LoopFileError, nameKey, readLoopContent } from './loop-import';
 
 const include = {
   client: { select: { companyName: true } },
@@ -253,6 +258,131 @@ export class ContentService {
       })),
     });
     return present(ContentCopyDto, { copied: rows.length, month: input.to });
+  }
+
+  /**
+   * One-time import of Loop's Content Tracker Excel for one month (Admin). A preview (dryRun) saves
+   * nothing. Rows are matched to clients by name; a client with no match is reported and left out.
+   * Running it again adds nothing new: for each section, client and kind, rows already in the month count.
+   */
+  async importLoop(v: AuthedViewer, input: ContentImportInput, file: IncomingFile | undefined) {
+    return present(ContentImportDto, await this.importLoopView(v, input, file));
+  }
+
+  /** The import itself, as a plain view (Admin > Import puts it inside its own report). */
+  async importLoopView(
+    v: AuthedViewer,
+    input: ContentImportInput,
+    file: IncomingFile | undefined,
+    /** Preview only: client names another file in the same import adds first (Admin > Import). */
+    opts: { comingClients?: string[] } = {},
+  ): Promise<ContentImportView> {
+    if (!file?.buffer?.length) throw Errors.validation("file: attach the Excel from Loop's Content Tracker");
+    let read;
+    try {
+      read = await readLoopContent(file.buffer, file.originalname ?? '');
+    } catch (e) {
+      if (e instanceof LoopFileError) throw Errors.validation(`file: ${e.message}`);
+      throw e;
+    }
+    const month = input.month ?? read.month;
+    if (!month) throw Errors.validation('month: the file does not say which month it is; pick the month');
+    const [clients, people, existing] = await Promise.all([
+      this.prisma.client.findMany({ select: { id: true, companyName: true } }),
+      this.prisma.user.findMany({ where: { active: true }, select: { id: true, name: true } }),
+      this.prisma.contentItem.groupBy({ by: ['section', 'clientId', 'kind'], where: { month }, _count: true }),
+    ]);
+    const byName = new Map<string, string>();
+    const byBase = new Map<string, string | null>();
+    for (const c of clients) {
+      byName.set(nameKey(c.companyName), c.id);
+      const b = baseKey(c.companyName);
+      byBase.set(b, byBase.has(b) && byBase.get(b) !== c.id ? null : c.id); // two clients share it: no guess
+    }
+    const coming = new Set((opts.comingClients ?? []).flatMap((n) => [nameKey(n), baseKey(n)]));
+    const clientFor = (name: string) => byName.get(nameKey(name)) ?? byBase.get(baseKey(name)) ?? byBase.get(nameKey(name)) ?? null;
+    // People by full name, or by first name when only one active person has it (Loop shows first names).
+    const fullName = new Map(people.map((p) => [nameKey(p.name), p.id]));
+    const firstName = new Map<string, string | null>();
+    for (const p of people) {
+      const f = nameKey(p.name.split(/\s+/)[0] ?? '');
+      firstName.set(f, firstName.has(f) ? null : p.id);
+    }
+    const personFor = (name: string | null) => (name ? (fullName.get(nameKey(name)) ?? firstName.get(nameKey(name)) ?? null) : null);
+
+    const have = new Map(existing.map((e) => [`${e.section}|${e.clientId}|${e.kind}`, e._count]));
+    const unmatchedClients = new Set<string>();
+    const unmatchedPeople = new Set<string>();
+    const bySection = new Map<ContentSection, number>();
+    const now = new Date().toISOString();
+    const data: Prisma.ContentItemCreateManyInput[] = [];
+    let total = 0;
+    let skipped = 0;
+    let comingRows = 0;
+    const last = await this.prisma.contentItem.aggregate({ where: { month }, _max: { sort: true } });
+    let sort = last._max.sort ?? 0;
+    for (const r of read.rows) {
+      const clientId = clientFor(r.client);
+      if (!clientId) {
+        if (input.dryRun && (coming.has(nameKey(r.client)) || coming.has(baseKey(r.client)))) {
+          // Added by the ClickUp file first: counts as found in the preview.
+          const n = r.kind === 'BLOG' ? r.qty : 1;
+          total += n;
+          bySection.set(r.section, (bySection.get(r.section) ?? 0) + n);
+          comingRows += n;
+        } else unmatchedClients.add(r.client);
+        continue;
+      }
+      const writerId = personFor(r.writer);
+      const askedById = personFor(r.askedBy);
+      if (r.writer && !writerId) unmatchedPeople.add(r.writer);
+      if (r.askedBy && !askedById) unmatchedPeople.add(r.askedBy);
+      // A blog asked for more than once is one row per blog, as when it is added by hand.
+      const copies = r.kind === 'BLOG' ? r.qty : 1;
+      const steps = Object.fromEntries(r.steps.map((s) => [s, now]));
+      for (let i = 0; i < copies; i++) {
+        total++;
+        bySection.set(r.section, (bySection.get(r.section) ?? 0) + 1);
+        const key = `${r.section}|${clientId}|${r.kind}`;
+        const left = have.get(key) ?? 0;
+        if (left > 0) {
+          have.set(key, left - 1);
+          skipped++;
+          continue;
+        }
+        data.push({
+          month,
+          section: r.section,
+          clientId,
+          kind: r.kind,
+          qty: r.kind === 'BLOG' ? 1 : r.qty,
+          done: r.kind === 'BLOG' ? (r.steps.includes('completed') ? 1 : 0) : r.done,
+          words: r.words,
+          writerId,
+          askedById,
+          dueDate: r.dueDate ? new Date(r.dueDate) : null,
+          steps,
+          hold: r.hold,
+          note: r.note,
+          link: r.link,
+          sort: ++sort,
+          createdById: v.userId,
+        });
+      }
+    }
+    if (!input.dryRun && data.length) await this.prisma.contentItem.createMany({ data });
+    return {
+      month,
+      dryRun: input.dryRun,
+      rows: total,
+      created: input.dryRun ? 0 : data.length,
+      toAdd: data.length + comingRows,
+      skipped,
+      bySection: [...bySection.entries()].map(([section, rows]) => ({ section, rows })),
+      unmatchedClients: [...unmatchedClients].sort(),
+      unmatchedPeople: [...unmatchedPeople].sort(),
+      problems: read.problems,
+    };
   }
 }
 

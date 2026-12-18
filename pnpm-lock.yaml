@@ -62,6 +62,9 @@ importers:
       '@nestjs/websockets':
         specifier: 11.2.8
         version: 11.2.8(@nestjs/common@11.2.8(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.8)(@nestjs/platform-socket.io@11.2.8)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@opshub/clickup-import':
+        specifier: workspace:*
+        version: link:../../tools/clickup-import
       '@opshub/db':
         specifier: workspace:*
         version: link:../../packages/db
