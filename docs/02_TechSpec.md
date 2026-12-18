@@ -667,6 +667,8 @@ As built (Phase 1D): `packages/integrations/src/claude/triage.ts` calls `@anthro
 
 CLI in `tools/clickup-import`, using the ClickUp API v2 with a personal token. Dry-run mode prints the mapping report without writing.
 
+**Admin > Import (added 18 Dec 2026).** The same tool, built as the package `@opshub/clickup-import`, also runs from the app so Admin does every one-time move on one screen. `POST /admin/import/preview` (multipart `files`, up to 40) recognises each file: `.csv` = ClickUp "Export tasks"; `.xlsx` with Loop's Content Tracker sheet names = content month; `.xlsx` with a Name and a Position (or Designation) column = staff list. It returns per file: staff rows (email filled in as firstname@ the first `GOOGLE_ALLOWED_DOMAINS` entry when missing; team and role guessed from the position, never Admin; people already in Ops Hub by name or email marked EXISTS), the ClickUp plan counts (clients, projects, tasks, subtasks, mapping gaps, sensitive finds, assignees with no person), and the content preview (clients the ClickUp file adds count as found). `POST /admin/import` (same files plus `payload` = the staff rows Admin kept and edited) returns 202 and a job; `GET /admin/import/:id` polls it. Steps run in order: staff (via `UsersService.create`, audited `USER_CREATED`; existing emails skipped), ClickUp (`writeImport`, only when `APP_ENV=production`; refuses while mapping gaps remain; Admin running it is the PM on imported clients), then content months. Jobs live in memory (last 20); every step is safe to run again. Action `data.import`, Admin only.
+
 Workspace (team) id `3715573`, Space "SySpree's Backend Team" id `3796574`.
 
 | ClickUp folder | Folder id | List | List id | Target department | Notes |

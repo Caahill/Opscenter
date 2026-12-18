@@ -77,6 +77,7 @@ const ADMIN: NavItem[] = [
   { href: '/admin/pipelines', label: 'Pipelines', icon: 'pipelines', needs: 'pipeline.manage' },
   { href: '/admin/packages', label: 'Packages', icon: 'packages', needs: 'pipeline.manage' },
   { href: '/admin/mailboxes', label: 'Mailboxes', icon: 'mail', needs: 'mailbox.manage' },
+  { href: '/admin/import', label: 'Import', icon: 'upload', needs: 'data.import' },
   { href: '/admin/audit', label: 'Audit log', icon: 'audit', needs: 'audit.read' },
 ];
 

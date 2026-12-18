@@ -23,6 +23,7 @@
     "@nestjs/platform-express": "11.2.8",
     "@nestjs/platform-socket.io": "11.2.8",
     "@nestjs/websockets": "11.2.8",
+    "@opshub/clickup-import": "workspace:*",
     "@opshub/db": "workspace:*",
     "@opshub/integrations": "workspace:*",
     "@opshub/policy": "workspace:*",

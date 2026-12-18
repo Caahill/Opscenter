@@ -100,6 +100,8 @@ export interface ContentImportView {
   rows: number;
   /** Rows saved (0 on a preview). */
   created: number;
+  /** Rows a real import adds (new rows; on a preview, also rows for clients another file adds first). */
+  toAdd: number;
   /** Rows already in Ops Hub for that month, so not added again. */
   skipped: number;
   bySection: Array<{ section: ContentSection; rows: number }>;

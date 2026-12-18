@@ -227,6 +227,7 @@ export const MASKING_EXEMPT: Record<string, string> = {
   '/api/v1/rankings/reports/:id/attachment/preview': 'the same Excel as /reports/:id/attachment shown as a table (report-files.api.test)',
   '/api/v1/rankings/reports/:id/files/:fileId': 'a file the team added to the report email; same scope as /rankings/reports/:id (report-files.api.test)',
   '/api/v1/rankings/reports/:id/files/:fileId/preview': 'an added Excel shown as a table; same scope as /rankings/reports/:id (report-files.api.test)',
+  '/api/v1/admin/import/:id': 'Admin-only import job (in memory, made by POST /admin/import); counts and step messages; roles in import.api.test',
   '/api/v1/content/export': 'Excel download; built from the same presented rows as /content (content.api.test)',
   '/api/v1/team-dashboard/export': 'Excel download; same people and data as /team-dashboard (team-dash.api.test)',
   '/api/v1/attachments/:id': 'file download; access checked per task or project (tasks.api.test)',

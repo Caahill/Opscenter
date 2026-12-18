@@ -10,6 +10,7 @@ import {
   CONTENT_STEP_KEYS,
   CONTENT_TABS,
   type ContentImportInput,
+  type ContentImportView,
   type ContentItemView,
   type ContentSection,
   type ContentStep,
@@ -265,6 +266,17 @@ export class ContentService {
    * Running it again adds nothing new: for each section, client and kind, rows already in the month count.
    */
   async importLoop(v: AuthedViewer, input: ContentImportInput, file: IncomingFile | undefined) {
+    return present(ContentImportDto, await this.importLoopView(v, input, file));
+  }
+
+  /** The import itself, as a plain view (Admin > Import puts it inside its own report). */
+  async importLoopView(
+    v: AuthedViewer,
+    input: ContentImportInput,
+    file: IncomingFile | undefined,
+    /** Preview only: client names another file in the same import adds first (Admin > Import). */
+    opts: { comingClients?: string[] } = {},
+  ): Promise<ContentImportView> {
     if (!file?.buffer?.length) throw Errors.validation("file: attach the Excel from Loop's Content Tracker");
     let read;
     try {
@@ -287,6 +299,7 @@ export class ContentService {
       const b = baseKey(c.companyName);
       byBase.set(b, byBase.has(b) && byBase.get(b) !== c.id ? null : c.id); // two clients share it: no guess
     }
+    const coming = new Set((opts.comingClients ?? []).flatMap((n) => [nameKey(n), baseKey(n)]));
     const clientFor = (name: string) => byName.get(nameKey(name)) ?? byBase.get(baseKey(name)) ?? byBase.get(nameKey(name)) ?? null;
     // People by full name, or by first name when only one active person has it (Loop shows first names).
     const fullName = new Map(people.map((p) => [nameKey(p.name), p.id]));
@@ -305,12 +318,19 @@ export class ContentService {
     const data: Prisma.ContentItemCreateManyInput[] = [];
     let total = 0;
     let skipped = 0;
+    let comingRows = 0;
     const last = await this.prisma.contentItem.aggregate({ where: { month }, _max: { sort: true } });
     let sort = last._max.sort ?? 0;
     for (const r of read.rows) {
       const clientId = clientFor(r.client);
       if (!clientId) {
-        unmatchedClients.add(r.client);
+        if (input.dryRun && (coming.has(nameKey(r.client)) || coming.has(baseKey(r.client)))) {
+          // Added by the ClickUp file first: counts as found in the preview.
+          const n = r.kind === 'BLOG' ? r.qty : 1;
+          total += n;
+          bySection.set(r.section, (bySection.get(r.section) ?? 0) + n);
+          comingRows += n;
+        } else unmatchedClients.add(r.client);
         continue;
       }
       const writerId = personFor(r.writer);
@@ -351,17 +371,18 @@ export class ContentService {
       }
     }
     if (!input.dryRun && data.length) await this.prisma.contentItem.createMany({ data });
-    return present(ContentImportDto, {
+    return {
       month,
       dryRun: input.dryRun,
       rows: total,
       created: input.dryRun ? 0 : data.length,
+      toAdd: data.length + comingRows,
       skipped,
       bySection: [...bySection.entries()].map(([section, rows]) => ({ section, rows })),
       unmatchedClients: [...unmatchedClients].sort(),
       unmatchedPeople: [...unmatchedPeople].sort(),
       problems: read.problems,
-    });
+    };
   }
 }
 

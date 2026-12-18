@@ -76,6 +76,8 @@ export const ACTIONS = [
   'content.tracker',
   /** One-time import of Loop's Content Tracker Excel (Admin only, via ALL). */
   'content.import',
+  /** Admin > Import: staff list, ClickUp export and Loop files on one screen (Admin only, via ALL). */
+  'data.import',
   // Social Media Tracker (PRD 1.5): posts through plan, client approval, design, review and posting.
   // Admin, PMs on their own clients, the Social Media team, and people Admin gives it to (EXTRA_ACCESS).
   'social.tracker',

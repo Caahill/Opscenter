@@ -40,6 +40,7 @@ export const ContentImportDto = defineDto('ContentImport', {
   dryRun: 'contentImport.dryRun',
   rows: 'contentImport.rows',
   created: 'contentImport.created',
+  toAdd: 'contentImport.toAdd',
   skipped: 'contentImport.skipped',
   bySection: 'contentImport.bySection',
   unmatchedClients: 'contentImport.unmatchedClients',

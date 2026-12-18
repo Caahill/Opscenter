@@ -42,7 +42,7 @@ export function LoopImport() {
     }
   };
   const ok = (results ?? []).flatMap((r) => (r.report ? [r.report] : []));
-  const toAdd = ok.reduce((n, r) => n + (imported ? r.created : r.rows - r.skipped), 0);
+  const toAdd = ok.reduce((n, r) => n + (imported ? r.created : r.toAdd), 0);
   const missing = [...new Set(ok.flatMap((r) => r.unmatchedClients))].sort();
   const people = [...new Set(ok.flatMap((r) => r.unmatchedPeople))].sort();
 
@@ -86,7 +86,7 @@ export function LoopImport() {
                         <span className="font-medium">{monthName(r.report.month)}</span>
                         <span className="text-muted">
                           {' '}
-                          · {imported ? r.report.created : r.report.rows - r.report.skipped} rows
+                          · {imported ? r.report.created : r.report.toAdd} rows
                           {r.report.skipped ? `, ${r.report.skipped} already there` : ''}
                           {r.report.bySection.length ? ` (${r.report.bySection.map((s) => `${CONTENT_SECTION_LABELS[s.section]} ${s.rows}`).join(', ')})` : ''}
                         </span>

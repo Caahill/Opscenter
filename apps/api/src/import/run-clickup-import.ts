@@ -11,10 +11,7 @@ import { PrismaClient } from '@opshub/db';
 import { loadEnv } from '../config/env';
 import { CryptoService } from '../crypto/crypto.service';
 import { createKeyProvider } from '../crypto/key-providers';
-import { parseCsv, tasksFromExport } from '../../../../tools/clickup-import/src/export-file';
-import { loadMapping } from '../../../../tools/clickup-import/src/mapping';
-import { buildPlan } from '../../../../tools/clickup-import/src/plan';
-import { importRecords } from '../../../../tools/clickup-import/src/source';
+import { buildPlan, importRecords, loadMapping, MAPPING_PATH, parseCsv, tasksFromExport } from '@opshub/clickup-import';
 import { writeImport } from './clickup-writer';
 
 const rootEnv = resolve(__dirname, '../../../../.env');
@@ -39,7 +36,7 @@ async function main() {
   if (!csv || !pmEmail) throw new Error('Pass --from-csv <ClickUp export CSV> and --pm <email of the Admin who will own imported clients>.');
 
   const cwd = process.env.INIT_CWD ?? process.cwd();
-  const mapping = loadMapping(arg('--mapping') ?? resolve(__dirname, '../../../../tools/clickup-import/mapping.yaml'));
+  const mapping = loadMapping(arg('--mapping') ?? MAPPING_PATH);
   const read = tasksFromExport(parseCsv(readFileSync(resolve(cwd, csv), 'utf8')), mapping);
   const plan = buildPlan(mapping, read.tasksByList);
   if (plan.gaps.length) throw new Error(`mapping.yaml does not cover ${plan.gaps.length} list/status pairs. Run the dry run and fix mapping-gaps.csv first.`);
