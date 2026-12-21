@@ -24,7 +24,12 @@ export async function api<T>(path: string, opts: { allowForbidden?: boolean; all
     cache: 'no-store',
   });
   if (res.status === 401) redirect('/login');
-  if (res.status === 403 && !opts.allowForbidden) redirect('/no-access');
+  if (res.status === 403) {
+    // Signed in with an Admin's starting password: nothing else until it is changed.
+    const body = (await res.clone().json().catch(() => null)) as ApiError | null;
+    if (body?.error.code === 'PASSWORD_CHANGE_REQUIRED') redirect('/change-password');
+    if (!opts.allowForbidden) redirect('/no-access');
+  }
   if (res.status === 404 && !opts.allowMissing) notFound();
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as ApiError | null;
@@ -57,6 +62,9 @@ export const getMe = () => api<MeView>('/me');
 
 /** Shows the seed-user picker. The API refuses dev login in production regardless. */
 export const isDevAuth = () => (process.env.AUTH_MODE ?? 'dev') === 'dev';
+
+/** Email and password set in Ops Hub (staff office email is Outlook). The API decides; this only picks the screens. */
+export const isPasswordAuth = () => process.env.AUTH_MODE === 'password';
 
 /**
  * Where the browser opens its live connection. Deployed (`next start`), this origin (''): the

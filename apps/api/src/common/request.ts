@@ -6,6 +6,8 @@ export interface AuthedViewer extends Viewer {
   name: string;
   email: string;
   roles: Role[];
+  /** Signed in with an Admin's starting password: only @Authenticated routes until it is changed. */
+  mustChangePassword?: boolean;
 }
 
 export interface OpsRequest extends Request {

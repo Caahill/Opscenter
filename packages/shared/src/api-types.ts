@@ -25,11 +25,21 @@ export interface UserView {
   createdAt: string;
   /** Access given by Admin on top of the roles, e.g. 'content.tracker'. */
   extraAccess: string[];
+  /** AUTH_MODE=password: none (cannot sign in yet), starting (Admin's starting password) or set. */
+  passwordState: 'none' | 'starting' | 'set';
 }
 
 export interface MeView extends UserView {
   teamName: string | null;
   permissions: string[];
+  /** AUTH_MODE=password: signed in with an Admin's starting password, so only a password change is allowed. */
+  mustChangePassword: boolean;
+}
+
+/** An Admin's starting password for one person, shown once (AUTH_MODE=password). */
+export interface StartingPasswordView {
+  userId: string;
+  password: string;
 }
 
 export interface TeamView {

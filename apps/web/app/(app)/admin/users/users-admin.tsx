@@ -1,6 +1,16 @@
 'use client';
-import { EXTRA_ACCESS, EXTRA_ACCESS_LABELS, ROLE_LABELS, ROLES, type ExtraAccess, type Role, type TeamView, type UserView } from '@opshub/shared';
-import { Button, Card, Chip, Input, Label, NativeSelect } from '@opshub/ui';
+import {
+  EXTRA_ACCESS,
+  EXTRA_ACCESS_LABELS,
+  ROLE_LABELS,
+  ROLES,
+  type ExtraAccess,
+  type Role,
+  type StartingPasswordView,
+  type TeamView,
+  type UserView,
+} from '@opshub/shared';
+import { Button, Card, Chip, Input, Label, NativeSelect, useConfirm } from '@opshub/ui';
 import { useState, type FormEvent } from 'react';
 import { send, useAction } from '@/lib/client';
 
@@ -27,7 +37,76 @@ function RolePicker({ value, onChange }: { value: Role[]; onChange: (roles: Role
   );
 }
 
-function InviteForm({ teams }: { teams: TeamView[] }) {
+/**
+ * AUTH_MODE=password: makes a starting password and shows it once. The person must pick their own
+ * at first sign-in. Making a new one also signs them out, so it doubles as "forgot password".
+ */
+function StartingPassword({ user }: { user: UserView }) {
+  const { run, error, busy } = useAction();
+  const [shown, setShown] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [confirm, dialog] = useConfirm();
+
+  async function make() {
+    if (
+      user.passwordState !== 'none' &&
+      !(await confirm({
+        title: `New starting password for ${user.name}?`,
+        description: 'Their current password stops working and they are signed out everywhere.',
+        confirmLabel: 'Make new password',
+        destructive: true,
+      }))
+    ) {
+      return;
+    }
+    const out = await run(() => send<StartingPasswordView>('POST', `/users/${user.id}/password`));
+    if (out) {
+      setShown(out.password);
+      setCopied(false);
+    }
+  }
+
+  return (
+    <div className="mt-3 rounded-lg border border-border bg-canvas p-3">
+      {shown ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-[14px]">Starting password for {user.name}:</span>
+          <code className="rounded bg-surface px-2 py-1 font-mono text-[15px] font-semibold">{shown}</code>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void navigator.clipboard.writeText(shown).then(() => setCopied(true))}
+          >
+            {copied ? 'Copied' : 'Copy'}
+          </Button>
+          <Button variant="tertiary" size="sm" onClick={() => setShown(null)}>
+            Hide
+          </Button>
+          <p className="w-full text-[13px] text-muted">
+            Send it to {user.name} with their email ({user.email}). It is shown only this once. Ops Hub asks them to pick their own password when they sign in.
+          </p>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-[14px] text-muted">
+            {user.passwordState === 'none'
+              ? 'No password yet, so this person cannot sign in.'
+              : user.passwordState === 'starting'
+                ? 'Has a starting password and has not picked their own yet.'
+                : 'Has their own password. Make a new starting password if they forgot it.'}
+          </span>
+          <Button variant="outline" size="sm" disabled={busy} onClick={() => void make()}>
+            {user.passwordState === 'none' ? 'Make starting password' : 'New starting password'}
+          </Button>
+        </div>
+      )}
+      {error ? <p className="mt-2 text-[14px] text-error">{error}</p> : null}
+      {dialog}
+    </div>
+  );
+}
+
+function InviteForm({ teams, passwordAuth }: { teams: TeamView[]; passwordAuth: boolean }) {
   const { run, error, busy } = useAction();
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
@@ -46,9 +125,12 @@ function InviteForm({ teams }: { teams: TeamView[] }) {
   return (
     <Card className="mb-6">
       <Label>Invite a user</Label>
+      {passwordAuth ? (
+        <p className="mt-1 text-[13px] text-muted">After inviting, click Edit on the person and make their starting password.</p>
+      ) : null}
       <form onSubmit={submit} className="mt-3 grid gap-3 md:grid-cols-2">
         <Input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required />
-        <Input placeholder="name@syspreedigital.com" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <Input placeholder="Work email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         <div className="md:col-span-2">
           <RolePicker value={roles} onChange={setRoles} />
         </div>
@@ -71,7 +153,7 @@ function InviteForm({ teams }: { teams: TeamView[] }) {
   );
 }
 
-function UserRow({ user, teams, isMe }: { user: UserView; teams: TeamView[]; isMe: boolean }) {
+function UserRow({ user, teams, isMe, passwordAuth }: { user: UserView; teams: TeamView[]; isMe: boolean; passwordAuth: boolean }) {
   const { run, error, busy } = useAction();
   const [editing, setEditing] = useState(false);
   const [roles, setRoles] = useState<Role[]>(user.roles);
@@ -108,6 +190,7 @@ function UserRow({ user, teams, isMe }: { user: UserView; teams: TeamView[]; isM
             </Chip>
           ))}
           {user.active ? null : <Chip tone="warning">Deactivated</Chip>}
+          {passwordAuth && user.active && user.passwordState === 'none' ? <Chip tone="warning">No password yet</Chip> : null}
           <Button variant="tertiary" onClick={() => setEditing((v) => !v)}>
             {editing ? 'Close' : 'Edit'}
           </Button>
@@ -137,6 +220,11 @@ function UserRow({ user, teams, isMe }: { user: UserView; teams: TeamView[]; isM
           <Button disabled={busy || roles.length === 0} onClick={save}>
             Save
           </Button>
+          {passwordAuth && !isMe && user.active ? (
+            <div className="md:col-span-4">
+              <StartingPassword user={user} />
+            </div>
+          ) : null}
           <fieldset className="flex flex-wrap items-center gap-4 md:col-span-4">
             <legend className="sr-only">Extra access</legend>
             <span className="text-[13px] text-muted">Extra access:</span>
@@ -159,14 +247,14 @@ function UserRow({ user, teams, isMe }: { user: UserView; teams: TeamView[]; isM
   );
 }
 
-export function UsersAdmin({ users, teams, meId }: { users: UserView[]; teams: TeamView[]; meId: string }) {
+export function UsersAdmin({ users, teams, meId, passwordAuth }: { users: UserView[]; teams: TeamView[]; meId: string; passwordAuth: boolean }) {
   return (
     <>
-      <InviteForm teams={teams} />
+      <InviteForm teams={teams} passwordAuth={passwordAuth} />
       <Card className="p-0">
         <ul className="divide-y divide-surface-alt">
           {users.map((u) => (
-            <UserRow key={u.id} user={u} teams={teams} isMe={u.id === meId} />
+            <UserRow key={u.id} user={u} teams={teams} isMe={u.id === meId} passwordAuth={passwordAuth} />
           ))}
         </ul>
       </Card>

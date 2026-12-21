@@ -31,6 +31,21 @@ export type PageQuery = z.infer<typeof PageQuery>;
 export const DevLoginInput = z.object({ userId: id });
 export type DevLoginInput = z.infer<typeof DevLoginInput>;
 
+/** AUTH_MODE=password. The length rule lives in newPassword only, so an old short password can still sign in. */
+export const PASSWORD_MIN_LENGTH = 10;
+const newPassword = z
+  .string()
+  .min(PASSWORD_MIN_LENGTH, `Use at least ${PASSWORD_MIN_LENGTH} characters`)
+  .max(128, 'Use at most 128 characters');
+
+export const PasswordLoginInput = z.object({ email: staffEmail, password: z.string().min(1).max(128) });
+export type PasswordLoginInput = z.infer<typeof PasswordLoginInput>;
+
+export const ChangePasswordInput = z
+  .object({ currentPassword: z.string().min(1).max(128), newPassword })
+  .refine((v) => v.currentPassword !== v.newPassword, { message: 'Pick a password different from the current one', path: ['newPassword'] });
+export type ChangePasswordInput = z.infer<typeof ChangePasswordInput>;
+
 export const CreateUserInput = z.object({
   email: staffEmail,
   name: z.string().trim().min(1).max(120),

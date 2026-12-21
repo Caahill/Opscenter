@@ -162,6 +162,7 @@ const PATHS: Record<string, ReactNode> = {
   file: <path d="M6.5 3.5h7l4 4v12a1 1 0 0 1-1 1h-10a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1ZM13.5 3.5v4h4M9 13h6M9 16.5h4" />,
   logout: <path d="M14 5h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h9" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  lock: <path d="M6.5 10.5h11a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1ZM8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3M12 14.5v2.5" />,
   calendar: (
     <>
       <rect x="4" y="5.5" width="16" height="14" rx="2" />

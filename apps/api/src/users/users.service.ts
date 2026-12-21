@@ -8,6 +8,7 @@ import { Errors } from '../common/errors';
 import type { AuthedViewer } from '../common/request';
 import { PrismaService } from '../prisma/prisma.service';
 import { SessionService } from '../auth/session.service';
+import { hashPassword, startingPassword } from '../auth/password';
 
 const OPEN_STATUSES = ['NOT_STARTED', 'ACTIVE', 'WAITING_ON_CLIENT', 'ON_HOLD'] as const;
 
@@ -25,6 +26,8 @@ export function toUserData(u: User) {
     active: u.active,
     createdAt: u.createdAt,
     extraAccess: u.extraAccess,
+    // AUTH_MODE=password: whether the person can sign in yet. Never the hash.
+    passwordState: !u.passwordHash ? 'none' : u.mustChangePassword ? 'starting' : 'set',
   };
 }
 
@@ -118,6 +121,26 @@ export class UsersService {
 
     if (deactivating) await this.sessions.revokeAllForUser(id);
     return user;
+  }
+
+  /**
+   * AUTH_MODE=password: a starting password for a new person, or after they forget theirs. Signs
+   * them out everywhere; only the hash is stored and the audit log never holds the password.
+   */
+  async setStartingPassword(actor: AuthedViewer, id: string) {
+    if (this.env.AUTH_MODE !== 'password') throw Errors.notFound();
+    if (id === actor.userId) throw Errors.invalidState('Use Change password for your own password');
+    const user = await this.prisma.user.findUnique({ where: { id } });
+    if (!user) throw Errors.notFound('User');
+    if (!user.active) throw Errors.invalidState('Reactivate this person first');
+    const password = startingPassword();
+    await this.prisma.user.update({
+      where: { id },
+      data: { passwordHash: await hashPassword(password), mustChangePassword: true, passwordChangedAt: new Date(), failedLogins: 0, lockedUntil: null },
+    });
+    await this.sessions.revokeAllForUser(id);
+    await this.audit.record(actor.userId, 'PASSWORD_RESET', 'User', id, {});
+    return { userId: id, password };
   }
 
   /**
