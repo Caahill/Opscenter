@@ -109,6 +109,42 @@ enum ReportFrequency {
   MONTHLY
 }
 
+enum NdaStatus {
+  REQUESTED
+  AWAITING_APPROVAL
+  SENT
+  CANCELLED
+}
+
+/// NDA requests (21 Dec 2026): the client's PM or Admin asks, the NDA maker uploads the PDF, whoever
+/// asked approves, and it is emailed to the picked client contact.
+model NdaRequest {
+  id              String    @id @default(cuid())
+  clientId        String
+  client          Client    @relation(fields: [clientId], references: [id])
+  contactId       String
+  contact         Contact   @relation(fields: [contactId], references: [id])
+  /// Masked before storage (maskBody), like billing descriptions.
+  note            String?
+  status          NdaStatus @default(REQUESTED)
+  requestedById   String
+  fileKey         String?
+  fileName        String?
+  uploadedById    String?
+  uploadedAt      DateTime?
+  changeNote      String?
+  approvedById    String?
+  approvedAt      DateTime?
+  sentAt          DateTime?
+  communicationId String?
+  cancelledAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([clientId])
+  @@index([status])
+}
+
 /// Proforma (before payment) or Tax invoice; Accounts picks one when uploading.
 enum InvoiceType {
   PROFORMA
@@ -207,6 +243,7 @@ model Client {
   communications      Communication[]
   createdAt           DateTime               @default(now())
   billingRequests     BillingRequest[]
+  ndaRequests         NdaRequest[]
   rankingChecks       RankingCheck[]
   rankingSettings     RankingClientSetting[]
   rankingRuns         RankingRun[]
@@ -220,17 +257,18 @@ model Client {
 }
 
 model Contact {
-  id        String  @id @default(cuid())
-  clientId  String
-  client    Client  @relation(fields: [clientId], references: [id])
-  role      String // DECISION_MAKER, MARKETING, BILLING, TECHNICAL
-  label     String // safe display label, e.g. "Marketing contact"
-  nameEnc   Bytes
-  emailEnc  Bytes?
-  phoneEnc  Bytes?
-  emailHash String? @unique // HMAC-SHA256 for lookup without decrypting
-  phoneHash String? @unique
-  keyId     String
+  id          String       @id @default(cuid())
+  clientId    String
+  client      Client       @relation(fields: [clientId], references: [id])
+  ndaRequests NdaRequest[]
+  role        String // DECISION_MAKER, MARKETING, BILLING, TECHNICAL
+  label       String // safe display label, e.g. "Marketing contact"
+  nameEnc     Bytes
+  emailEnc    Bytes?
+  phoneEnc    Bytes?
+  emailHash   String?      @unique // HMAC-SHA256 for lookup without decrypting
+  phoneHash   String?      @unique
+  keyId       String
 }
 
 model Credential {
@@ -296,18 +334,18 @@ model Package {
 }
 
 model Project {
-  id                String      @id @default(cuid())
+  id                String           @id @default(cuid())
   clientId          String
-  client            Client      @relation(fields: [clientId], references: [id])
+  client            Client           @relation(fields: [clientId], references: [id])
   department        Department
   pipelineId        String
   stageId           String
-  stage             Stage       @relation(fields: [stageId], references: [id])
+  stage             Stage            @relation(fields: [stageId], references: [id])
   packageId         String?
-  package           Package?    @relation(fields: [packageId], references: [id])
+  package           Package?         @relation(fields: [packageId], references: [id])
   type              ProjectType
   // Defaults to the stage's status type; WAITING_ON_CLIENT, ON_HOLD and STOPPED can be set at any stage.
-  statusType        StatusType  @default(NOT_STARTED)
+  statusType        StatusType       @default(NOT_STARTED)
   startDate         DateTime?
   endDate           DateTime?
   /// Client timeline (PRD 1.1): days the PM planned, and [{stageId, days}] when set per stage.
@@ -320,17 +358,17 @@ model Project {
   reportSentFor     String?
   renewalDate       DateTime?
   cycleDay          Int? // day of month the cycle starts
-  health            Health      @default(ON_TRACK)
+  health            Health           @default(ON_TRACK)
   holdReason        String?
   stopReason        StopReason?
   stopNote          String?
   pmId              String
   teamId            String?
-  team              Team?       @relation(fields: [teamId], references: [id])
+  team              Team?            @relation(fields: [teamId], references: [id])
   value             Decimal? // restricted
   billingCycle      String? // restricted
   parentProjectId   String? // hand-off source (e.g. WEB_DEV -> AMC)
-  memberSendEnabled Boolean     @default(false) // PRD OQ10: Team Members may email this client
+  memberSendEnabled Boolean          @default(false) // PRD OQ10: Team Members may email this client
 
   tasks           Task[]
   workLogs        WorkLog[]

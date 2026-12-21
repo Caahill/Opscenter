@@ -81,10 +81,18 @@ export const ACTIONS = [
   // Social Media Tracker (PRD 1.5): posts through plan, client approval, design, review and posting.
   // Admin, PMs on their own clients, the Social Media team, and people Admin gives it to (EXTRA_ACCESS).
   'social.tracker',
+  // NDA requests (added 21 Dec 2026): the client's PM or Admin asks; whoever Admin ticks "Makes NDAs"
+  // (EXTRA_ACCESS) uploads the PDF. nda.read lists them: Admin, PMs on their clients, NDA makers.
+  'nda.read',
+  'nda.request',
+  'nda.make',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
 type Grants = Partial<Record<Action, Scope>>;
+
+/** Actions an extra access also grants, so the person can see what they work on. */
+const EXTRA_IMPLIES: Partial<Record<string, Action[]>> = { 'nda.make': ['nda.read'] };
 
 /** PRD access matrix, translated into action -> scope per role. */
 export const ROLE_GRANTS: Record<Role, Grants> = {
@@ -92,6 +100,9 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
   PM: {
     'user.read': 'ALL',
     'team.read': 'ALL',
+    // NDA requests on their own clients.
+    'nda.read': 'OWN_CLIENTS',
+    'nda.request': 'OWN_CLIENTS',
     // PMs may open any client; unmasked fields only on their own (fields.ts, PM_OWN vs PM_OTHER).
     'client.read': 'ALL',
     'client.manage': 'OWN_CLIENTS',
@@ -257,6 +268,8 @@ export function scopesFor(roles: readonly Role[], action: Action, teamDepartment
   if (teamDepartments && out.has('SOCIAL_TEAM') && !teamDepartments.includes('SOCIAL_MEDIA')) out.delete('SOCIAL_TEAM');
   // Access Admin gave this one person (only actions listed in EXTRA_ACCESS can be given this way).
   if (extraAccess?.includes(action) && (EXTRA_ACCESS as readonly string[]).includes(action)) out.add('ALL');
+  // An extra access can bring the reading it needs (an NDA maker sees the NDA requests).
+  if (extraAccess?.some((x) => (EXTRA_ACCESS as readonly string[]).includes(x) && EXTRA_IMPLIES[x]?.includes(action))) out.add('ALL');
   return [...out];
 }
 

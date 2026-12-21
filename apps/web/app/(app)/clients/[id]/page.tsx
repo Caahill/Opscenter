@@ -1,7 +1,8 @@
-import { BILLING_REASON_LABELS, BILLING_STATUS_LABELS, CLIENT_STATUS_LABELS, CONTACT_ROLE_LABELS, DEPARTMENT_LABELS, type Client360View, type ContactRole, type MeView, type PackageView, type TeamView, type UserView } from '@opshub/shared';
+import { BILLING_REASON_LABELS, BILLING_STATUS_LABELS, CLIENT_STATUS_LABELS, CONTACT_ROLE_LABELS, DEPARTMENT_LABELS, type Client360View, type ContactRole, type MeView, type NdaView, type PackageView, type TeamView, type UserView } from '@opshub/shared';
 import { Card, Chip, Field, Label, Masked, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
-import { api } from '@/lib/api';
+import { api, apiIfAllowed } from '@/lib/api';
+import { ClientNdas } from '@/features/ndas/nda-parts';
 import { HealthChip, PriorityChip, StatusChip } from '@/components/chips';
 import { formatDate, formatMoney, isOverdue } from '@/lib/format';
 import { AddContactForm, EditClientForm, StartProjectForm } from './client-forms';
@@ -17,6 +18,9 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const [packages, teams, users] = canManage
     ? await Promise.all([api<PackageView[]>('/packages'), api<TeamView[]>('/teams'), api<UserView[]>('/users')])
     : [[], [], []];
+  // NDAs: the PM of this client or Admin (the director) asks; the API decides who sees which.
+  const ndas = me.permissions.includes('nda.read') ? await apiIfAllowed<NdaView[]>(`/ndas?clientId=${client.id}`) : null;
+  const canRequestNda = me.permissions.includes('nda.request') && (me.roles.includes('ADMIN') || client.pmId === me.id);
 
   return (
     <>
@@ -116,6 +120,15 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           </ul>
           {canManage ? <AddContactForm clientId={client.id} /> : null}
         </Card>
+
+        {ndas !== null ? (
+          <ClientNdas
+            clientId={client.id}
+            ndas={ndas}
+            canRequest={canRequestNda && client.status === 'ACTIVE'}
+            contacts={data.contacts.filter((c) => c.email).map((c) => ({ id: c.id, label: `${c.role ? CONTACT_ROLE_LABELS[c.role as ContactRole] : 'Contact'}${typeof c.name === 'string' ? `: ${c.name}` : ''}` }))}
+          />
+        ) : null}
 
         <Card className="lg:col-span-2">
           <Label>Open tasks you can see</Label>

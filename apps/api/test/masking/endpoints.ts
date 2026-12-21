@@ -30,6 +30,16 @@ const waThread = async (ctx: TestContext) =>
 const demoBilling = async (ctx: TestContext) =>
   (await ctx.prisma.billingRequest.findFirstOrThrow({ where: { client: { companyName: 'Demo Co' }, reason: 'ADDITIONAL_TASK' }, orderBy: { createdAt: 'asc' } })).id;
 
+// A Demo Co NDA request (made here so the crawler has a row; nda.api.test covers the flow).
+const demoNda = async (ctx: TestContext) => {
+  const found = await ctx.prisma.ndaRequest.findFirst({ where: { client: { companyName: 'Demo Co' } } });
+  if (found) return found.id;
+  const client = await ctx.prisma.client.findFirstOrThrow({ where: { companyName: 'Demo Co' } });
+  const contact = await ctx.prisma.contact.findFirstOrThrow({ where: { clientId: client.id } });
+  const pm = await ctx.prisma.user.findFirstOrThrow({ where: { email: 'pm@dev.local' } });
+  return (await ctx.prisma.ndaRequest.create({ data: { clientId: client.id, contactId: contact.id, requestedById: pm.id, note: 'Mutual NDA' } })).id;
+};
+
 // The Demo Co SEO project channel; the demo seed posts a message in it that pastes client details.
 const demoChannel = async (ctx: TestContext) =>
   (await ctx.prisma.chatChannel.findUniqueOrThrow({ where: { projectId: await demoProject(ctx, 'SEO') } })).id;
@@ -197,6 +207,8 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
   { route: '/api/v1/billing-requests', url: async (c) => `/api/v1/billing-requests?clientId=${await demoClient(c)}` },
   { route: '/api/v1/billing-requests/:id', url: async (c) => `/api/v1/billing-requests/${await demoBilling(c)}` },
   { route: '/api/v1/billing-requests/options' },
+  { route: '/api/v1/ndas' },
+  { route: '/api/v1/ndas/:id', url: async (c) => `/api/v1/ndas/${await demoNda(c)}` },
   { route: '/api/v1/renewals' },
   { route: '/api/v1/renewals', url: async () => '/api/v1/renewals?within=365' },
 
@@ -217,6 +229,7 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
 /** GET routes that cannot return client data as JSON, with the reason. */
 export const MASKING_EXEMPT: Record<string, string> = {
   '/api/v1/billing-requests/:id/invoice': 'invoice PDF download; same row scope as /billing-requests/:id (invoice.api.test)',
+  '/api/v1/ndas/:id/file': 'NDA PDF download; same row scope as /ndas/:id (nda.api.test)',
   '/healthz': 'static status',
   '/api/v1/auth/google': 'redirect to Google',
   '/api/v1/auth/callback': 'redirect after sign-in',

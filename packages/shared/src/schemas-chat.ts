@@ -88,6 +88,7 @@ export const KIND_CATEGORY: Record<string, NotificationCategory> = {
   RENEWAL_DUE: 'BILLING',
   RENEWAL_DECIDED: 'BILLING',
   REPORT_DUE: 'DUE',
+  NDA: 'ASSIGNMENT',
   LEAVE_IMPACT: 'TEAM',
 };
 export const categoryOf = (kind: string): NotificationCategory => KIND_CATEGORY[kind] ?? 'OTHER';
