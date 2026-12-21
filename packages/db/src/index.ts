@@ -8,6 +8,7 @@ export * from './templates';
 export * from './leave-impact';
 export * from './renewal-alerts';
 export * from './report-reminders';
+export * from './social-reminders';
 export * from './notify-delivery';
 export * from './rankings-import';
 export * from './ranking-slots';

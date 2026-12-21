@@ -7,7 +7,9 @@ import { maskBody, present, resolveVisibility, type Scope } from '@opshub/policy
 import {
   SOCIAL_MOVES,
   SOCIAL_STEP_LABELS,
+  socialWindow,
   type CreateSocialPostInput,
+  type SocialReminderInput,
   type SocialMoveView,
   type SocialPostView,
   type SocialStep,
@@ -15,8 +17,9 @@ import {
 } from '@opshub/shared';
 import { Errors } from '../common/errors';
 import type { AuthedViewer } from '../common/request';
+import { NotifyService } from '../notifications/notify.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { SocialMonthDto, SocialPostDto } from './social.dtos';
+import { SocialMonthDto, SocialPostDto, SocialReminderDto } from './social.dtos';
 
 const include = {
   client: { select: { companyName: true } },
@@ -59,6 +62,8 @@ function view(r: Row, names: Map<string, string>, noteRule: string): SocialPostV
     postOn: day(r.postOn),
     link: r.link,
     note: r.note,
+    clientRequest: note(r.clientRequest),
+    clientRequestAt: r.clientRequestAt?.toISOString() ?? null,
     history: movesOf(r.history).map(
       (m): SocialMoveView => ({ from: m.from, to: m.to, at: m.at, byName: names.get(m.byId) ?? null, note: note(m.note) }),
     ),
@@ -74,7 +79,33 @@ function clientWhere(v: AuthedViewer, scopes: Scope[]): Prisma.ClientWhereInput 
 
 @Injectable()
 export class SocialService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notify: NotifyService,
+  ) {}
+
+  /** A client request was logged: the designer, the reviewer and the Social Media Team Leaders hear. */
+  private async tellClientRequest(v: AuthedViewer, r: Row) {
+    if (!r.clientRequest) return;
+    const leaders = (await this.prisma.team.findMany({ where: { department: 'SOCIAL_MEDIA' }, select: { leaderId: true } })).map((t) => t.leaderId);
+    const to = [...new Set([r.designerId, r.reviewerId, ...leaders])].filter((id): id is string => Boolean(id) && id !== v.userId);
+    await this.notify.notify(
+      to,
+      { kind: 'SOCIAL_CLIENT_REQUEST', title: `Client request: ${r.client.companyName} - ${r.title}`, body: r.clientRequest, link: `/social?month=${r.month}` },
+      v.userId,
+    );
+  }
+
+  /** Each person's own reminder time. */
+  async reminder(v: AuthedViewer) {
+    const u = await this.prisma.user.findUniqueOrThrow({ where: { id: v.userId }, select: { socialRemindHour: true, socialRemindDays: true } });
+    return present(SocialReminderDto, { hour: u.socialRemindHour, days: u.socialRemindDays });
+  }
+
+  async saveReminder(v: AuthedViewer, input: SocialReminderInput) {
+    await this.prisma.user.update({ where: { id: v.userId }, data: { socialRemindHour: input.hour, socialRemindDays: input.days } });
+    return this.reminder(v);
+  }
 
   private async names(rows: Row[]) {
     const ids = [...new Set(rows.flatMap((r) => movesOf(r.history).map((m) => m.byId)))];
@@ -138,20 +169,25 @@ export class SocialService {
         kind: input.kind ?? 'STATIC',
         designerId: input.designerId ?? null,
         reviewerId: input.reviewerId ?? null,
-        dueDate: input.dueDate ? new Date(input.dueDate) : null,
+        // No due date given: the last day of the planning window (January posts: 31 Dec).
+        dueDate: new Date(input.dueDate || socialWindow(input.month).deadline),
         postOn: input.postOn ? new Date(input.postOn) : null,
         link: input.link || null,
         note: input.note || null,
+        ...(input.clientRequest?.trim() ? { clientRequest: maskBody(input.clientRequest.trim()), clientRequestAt: new Date(), clientRequestById: v.userId } : {}),
         createdById: v.userId,
       },
       include,
     });
+    await this.tellClientRequest(v, r);
     return (await this.present(v, [r]))[0];
   }
 
   async update(v: AuthedViewer, scopes: Scope[], id: string, input: UpdateSocialPostInput) {
-    await this.load(v, scopes, id);
+    const before = await this.load(v, scopes, id);
     await this.assertRefs(v, scopes, input);
+    const ask = input.clientRequest === undefined ? undefined : input.clientRequest?.trim() ? maskBody(input.clientRequest.trim()) : null;
+    const askChanged = ask !== undefined && ask !== before.clientRequest;
     const r = await this.prisma.socialPost.update({
       where: { id },
       data: {
@@ -164,9 +200,11 @@ export class SocialService {
         postOn: input.postOn === undefined ? undefined : input.postOn ? new Date(input.postOn) : null,
         link: input.link === undefined ? undefined : input.link || null,
         note: input.note === undefined ? undefined : input.note || null,
+        ...(askChanged ? { clientRequest: ask, clientRequestAt: ask ? new Date() : null, clientRequestById: ask ? v.userId : null } : {}),
       },
       include,
     });
+    if (askChanged && ask) await this.tellClientRequest(v, r);
     return (await this.present(v, [r]))[0];
   }
 

@@ -705,6 +705,12 @@ export const FIELD_POLICY = {
   'social.note': MASKED_TEXT,
   // Steps, times and names; each move's note gets the social.note rule in the service.
   'social.history': PUBLIC,
+  // What the client asked for; stored masked, shown like the post note (21 Dec 2026).
+  'social.clientRequest': MASKED_TEXT,
+  'social.clientRequestAt': PUBLIC,
+  // Each person's own Social Media reminder time.
+  'socialReminder.hour': PUBLIC,
+  'socialReminder.days': PUBLIC,
   'socialMonth.month': PUBLIC,
   'socialMonth.posts': PUBLIC,
   'socialMonth.reports': CLIENT_DIRECTORY,

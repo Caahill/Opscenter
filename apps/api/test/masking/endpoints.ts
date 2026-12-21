@@ -119,6 +119,7 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
         await c.prisma.socialPost.create({
           data: {
             month: '2030-01', clientId, title: 'Launch carousel', kind: 'CAROUSEL', step: 'DESIGN', note: 'Use the new logo', link: 'https://docs.example.com/demo-post', createdById: user.id,
+            clientRequest: 'Post it on the 5th', clientRequestAt: new Date(), clientRequestById: user.id,
             history: [{ from: 'INTERNAL_REVIEW', to: 'DESIGN', at, byId: user.id, note: 'Fix the colours' }],
           },
         });
@@ -127,6 +128,7 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
       return '/api/v1/social?month=2030-01';
     },
   },
+  { route: '/api/v1/social/reminder' },
   { route: '/api/v1/rankings/queue', url: async () => '/api/v1/rankings/queue' },
   {
     route: '/api/v1/rankings/queue/:id',

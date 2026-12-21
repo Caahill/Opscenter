@@ -35,6 +35,53 @@ export const SOCIAL_MOVES: Record<SocialStep, { next: SocialStep | null; nextLab
   POSTED: { next: null, nextLabel: null, back: 'APPROVED', backLabel: 'Not posted yet' },
 };
 
+/**
+ * Planning window (decided by Vedika on 21 Dec 2026): a month's posts are planned in the month
+ * before, from the 15th to its last day, so January posts run 15 to 31 December. By the last day
+ * every post is client-approved and scheduled.
+ */
+export const SOCIAL_PLAN_START_DAY = 15;
+export function socialWindow(month: string): { start: string; deadline: string } {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  const py = m === 1 ? y - 1 : y;
+  const pm = m === 1 ? 12 : m - 1;
+  const last = new Date(Date.UTC(py, pm, 0)).getUTCDate();
+  const mm = String(pm).padStart(2, '0');
+  return { start: `${py}-${mm}-${String(SOCIAL_PLAN_START_DAY).padStart(2, '0')}`, deadline: `${py}-${mm}-${String(last).padStart(2, '0')}` };
+}
+
+/** The IST calendar day of an instant, as YYYY-MM-DD. */
+export const istDayOf = (iso: string | Date) => new Date(new Date(iso).getTime() + 330 * 60_000).toISOString().slice(0, 10);
+
+/**
+ * late: not scheduled yet and past its due date (or the window's last day when it has none).
+ * scheduleToday: the client approved it, so it is scheduled the same day; scheduleLate when that day passed.
+ */
+export function socialFlags(p: { month: string; step: SocialStep; dueDate: string | null; stepAt: string }, today: string) {
+  const finish = p.dueDate ?? socialWindow(p.month).deadline;
+  const open = p.step !== 'POSTED';
+  return {
+    finish,
+    late: open && today > finish,
+    scheduleToday: p.step === 'APPROVED',
+    scheduleLate: p.step === 'APPROVED' && istDayOf(p.stepAt) < today,
+  };
+}
+
+/** When each person hears about their Social Media posts (Settings, or the tracker). */
+export const SOCIAL_REMIND_DAYS = [0, 1, 2, 3] as const;
+export const SocialReminderInput = z.object({
+  hour: z.number().int().min(7).max(21).nullable(),
+  days: z.number().int().min(0).max(3),
+});
+export type SocialReminderInput = z.infer<typeof SocialReminderInput>;
+export interface SocialReminderView {
+  /** Hour of the day (IST) for the daily reminder; null means off. */
+  hour: number | null;
+  /** How many days before the due date posts start showing in it. */
+  days: number;
+}
+
 export const SOCIAL_KINDS = ['STATIC', 'CAROUSEL', 'REEL', 'STORY', 'OTHER'] as const;
 export type SocialKind = (typeof SOCIAL_KINDS)[number];
 export const SOCIAL_KIND_LABELS: Record<SocialKind, string> = { STATIC: 'Static', CAROUSEL: 'Carousel', REEL: 'Reel', STORY: 'Story', OTHER: 'Other' };
@@ -56,6 +103,8 @@ const fields = {
   postOn: day.nullable().optional(),
   link: z.string().trim().url().max(500).nullable().optional().or(z.literal('').transform(() => null)),
   note: text(1000).nullable().optional(),
+  /** What the client asked for (usually on WhatsApp): a topic, a date, a change. */
+  clientRequest: text(500).nullable().optional(),
 };
 
 export const CreateSocialPostInput = z.object({ month, clientId: ref, ...fields, kind: z.enum(SOCIAL_KINDS).optional() });
@@ -101,6 +150,8 @@ export interface SocialPostView {
   postOn: string | null;
   link: string | null;
   note: string | null;
+  clientRequest: string | null;
+  clientRequestAt: string | null;
   /** Every move, newest last. */
   history: SocialMoveView[];
 }

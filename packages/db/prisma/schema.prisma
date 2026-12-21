@@ -174,31 +174,34 @@ enum StopReason {
 }
 
 model User {
-  id              String         @id @default(cuid())
-  email           String         @unique // SySpree staff email, not client PII
-  name            String
-  roles           Role[]
-  teamId          String?
-  team            Team?          @relation("TeamMembers", fields: [teamId], references: [id])
-  leads           Team[]         @relation("TeamLeader")
-  weeklyCapacityH Decimal        @default(40)
-  skills          String[]
-  timezone        String         @default("Asia/Kolkata")
-  location        String         @default("IN") // office holidays apply by location (TechSpec 9.1)
-  active          Boolean        @default(true)
+  id               String         @id @default(cuid())
+  email            String         @unique // SySpree staff email, not client PII
+  name             String
+  roles            Role[]
+  teamId           String?
+  team             Team?          @relation("TeamMembers", fields: [teamId], references: [id])
+  leads            Team[]         @relation("TeamLeader")
+  weeklyCapacityH  Decimal        @default(40)
+  skills           String[]
+  timezone         String         @default("Asia/Kolkata")
+  location         String         @default("IN") // office holidays apply by location (TechSpec 9.1)
+  active           Boolean        @default(true)
   // Access Admin gave this person on top of their roles (EXTRA_ACCESS in packages/shared), e.g. content.tracker.
-  extraAccess     String[]       @default([])
-  createdAt       DateTime       @default(now())
-  sessions        Session[]
-  assignedTasks   Task[]         @relation("TaskAssignee")
-  leaves          Leave[]
-  workLogs        WorkLog[]
-  planItems       PlanItem[]
-  notifications   Notification[]
-  contentWriting  ContentItem[]  @relation("ContentWriter")
-  contentAsked    ContentItem[]  @relation("ContentAskedBy")
-  socialDesigning SocialPost[]   @relation("SocialDesigner")
-  socialReviewing SocialPost[]   @relation("SocialReviewer")
+  extraAccess      String[]       @default([])
+  /// Social Media reminder: hour of the day (IST, null = off) and days before due.
+  socialRemindHour Int?           @default(10)
+  socialRemindDays Int            @default(1)
+  createdAt        DateTime       @default(now())
+  sessions         Session[]
+  assignedTasks    Task[]         @relation("TaskAssignee")
+  leaves           Leave[]
+  workLogs         WorkLog[]
+  planItems        PlanItem[]
+  notifications    Notification[]
+  contentWriting   ContentItem[]  @relation("ContentWriter")
+  contentAsked     ContentItem[]  @relation("ContentAskedBy")
+  socialDesigning  SocialPost[]   @relation("SocialDesigner")
+  socialReviewing  SocialPost[]   @relation("SocialReviewer")
 }
 
 // Server-side sessions: deactivation and the 12 h idle timeout take effect on the next request.
@@ -1215,30 +1218,34 @@ enum SocialKind {
 
 /// One post (creative) for a client's month, moved step by step (PRD 1.5).
 model SocialPost {
-  id          String     @id @default(cuid())
+  id                String     @id @default(cuid())
   /// Month the post is for, as YYYY-MM.
-  month       String     @db.Char(7)
-  clientId    String
-  client      Client     @relation(fields: [clientId], references: [id])
-  title       String
-  kind        SocialKind @default(STATIC)
-  step        SocialStep @default(CONTENT_PLAN)
-  stepAt      DateTime   @default(now())
+  month             String     @db.Char(7)
+  clientId          String
+  client            Client     @relation(fields: [clientId], references: [id])
+  title             String
+  kind              SocialKind @default(STATIC)
+  step              SocialStep @default(CONTENT_PLAN)
+  stepAt            DateTime   @default(now())
   /// Who makes the creative (Design step).
-  designerId  String?
-  designer    User?      @relation("SocialDesigner", fields: [designerId], references: [id])
+  designerId        String?
+  designer          User?      @relation("SocialDesigner", fields: [designerId], references: [id])
   /// Who checks it before the client sees it (Internal review step).
-  reviewerId  String?
-  reviewer    User?      @relation("SocialReviewer", fields: [reviewerId], references: [id])
-  dueDate     DateTime?  @db.Date
-  postOn      DateTime?  @db.Date
-  link        String?
-  note        String?
+  reviewerId        String?
+  reviewer          User?      @relation("SocialReviewer", fields: [reviewerId], references: [id])
+  dueDate           DateTime?  @db.Date
+  postOn            DateTime?  @db.Date
+  link              String?
+  note              String?
+  /// What the client asked for (masked), when, and who logged it.
+  clientRequest     String?
+  clientRequestAt   DateTime?
+  clientRequestById String?
   /// Every move: [{from, to, at, byId, note}], newest last.
-  history     Json       @default("[]")
-  createdById String
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  history           Json       @default("[]")
+  createdById       String
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
 
   @@index([month])
   @@index([clientId])

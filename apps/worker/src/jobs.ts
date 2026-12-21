@@ -1,5 +1,5 @@
 // Job registry (TechSpec 8). Each job is idempotent, so retries and reruns are safe.
-import { deliverPush, importRankingRuns, processRankingRuns, tickRankingSlots, notifyLeaveImpact, sendDigests, sendDueReminders, sendRenewalAlerts, sendReportReminders, type PrismaClient, type SendMail, type SendPush } from '@opshub/db';
+import { deliverPush, importRankingRuns, processRankingRuns, tickRankingSlots, notifyLeaveImpact, sendDigests, sendDueReminders, sendRenewalAlerts, sendReportReminders, sendSocialReminders, type PrismaClient, type SendMail, type SendPush } from '@opshub/db';
 import type { DataForSeoClient, SerpConsoleClient } from '@opshub/integrations';
 import { SerpConsoleFeed } from '@opshub/shared';
 import { generateCycles, istDate } from './cycle-generate';
@@ -91,6 +91,11 @@ export const JOBS = {
   'report.reminders': {
     cron: '0 9 * * *',
     run: async ({ prisma, now }: JobContext, data: unknown) => sendReportReminders(prisma, istDay(dateArg(data, now))),
+  },
+  /** Hourly: Social Media reminders, each person at the hour they picked (IST). */
+  'social.reminders': {
+    cron: '0 * * * *',
+    run: async ({ prisma, now }: JobContext, data: unknown) => sendSocialReminders(prisma, dateArg(data, now)),
   },
   /**
    * Nightly 03:00 IST (TechSpec 10): rebuilds message search text, e.g. after a client is renamed.

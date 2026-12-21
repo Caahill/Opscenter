@@ -1,10 +1,10 @@
 'use client';
 // Add or change a Social Media Tracker post (PRD 1.5).
-import { SOCIAL_KIND_LABELS, SOCIAL_KINDS, type SocialKind, type SocialMonthView, type SocialPostView } from '@opshub/shared';
+import { SOCIAL_KIND_LABELS, SOCIAL_KINDS, socialWindow, type SocialKind, type SocialMonthView, type SocialPostView } from '@opshub/shared';
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, FieldLabel, Input, NativeSelect, SearchSelect, Textarea, useConfirm } from '@opshub/ui';
 import { useState, type ReactNode } from 'react';
 import { send, useAction } from '@/lib/client';
-import { monthName } from '@/features/content/content-parts';
+import { dayMonth, monthName } from '@/features/content/content-parts';
 
 function Row({ label, optional, children }: { label: string; optional?: boolean; children: ReactNode }) {
   return (
@@ -27,6 +27,7 @@ export function SocialForm({ view, post, open, onOpenChange }: { view: SocialMon
   const [postOn, setPostOn] = useState(post?.postOn ?? '');
   const [link, setLink] = useState(post?.link ?? '');
   const [note, setNote] = useState(post?.note ?? '');
+  const [clientRequest, setClientRequest] = useState(post?.clientRequest ?? '');
   const { run, busy, error } = useAction();
   const [confirm, confirmDialog] = useConfirm();
 
@@ -44,6 +45,7 @@ export function SocialForm({ view, post, open, onOpenChange }: { view: SocialMon
       postOn: postOn || null,
       link: link.trim() || null,
       note: note.trim() || null,
+      clientRequest: clientRequest.trim() || null,
     };
     const ok = post ? await run(() => send('PATCH', `/social/${post.id}`, fields)) : await run(() => send('POST', '/social', { ...fields, month: view.month }));
     if (ok) onOpenChange(false);
@@ -86,7 +88,7 @@ export function SocialForm({ view, post, open, onOpenChange }: { view: SocialMon
           <Row label="Reviewer" optional>
             <SearchSelect aria-label="Reviewer" options={people} value={reviewerId} onChange={setReviewerId} placeholder="No one yet" />
           </Row>
-          <Row label="Due date" optional>
+          <Row label={`Due date (blank: ${dayMonth(socialWindow(post?.month ?? view.month).deadline)})`} optional>
             <Input aria-label="Due date" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
           </Row>
           <Row label="Post on" optional>
@@ -100,6 +102,17 @@ export function SocialForm({ view, post, open, onOpenChange }: { view: SocialMon
           <div className="sm:col-span-2">
             <Row label="Comments" optional>
               <Textarea aria-label="Comments" rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
+            </Row>
+          </div>
+          <div className="sm:col-span-2">
+            <Row label="Client request" optional>
+              <Textarea
+                aria-label="Client request"
+                rows={2}
+                value={clientRequest}
+                onChange={(e) => setClientRequest(e.target.value)}
+                placeholder="What the client asked for on WhatsApp: a topic, a date, a change. The designer, reviewer and Team Leader are told."
+              />
             </Row>
           </div>
           {error ? (
