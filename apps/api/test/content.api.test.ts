@@ -87,6 +87,16 @@ describe('content tracker: the month', () => {
     expect(r.steps.completed).toEqual(expect.any(String));
     r = (await post(WRITER, `/api/v1/content/${pages!.id}/plus`)).body as ContentItemView;
     expect(r.done).toBe(2);
+    // -1 takes one back and clears Done; it never goes below 0.
+    r = (await post(WRITER, `/api/v1/content/${pages!.id}/minus`)).body as ContentItemView;
+    expect(r.done).toBe(1);
+    expect(r.steps.completed).toBeUndefined();
+    await post(WRITER, `/api/v1/content/${pages!.id}/minus`);
+    r = (await post(WRITER, `/api/v1/content/${pages!.id}/minus`)).body as ContentItemView;
+    expect(r.done).toBe(0);
+    await post(WRITER, `/api/v1/content/${pages!.id}/plus`);
+    r = (await post(WRITER, `/api/v1/content/${pages!.id}/plus`)).body as ContentItemView;
+    expect(r.done).toBe(2);
     // Changing the done count in the form keeps Done in step.
     r = (await patch(WRITER, `/api/v1/content/${pages!.id}`, { done: 1 })).body as ContentItemView;
     expect(r.done).toBe(1);
