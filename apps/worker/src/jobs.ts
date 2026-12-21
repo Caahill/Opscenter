@@ -1,5 +1,5 @@
 // Job registry (TechSpec 8). Each job is idempotent, so retries and reruns are safe.
-import { deliverPush, importRankingRuns, processRankingRuns, tickRankingSlots, notifyLeaveImpact, sendDigests, sendDueReminders, sendRenewalAlerts, type PrismaClient, type SendMail, type SendPush } from '@opshub/db';
+import { deliverPush, importRankingRuns, processRankingRuns, tickRankingSlots, notifyLeaveImpact, sendDigests, sendDueReminders, sendRenewalAlerts, sendReportReminders, type PrismaClient, type SendMail, type SendPush } from '@opshub/db';
 import type { DataForSeoClient, SerpConsoleClient } from '@opshub/integrations';
 import { SerpConsoleFeed } from '@opshub/shared';
 import { generateCycles, istDate } from './cycle-generate';
@@ -86,6 +86,11 @@ export const JOBS = {
       const { y, m, d } = istDate(dateArg(data, now));
       return sendRenewalAlerts(prisma, `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
     },
+  },
+  /** Daily 09:00 IST: weekly and monthly client reports due tomorrow, today, or missed yesterday. */
+  'report.reminders': {
+    cron: '0 9 * * *',
+    run: async ({ prisma, now }: JobContext, data: unknown) => sendReportReminders(prisma, istDay(dateArg(data, now))),
   },
   /**
    * Nightly 03:00 IST (TechSpec 10): rebuilds message search text, e.g. after a client is renamed.

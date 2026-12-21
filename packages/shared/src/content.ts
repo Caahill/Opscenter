@@ -107,6 +107,8 @@ export interface ContentImportView {
   bySection: Array<{ section: ContentSection; rows: number }>;
   /** Client names in the file with no Ops Hub client: those rows are left out. */
   unmatchedClients: string[];
+  /** Clients Ops Hub did not have: added by the import (on a preview, would be added). */
+  newClients: string[];
   /** Writer or Asked by names with no active Ops Hub person: the row is kept, the name left empty. */
   unmatchedPeople: string[];
   /** Rows that could not be read, with the reason. */

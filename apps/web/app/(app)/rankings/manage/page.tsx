@@ -51,7 +51,7 @@ export default async function RankingClientManagementPage() {
             {rows.map((r) => (
               <TableRow key={`${r.clientId}-${r.department}`}>
                 <TableCell>
-                  <Link href={`/clients/${r.clientId}`} className="font-medium hover:text-accent hover:underline">
+                  <Link href={`/rankings/${r.clientId}`} className="font-medium hover:text-accent hover:underline">
                     {r.clientName}
                   </Link>
                   <span className="block text-[12px] text-muted">{r.website ? bare(r.website) : <span className="text-warning">No website, runs cannot be matched</span>}</span>
