@@ -52,6 +52,7 @@ export default async function BillingRequestPage({ params }: { params: Promise<{
               </Field>
               <Field label="PM">{r.pmName}</Field>
               <Field label="Asked by">{r.raisedByName}</Field>
+              <Field label="Asked for">{INVOICE_TYPE_LABELS[r.invoiceType ?? 'TAX']}</Field>
               {r.invoiceNo ? <Field label={r.invoiceType ? INVOICE_TYPE_LABELS[r.invoiceType] : 'Invoice'}>{r.invoiceNo}{r.invoicedAt ? `, ${formatDate(r.invoicedAt)}` : ''}</Field> : null}
               {r.paidAt ? <Field label="Paid">{formatDate(r.paidAt)}</Field> : null}
               {r.cancelledAt ? <Field label="Cancelled">{formatDate(r.cancelledAt)}{r.cancelReason ? `: ${r.cancelReason}` : ''}</Field> : null}

@@ -85,6 +85,13 @@ export class ContentController {
     return this.content.plusOne(id);
   }
 
+  @Post(':id/minus')
+  @HttpCode(200)
+  @Requires('content.tracker')
+  minus(@Param('id') id: string) {
+    return this.content.minusOne(id);
+  }
+
   @Delete(':id')
   @Requires('content.tracker')
   async remove(@Param('id') id: string) {

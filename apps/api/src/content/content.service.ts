@@ -230,6 +230,17 @@ export class ContentService {
     return present(ContentItemDto, view(r));
   }
 
+  /** Pages: take one back (a +1 pressed by mistake). Below the full count the row is no longer Done. */
+  async minusOne(id: string) {
+    const before = await this.load(id);
+    if (before.kind === 'BLOG') throw Errors.invalidState('Blogs are ticked by step');
+    const done = Math.max(0, before.done - 1);
+    const steps = stepsOf(before.steps);
+    if (done < before.qty) delete steps.completed;
+    const r = await this.prisma.contentItem.update({ where: { id }, data: { done, steps }, include });
+    return present(ContentItemDto, view(r));
+  }
+
   async remove(id: string) {
     await this.load(id);
     await this.prisma.contentItem.delete({ where: { id } });

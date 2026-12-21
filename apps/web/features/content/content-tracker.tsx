@@ -58,7 +58,12 @@ function ItemLine({ r, label, today }: { r: ContentItemView; label: string; toda
           <span className="text-[14px] font-medium">
             {r.done}/{r.qty} done
           </span>
-          <span className="ml-auto flex shrink-0 items-center justify-end gap-2 md:w-44">
+          <span className="ml-auto flex shrink-0 items-center justify-end gap-2 md:w-60">
+            {r.done > 0 && !r.hold ? (
+              <Button size="sm" variant="tertiary" disabled={busy} title="Take one page back" aria-label="One less page done" onClick={() => run(() => send('POST', `/content/${r.id}/minus`))}>
+                -1
+              </Button>
+            ) : null}
             {!isDone(r) && !r.hold ? (
               <Button size="sm" variant="tertiary" disabled={busy} title="One more page done" onClick={() => run(() => send('POST', `/content/${r.id}/plus`))}>
                 +1 done

@@ -79,10 +79,16 @@ describe('PRD 4.4 who asks for invoices', () => {
 });
 
 describe('PRD 4.4 invoice approval', () => {
-  it('Accounts can send a Proforma invoice instead of a Tax invoice', async () => {
+  it('the requester asks for a Proforma invoice; Accounts uploads that one, not a Tax invoice', async () => {
     const s = await client();
-    const r = (await post(SALES, '/api/v1/billing-requests', { projectId: s.projectId, reason: 'NEW_PACKAGE', description: 'Advance', amount: '5000' })).body as BillingRequestDetailView;
-    expect((await upload('ACCOUNTS', r.id, `PI-${n}`, PDF, 'invoice.pdf', 'PROFORMA')).body).toMatchObject({ invoiceType: 'PROFORMA', invoiceNo: `PI-${n}` });
+    const r = (await post(SALES, '/api/v1/billing-requests', { projectId: s.projectId, reason: 'NEW_PACKAGE', description: 'Advance', amount: '5000', invoiceType: 'PROFORMA' })).body as BillingRequestDetailView;
+    expect(r.invoiceType).toBe('PROFORMA');
+    // A PM asks the same way, and asking for nothing means a Tax invoice.
+    expect(((await post('PM_OWN', '/api/v1/billing-requests', { projectId: s.projectId, reason: 'NEW_PACKAGE', description: 'PM proforma', amount: '10', invoiceType: 'PROFORMA' })).body as BillingRequestDetailView).invoiceType).toBe('PROFORMA');
+    expect(((await post('PM_OWN', '/api/v1/billing-requests', { projectId: s.projectId, reason: 'NEW_PACKAGE', description: 'Default', amount: '10' })).body as BillingRequestDetailView).invoiceType).toBe('TAX');
+    // Accounts cannot upload the other type.
+    expect((await upload('ACCOUNTS', r.id, `TI-${n}`, PDF, 'invoice.pdf', 'TAX')).status).toBe(400);
+    expect((await upload('ACCOUNTS', r.id, `PI-${n}`)).body).toMatchObject({ invoiceType: 'PROFORMA', invoiceNo: `PI-${n}` });
     const before = gmail.sent.length;
     expect((await post(SALES, `/api/v1/billing-requests/${r.id}/approve`)).status).toBe(200);
     const sent = gmail.sent.at(-1)!;
@@ -93,6 +99,7 @@ describe('PRD 4.4 invoice approval', () => {
     const other = (await post(SALES, '/api/v1/billing-requests', { projectId: s.projectId, reason: 'NEW_PACKAGE', description: 'Other', amount: '10' })).body as BillingRequestDetailView;
     const bad = await ctx.http().post(`/api/v1/billing-requests/${other.id}/invoice`).set('Cookie', await cookie('ACCOUNTS')).field('invoiceNo', 'X-1').field('invoiceType', 'RECEIPT').attach('file', PDF, { filename: 'i.pdf', contentType: 'application/pdf' });
     expect(bad.status).toBe(400);
+    expect((await post(SALES, '/api/v1/billing-requests', { projectId: s.projectId, reason: 'NEW_PACKAGE', description: 'Bad', amount: '10', invoiceType: 'RECEIPT' })).status).toBe(400);
   });
 
   it('Accounts uploads the PDF, the person who asked approves, and it is emailed once', async () => {

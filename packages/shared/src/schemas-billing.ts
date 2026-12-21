@@ -31,6 +31,10 @@ export type FlagBillableInput = z.infer<typeof FlagBillableInput>;
 export const ConfirmBillableInput = z.object({ decision: z.enum(['CONFIRM', 'REJECT']) });
 export type ConfirmBillableInput = z.infer<typeof ConfirmBillableInput>;
 
+export const INVOICE_TYPES = ['PROFORMA', 'TAX'] as const;
+export type InvoiceType = (typeof INVOICE_TYPES)[number];
+export const INVOICE_TYPE_LABELS: Record<InvoiceType, string> = { PROFORMA: 'Proforma invoice', TAX: 'Tax invoice' };
+
 export const CreateBillingRequestInput = z
   .object({
     projectId: id,
@@ -38,6 +42,8 @@ export const CreateBillingRequestInput = z
     description: z.string().trim().min(1).max(2000),
     amount: Money,
     currency: z.enum(CURRENCIES).optional(),
+    /** The invoice the requester asks Accounts for: Proforma or Tax (default Tax). */
+    invoiceType: z.enum(INVOICE_TYPES).default('TAX'),
     /** Tasks this request bills; listing a flagged task confirms it. */
     taskIds: z.array(id).max(50).default([]),
   })
@@ -66,13 +72,10 @@ export const UpdateBillingRequestInput = z
 export type UpdateBillingRequestInput = z.infer<typeof UpdateBillingRequestInput>;
 
 /** Accounts uploads the invoice PDF (multipart `file`); it then waits for the requester's approval. */
-export const INVOICE_TYPES = ['PROFORMA', 'TAX'] as const;
-export type InvoiceType = (typeof INVOICE_TYPES)[number];
-export const INVOICE_TYPE_LABELS: Record<InvoiceType, string> = { PROFORMA: 'Proforma invoice', TAX: 'Tax invoice' };
-
 export const UploadInvoiceInput = z.object({
   invoiceNo: z.string().trim().min(1).max(60),
-  invoiceType: z.enum(INVOICE_TYPES).default('TAX'),
+  /** Only for older requests that did not say; otherwise the type the requester asked for is used. */
+  invoiceType: z.enum(INVOICE_TYPES).optional(),
   invoicedAt: day.optional(),
 });
 export type UploadInvoiceInput = z.infer<typeof UploadInvoiceInput>;

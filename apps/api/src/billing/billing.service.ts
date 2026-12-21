@@ -168,6 +168,7 @@ export class BillingService {
           description: maskBody(input.description),
           amount: input.amount,
           currency: input.currency ?? MARKET_CURRENCY[client.market] ?? 'INR',
+          invoiceType: input.invoiceType,
           raisedById: v.userId,
           taskIds,
         },
@@ -178,7 +179,7 @@ export class BillingService {
       return r;
     });
     const who = v.roles.includes('PM') && client.pmId === v.userId ? 'the PM' : (await this.directory.names([v.userId])).get(v.userId) ?? 'the team';
-    await this.tellAccounts(request, `Billing request: ${client.companyName} · ${DEPARTMENT_LABELS[project.department]}`, `${BILLING_REASON_LABELS[request.reason]}, raised by ${who}.`, v.userId);
+    await this.tellAccounts(request, `Billing request: ${client.companyName} · ${DEPARTMENT_LABELS[project.department]}`, `${BILLING_REASON_LABELS[request.reason]}, ${INVOICE_TYPE_LABELS[request.invoiceType ?? 'TAX'].toLowerCase()} asked for by ${who}.`, v.userId);
     return this.detail(v, scopes, request.id);
   }
 
@@ -250,6 +251,11 @@ export class BillingService {
     const r = await this.require(v, scopes, id);
     if (!this.roles(v, r).processor) throw Errors.forbidden('Only Accounts uploads invoices');
     if (r.status !== 'REQUESTED' && r.status !== 'AWAITING_APPROVAL') throw Errors.invalidState('This request is already invoiced');
+    // The requester asked for a Proforma or a Tax invoice; Accounts uploads that one.
+    if (r.invoiceType && input.invoiceType && input.invoiceType !== r.invoiceType) {
+      throw Errors.validation(`invoiceType: this request asks for a ${INVOICE_TYPE_LABELS[r.invoiceType]}`);
+    }
+    const invoiceType = r.invoiceType ?? input.invoiceType ?? 'TAX';
     if (!file?.buffer?.length) throw Errors.validation('file: attach the invoice PDF');
     // Checked by content, not by name or type the browser claims.
     if (file.buffer.subarray(0, 5).toString('latin1') !== '%PDF-') throw Errors.validation('file: the invoice must be a PDF');
@@ -261,7 +267,7 @@ export class BillingService {
       data: {
         status: 'AWAITING_APPROVAL',
         invoiceNo: input.invoiceNo,
-        invoiceType: input.invoiceType,
+        invoiceType,
         invoicedAt: day(input.invoicedAt),
         invoiceFileKey: key,
         invoiceFileName: fileName,
@@ -275,7 +281,7 @@ export class BillingService {
     }
     await this.notify.notify(
       [r.raisedById],
-      { kind: 'BILLING', title: `Invoice ready for your approval: ${r.client.companyName}`, body: `${INVOICE_TYPE_LABELS[input.invoiceType]} ${input.invoiceNo}. Check it and approve, and it is emailed to the client.`, link: `/billing/${id}` },
+      { kind: 'BILLING', title: `Invoice ready for your approval: ${r.client.companyName}`, body: `${INVOICE_TYPE_LABELS[invoiceType]} ${input.invoiceNo}. Check it and approve, and it is emailed to the client.`, link: `/billing/${id}` },
       v.userId,
     );
     return this.detail(v, scopes, id);
