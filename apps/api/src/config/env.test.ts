@@ -84,6 +84,10 @@ describe('APP_ENV=production keeps every check', () => {
     expect(msg).toContain(`${key}: ${message}`);
   });
 
+  it('accepts WhatsApp off (not set up yet), but never fake', () => {
+    expect(problems(demoSite({ APP_ENV: 'production', WHATSAPP_MODE: 'off' }))).not.toContain('WHATSAPP_MODE');
+  });
+
   it('has no dev login even if AUTH_MODE slipped through', () => {
     const env = loadEnv({ ...demoSite({ APP_ENV: 'production' }), NODE_ENV: 'development' } as NodeJS.ProcessEnv);
     expect(isDevAuth({ ...env, NODE_ENV: 'production' })).toBe(false);

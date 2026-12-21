@@ -62,7 +62,8 @@ const EnvSchema = z
     GMAIL_PUBSUB_AUDIENCE: z.string().optional(),
     GMAIL_PUBSUB_SERVICE_ACCOUNT: z.string().optional(),
     GMAIL_BACKFILL_YEARS: z.coerce.number().int().min(0).max(10).default(3),
-    WHATSAPP_MODE: z.enum(['live', 'fake']).default('fake'),
+    /** off: WhatsApp not set up yet (allowed in production; the webhook refuses everything, sending says not connected). */
+    WHATSAPP_MODE: z.enum(['live', 'fake', 'off']).default('fake'),
     WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
     WHATSAPP_ACCESS_TOKEN: z.string().optional(),
     WHATSAPP_APP_SECRET: z.string().optional(),

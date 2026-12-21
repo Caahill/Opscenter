@@ -13,6 +13,10 @@ describe('requireConnected', () => {
     expect(() => requireConnected(env({ GMAIL_MODE: 'live' }), 'EMAIL')).not.toThrow();
     expect(() => requireConnected(env({ WHATSAPP_MODE: 'live' }), 'WHATSAPP')).not.toThrow();
   });
+  it('refuses WhatsApp off everywhere, even locally', () => {
+    expect(() => requireConnected(env({ WHATSAPP_MODE: 'off' }), 'WHATSAPP')).toThrow('WhatsApp is not connected yet');
+    expect(() => requireConnected(env({ NODE_ENV: 'development', WHATSAPP_MODE: 'off' }), 'WHATSAPP')).toThrow('WhatsApp is not connected yet');
+  });
   it('keeps the fakes for local development and tests', () => {
     expect(() => requireConnected(env({ NODE_ENV: 'development' }), 'EMAIL')).not.toThrow();
     expect(() => requireConnected(env({ NODE_ENV: 'test' }), 'WHATSAPP')).not.toThrow();

@@ -72,6 +72,7 @@ export const INTEGRATION_PROVIDERS: Provider[] = [
  * nothing is pretended to be sent or added. Local development and tests keep the fakes.
  */
 export function requireConnected(env: Env, channel: 'EMAIL' | 'WHATSAPP'): void {
+  if (channel === 'WHATSAPP' && env.WHATSAPP_MODE === 'off') throw Errors.invalidState('WhatsApp is not connected yet. Ask the Admin to connect it.');
   if (env.NODE_ENV !== 'production') return;
   if (channel === 'EMAIL' && env.GMAIL_MODE !== 'live') throw Errors.invalidState('Gmail is not connected yet. Ask the Admin to connect it.');
   if (channel === 'WHATSAPP' && env.WHATSAPP_MODE !== 'live') throw Errors.invalidState('WhatsApp is not connected yet. Ask the Admin to connect it.');

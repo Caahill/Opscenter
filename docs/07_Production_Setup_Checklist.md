@@ -6,11 +6,9 @@ Why this is needed: the ClickUp import, real client emails and WhatsApp only wor
 
 ---
 
-## Before you start: one blocker
+## WhatsApp comes later
 
-- [ ] **WhatsApp must be live.** Production refuses `WHATSAPP_MODE=fake`. Getting the WhatsApp Cloud API approved by Meta can take days (business verification, phone number registration). Decide one of:
-  - (a) finish the Meta setup (section 4) before go-live, or
-  - (b) ask Claude to add `WHATSAPP_MODE=off` for production (WhatsApp hidden until it is ready). This changes the safety rules, so update the TechSpec in the same change.
+Production starts with `WHATSAPP_MODE=off` (decided by Vedika on 21 Dec 2026). While it is off, the Inbox shows WhatsApp as not connected, sending a WhatsApp message says so, and the WhatsApp webhook refuses every call. When Meta approves the business number, do section 4 and switch it to `live`.
 
 ## Decide first (5 minutes)
 
@@ -56,7 +54,7 @@ Ops Hub sends alerts, digests and reminders by email. Production refuses `MAIL_M
 - [ ] Create or pick the sending mailbox, for example `opshub@syspreedigital.com`, with an app password.
 - [ ] Note the SMTP link: `smtps://opshub%40syspreedigital.com:<app password>@smtp-relay.gmail.com:465`.
 
-## 4. WhatsApp (Meta), see the blocker above
+## 4. WhatsApp (Meta), later
 
 - [ ] Meta Business portfolio verified. Create a Meta app with the WhatsApp product.
 - [ ] Register the SySpree business number on the **Cloud API** (not the WhatsApp Business phone app).
@@ -108,9 +106,9 @@ Ignore `LOCAL_PII_KEY`, `LOCAL_VAULT_KEY` and `STAGING_PASSWORD`; they are for l
 | `GMAIL_PUBSUB_TOPIC` | `projects/opshub-prod/topics/gmail-push` |
 | `GMAIL_PUBSUB_AUDIENCE` | `https://<APP>/api/v1/webhooks/gmail` |
 | `GMAIL_PUBSUB_SERVICE_ACCOUNT` | the push service account email from section 2 |
-| `WHATSAPP_MODE` | `live` (see the blocker above) |
-| `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | from section 4 |
-| `WHATSAPP_TEMPLATES` | the approved template names, for example `approval_request:en` |
+| `WHATSAPP_MODE` | `off` for now; `live` once section 4 is done |
+| `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | from section 4, later (leave unset while off) |
+| `WHATSAPP_TEMPLATES` | later: the approved template names, for example `approval_request:en` |
 | `AI_MODE` | `live` |
 | `ANTHROPIC_API_KEY` | from section 5 |
 | `MAIL_MODE` | `smtp` |
@@ -160,7 +158,7 @@ The web app reads these when it is built, so redeploy web after changing any of 
 - [ ] **Admin > Import**: drop the ClickUp export CSV, click **Preview** (it should no longer say "not the live site"), then **Import everything**.
 - [ ] Drop the Loop Content Tracker months (.xlsx) into the same import.
 - [ ] **Admin > Mailboxes**: connect the shared mailbox, then each PM connects their own. The 3-year backfill runs in the background; it can take hours.
-- [ ] Send a WhatsApp message to the business number from your phone and check it appears in the Inbox.
+- [ ] Later, once WhatsApp is `live`: send a message to the business number from your phone and check it appears in the Inbox.
 
 ## 9. Quick checks before telling the team
 
