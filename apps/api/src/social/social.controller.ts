@@ -1,6 +1,6 @@
 // Social Media Tracker routes (PRD 1.5): Admin, PMs on their own clients, the Social Media team, and
 // people Admin gave social.tracker to (Admin > Users > Extra access).
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { present, type Scope } from '@opshub/policy';
 import {
   CreateSocialPostInput,
@@ -8,6 +8,8 @@ import {
   SocialMoveInput,
   SocialReportInput,
   UpdateSocialPostInput,
+  SocialReminderInput,
+  type SocialReminderInput as ReminderInput,
   type CreateSocialPostInput as CreateInput,
   type SocialMonthQuery as MonthQuery,
   type SocialMoveInput as MoveInput,
@@ -34,6 +36,19 @@ export class SocialController {
   @Requires('social.tracker')
   create(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Body(new ZodPipe(CreateSocialPostInput)) body: CreateInput) {
     return this.social.create(v, s, body);
+  }
+
+  /** My Social Media reminder: the hour (IST, or off) and how many days before due. */
+  @Get('reminder')
+  @Requires('social.tracker')
+  reminder(@CurrentViewer() v: AuthedViewer) {
+    return this.social.reminder(v);
+  }
+
+  @Put('reminder')
+  @Requires('social.tracker')
+  saveReminder(@CurrentViewer() v: AuthedViewer, @Body(new ZodPipe(SocialReminderInput)) body: ReminderInput) {
+    return this.social.saveReminder(v, body);
   }
 
   @Post('report')

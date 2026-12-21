@@ -18,7 +18,14 @@ export const SocialPostDto = defineDto('SocialPost', {
   postOn: 'social.postOn',
   link: 'social.link',
   note: 'social.note',
+  clientRequest: 'social.clientRequest',
+  clientRequestAt: 'social.clientRequestAt',
   history: 'social.history',
+});
+
+export const SocialReminderDto = defineDto('SocialReminder', {
+  hour: 'socialReminder.hour',
+  days: 'socialReminder.days',
 });
 
 export const SocialMonthDto = defineDto('SocialMonth', {

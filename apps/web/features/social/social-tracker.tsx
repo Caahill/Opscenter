@@ -8,13 +8,17 @@ import {
   SOCIAL_MOVES,
   SOCIAL_STEP_LABELS,
   SOCIAL_STEPS,
+  SOCIAL_REMIND_DAYS,
+  socialFlags,
+  socialWindow,
   type SocialMonthView,
+  type SocialReminderView,
   type SocialPostView,
   type SocialStep,
 } from '@opshub/shared';
 import { Button, Chip, cn, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, NativeSelect, Textarea } from '@opshub/ui';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Icon } from '@/components/icons';
 import { dayMonth, monthName, shiftMonth } from '@/features/content/content-parts';
 import { send, useAction } from '@/lib/client';
@@ -78,7 +82,8 @@ function PostCard({ p, month, today, onEdit, onBack }: { p: SocialPostView; mont
   const { run, busy, error } = useAction();
   const rule = SOCIAL_MOVES[p.step];
   const back = sentBack(p);
-  const late = p.dueDate && p.dueDate < today && p.step !== 'APPROVED' && p.step !== 'POSTED';
+  const f = socialFlags(p, today);
+  const late = f.late;
   const [showHistory, setShowHistory] = useState(false);
   return (
     <article data-testid="social-card" className="grid gap-1.5 rounded-lg border border-border bg-canvas p-3 shadow-card">
@@ -95,17 +100,24 @@ function PostCard({ p, month, today, onEdit, onBack }: { p: SocialPostView; mont
         <Chip tone="muted">{SOCIAL_KIND_LABELS[p.kind]}</Chip>
         {p.month < month ? <Chip tone="warning">From {monthName(p.month)}</Chip> : null}
         {SOCIAL_CLIENT_STEPS.includes(p.step) ? <Chip tone="warning">Waiting on client</Chip> : null}
+        {f.scheduleToday ? <Chip tone={f.scheduleLate ? 'danger' : 'accent'}>{f.scheduleLate ? 'Not scheduled yet: late' : 'Schedule today'}</Chip> : f.late ? <Chip tone="danger">Late</Chip> : null}
+        {p.clientRequest ? <Chip tone="accent">Client request</Chip> : null}
       </div>
       <p className="text-[13px] text-muted">
         {p.designerName ? `Design: ${p.designerName}` : 'No designer'}
         {' · '}
         {p.reviewerName ? `Review: ${p.reviewerName}` : 'No reviewer'}
       </p>
-      {p.dueDate || p.postOn ? (
+      {p.step !== 'POSTED' || p.postOn ? (
         <p className={cn('text-[13px]', late ? 'text-error' : 'text-muted')}>
-          {p.dueDate ? `Due ${dayMonth(p.dueDate)}` : ''}
-          {p.dueDate && p.postOn ? ' · ' : ''}
+          {p.step !== 'POSTED' ? `Due ${dayMonth(f.finish)}` : ''}
+          {p.step !== 'POSTED' && p.postOn ? ' · ' : ''}
           {p.postOn ? `Post on ${dayMonth(p.postOn)}` : ''}
+        </p>
+      ) : null}
+      {p.clientRequest ? (
+        <p className="rounded-md bg-surface-alt px-2 py-1 text-[13px]">
+          Client asked{p.clientRequestAt ? ` on ${dayMonth(p.clientRequestAt.slice(0, 10))}` : ''}: {p.clientRequest}
         </p>
       ) : null}
       {back ? (
@@ -237,6 +249,68 @@ function Reports({ view }: { view: SocialMonthView }) {
   );
 }
 
+const HOURS = Array.from({ length: 15 }, (_, i) => i + 7);
+const hourLabel = (h: number) => `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`;
+
+/** Each person picks when their daily Social Media reminder comes, and how early posts show in it. */
+function ReminderDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { run, busy, error } = useAction();
+  const [r, setR] = useState<SocialReminderView | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    fetch('/api/v1/social/reminder', { credentials: 'same-origin' })
+      .then((res) => (res.ok ? (res.json() as Promise<SocialReminderView>) : null))
+      .then(setR)
+      .catch(() => setR({ hour: 10, days: 1 }));
+  }, [open]);
+  return (
+    <Dialog open={open} onOpenChange={(o) => (o ? null : onClose())}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>My reminders</DialogTitle>
+          <DialogDescription>Once a day you get a list of posts waiting on you, and client-approved posts still to schedule.</DialogDescription>
+        </DialogHeader>
+        {r ? (
+          <div className="grid gap-3">
+            <label className="grid gap-1 text-[14px]">
+              When
+              <NativeSelect aria-label="Reminder time" value={r.hour === null ? 'off' : String(r.hour)} onChange={(e) => setR({ ...r, hour: e.target.value === 'off' ? null : Number(e.target.value) })}>
+                {HOURS.map((h) => (
+                  <option key={h} value={h}>
+                    Every day at {hourLabel(h)}
+                  </option>
+                ))}
+                <option value="off">Off</option>
+              </NativeSelect>
+            </label>
+            <label className="grid gap-1 text-[14px]">
+              How early
+              <NativeSelect aria-label="How early" value={String(r.days)} disabled={r.hour === null} onChange={(e) => setR({ ...r, days: Number(e.target.value) })}>
+                {SOCIAL_REMIND_DAYS.map((d) => (
+                  <option key={d} value={d}>
+                    {d === 0 ? 'On the due date' : `${d} day${d === 1 ? '' : 's'} before the due date`}
+                  </option>
+                ))}
+              </NativeSelect>
+            </label>
+          </div>
+        ) : (
+          <p className="text-[14px] text-muted">Loading…</p>
+        )}
+        {error ? <p className="text-[13px] text-error">{error}</p> : null}
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button disabled={busy || !r} onClick={async () => r && (await run(() => send('PUT', '/social/reminder', r))) && onClose()}>
+            Save
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function SocialTracker({ view, meId, today }: { view: SocialMonthView; meId: string; today: string }) {
   const mineAny = view.posts.some((p) => p.designerId === meId || p.reviewerId === meId);
   const [tab, setTab] = useState<Tab>('all');
@@ -245,6 +319,10 @@ export function SocialTracker({ view, meId, today }: { view: SocialMonthView; me
   const [editing, setEditing] = useState<SocialPostView | null>(null);
   const [adding, setAdding] = useState(false);
   const [backOf, setBackOf] = useState<SocialPostView | null>(null);
+  const [reminders, setReminders] = useState(false);
+  const win = socialWindow(view.month);
+  const own = view.posts.filter((p) => p.month === view.month);
+  const late = own.filter((p) => socialFlags(p, today).late).length;
 
   const posts = view.posts.filter(
     (p) =>
@@ -265,7 +343,14 @@ export function SocialTracker({ view, meId, today }: { view: SocialMonthView; me
         <Link href={`/social?month=${next}`} aria-label="Next month" className="rounded px-2 text-[18px] text-muted hover:text-body">
           ›
         </Link>
-        <Button className="ml-auto" onClick={() => setAdding(true)}>
+        <p className={cn('text-[13px]', today > win.deadline && late ? 'text-error' : 'text-muted')} data-testid="social-window">
+          Plan {dayMonth(win.start)} to {dayMonth(win.deadline)}: client-approved and scheduled by {dayMonth(win.deadline)}
+          {late ? ` · ${late} late` : ''}
+        </p>
+        <Button className="ml-auto" variant="tertiary" onClick={() => setReminders(true)}>
+          My reminders
+        </Button>
+        <Button onClick={() => setAdding(true)}>
           Add a post
         </Button>
       </div>
@@ -285,7 +370,7 @@ export function SocialTracker({ view, meId, today }: { view: SocialMonthView; me
                 <option value="">All clients</option>
                 {clients.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name}
+                    {c.name} ({own.filter((p) => p.clientId === c.id).length} posts)
                   </option>
                 ))}
               </NativeSelect>
@@ -318,6 +403,7 @@ export function SocialTracker({ view, meId, today }: { view: SocialMonthView; me
       {adding ? <SocialForm view={view} open onOpenChange={setAdding} /> : null}
       {editing ? <SocialForm key={editing.id} view={view} post={editing} open onOpenChange={(o) => (o ? null : setEditing(null))} /> : null}
       <BackDialog key={backOf?.id ?? 'none'} post={backOf} onClose={() => setBackOf(null)} />
+      <ReminderDialog open={reminders} onClose={() => setReminders(false)} />
     </div>
   );
 }
