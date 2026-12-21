@@ -56,9 +56,15 @@ export const FIELD_POLICY = {
   // Access Admin gave the person on top of their roles, e.g. content.tracker. Staff data, not client data.
   'user.extraAccess': PUBLIC,
   'user.active': PUBLIC,
+  // none, starting or set (AUTH_MODE=password). Derived from the hash, never the hash itself.
+  'user.passwordState': PUBLIC,
   'user.createdAt': PUBLIC,
   'me.teamName': PUBLIC,
   'me.permissions': PUBLIC,
+  'me.mustChangePassword': PUBLIC,
+  // POST /users/:id/password is Admin only (user.manage ALL). Shown once; only the hash is stored.
+  'startingPassword.userId': PUBLIC,
+  'startingPassword.password': PUBLIC,
 
   'team.id': PUBLIC,
   'team.name': PUBLIC,

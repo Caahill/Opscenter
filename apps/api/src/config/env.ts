@@ -100,7 +100,8 @@ const EnvSchema = z
     PUSH_VAPID_PRIVATE_KEY: z.string().optional(),
     PUSH_SUBJECT: z.string().default('mailto:ops@syspree.example'),
 
-    AUTH_MODE: z.enum(['dev', 'google']).default('dev'),
+    /** dev: pick a seed user (local, staging). google: Google Workspace. password: email and password set in Ops Hub. */
+    AUTH_MODE: z.enum(['dev', 'google', 'password']).default('dev'),
     GOOGLE_CLIENT_ID: z.string().optional(),
     GOOGLE_CLIENT_SECRET: z.string().optional(),
     GOOGLE_ALLOWED_DOMAINS: z

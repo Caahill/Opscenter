@@ -1,8 +1,9 @@
 import { Card, Chip, Label } from '@opshub/ui';
 import type { DevUserView } from '@opshub/shared';
-import { isDevAuth } from '@/lib/api';
+import { isDevAuth, isPasswordAuth } from '@/lib/api';
 import { gateHeaders, showDemoLabels } from '@/lib/staging-gate';
 import { DevLogin } from './dev-login';
+import { PasswordLogin } from './password-login';
 
 const API_URL = process.env.API_URL ?? 'http://localhost:4000';
 
@@ -68,6 +69,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               </p>
             )}
           </>
+        ) : isPasswordAuth() ? (
+          <PasswordLogin />
         ) : (
           <a
             href="/api/v1/auth/google"

@@ -138,6 +138,10 @@ describe('KMS_MODE=env', () => {
     expect(loadEnv(production() as NodeJS.ProcessEnv).KMS_MODE).toBe('env');
   });
 
+  it('accepts password sign-in in production, without Google sign-in settings', () => {
+    expect(problems(production({ AUTH_MODE: 'password', GOOGLE_ALLOWED_DOMAINS: undefined }))).toBe('');
+  });
+
   it('production still refuses KMS_MODE=local', () => {
     expect(problems(production({ KMS_MODE: 'local', LOCAL_PII_KEY: k(), LOCAL_VAULT_KEY: k() }))).toContain('KMS_MODE: local keys are not allowed in production');
   });

@@ -90,7 +90,21 @@ const initials = (name: string) =>
     .map((w) => w[0]?.toUpperCase())
     .join('');
 
-export function Shell({ me, devAuth, unread, chatUnread, children }: { me: MeView; devAuth: boolean; unread: number; chatUnread: number; children: ReactNode }) {
+export function Shell({
+  me,
+  devAuth,
+  passwordAuth,
+  unread,
+  chatUnread,
+  children,
+}: {
+  me: MeView;
+  devAuth: boolean;
+  passwordAuth: boolean;
+  unread: number;
+  chatUnread: number;
+  children: ReactNode;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -243,6 +257,12 @@ export function Shell({ me, devAuth, unread, chatUnread, children }: { me: MeVie
                     <Icon name="settings" size={16} />
                     Notification settings
                   </DropdownMenuItem>
+                  {passwordAuth ? (
+                    <DropdownMenuItem onSelect={() => router.push('/change-password')}>
+                      <Icon name="lock" size={16} />
+                      Change password
+                    </DropdownMenuItem>
+                  ) : null}
                   <DropdownMenuItem onSelect={() => router.push('/help')}>
                     <Icon name="help" size={16} />
                     Help and tips

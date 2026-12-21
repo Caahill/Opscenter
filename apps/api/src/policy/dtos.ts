@@ -18,12 +18,19 @@ export const UserDto = defineDto('User', {
   active: 'user.active',
   createdAt: 'user.createdAt',
   extraAccess: 'user.extraAccess',
+  passwordState: 'user.passwordState',
 });
 
 export const MeDto = defineDto('User', {
   ...UserDto.fields,
   teamName: 'me.teamName',
   permissions: 'me.permissions',
+  mustChangePassword: 'me.mustChangePassword',
+});
+
+export const StartingPasswordDto = defineDto('StartingPassword', {
+  userId: 'startingPassword.userId',
+  password: 'startingPassword.password',
 });
 
 export const TeamDto = defineDto('Team', {

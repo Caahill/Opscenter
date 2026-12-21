@@ -40,6 +40,7 @@ export class AccessGuard implements CanActivate {
     req.viewer = resolved.viewer;
     req.sessionId = resolved.sessionId;
     if (rule.kind === 'authenticated') return true;
+    if (resolved.viewer.mustChangePassword) throw Errors.passwordChangeRequired();
 
     const extra = resolved.viewer.extraAccess;
     let held = scopesFor(resolved.viewer.roles, rule.action, undefined, extra);

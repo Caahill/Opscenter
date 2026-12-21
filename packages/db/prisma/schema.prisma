@@ -191,6 +191,14 @@ model User {
   /// Social Media reminder: hour of the day (IST, null = off) and days before due.
   socialRemindHour Int?           @default(10)
   socialRemindDays Int            @default(1)
+  /// AUTH_MODE=password: scrypt hash (never the password), set by the person or as an Admin's starting password.
+  passwordHash       String?
+  /// A starting password from the Admin: only changing it is allowed until the person picks their own.
+  mustChangePassword Boolean   @default(false)
+  passwordChangedAt  DateTime?
+  /// Wrong passwords in a row; 5 locks sign-in for 15 minutes.
+  failedLogins       Int       @default(0)
+  lockedUntil        DateTime?
   createdAt        DateTime       @default(now())
   sessions         Session[]
   assignedTasks    Task[]         @relation("TaskAssignee")

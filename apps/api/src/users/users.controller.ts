@@ -11,7 +11,7 @@ import {
 import { Authenticated, CurrentViewer, Requires } from '../auth/access.decorators';
 import type { AuthedViewer } from '../common/request';
 import { ZodPipe } from '../common/zod.pipe';
-import { MeDto, UserDto } from '../policy/dtos';
+import { MeDto, StartingPasswordDto, UserDto } from '../policy/dtos';
 import { toUserData, UsersService } from './users.service';
 
 @Controller()
@@ -22,7 +22,7 @@ export class UsersController {
   @Authenticated()
   async me(@CurrentViewer() viewer: AuthedViewer) {
     const { user, teamName, permissions } = await this.users.me(viewer);
-    return present(MeDto, { ...toUserData(user), teamName, permissions });
+    return present(MeDto, { ...toUserData(user), teamName, permissions, mustChangePassword: user.mustChangePassword });
   }
 
   @Get('users')
@@ -36,6 +36,13 @@ export class UsersController {
   @Requires('user.manage', 'ALL')
   async create(@CurrentViewer() viewer: AuthedViewer, @Body(new ZodPipe(CreateUserInput)) body: CreateUser) {
     return present(UserDto, toUserData(await this.users.create(viewer, body)));
+  }
+
+  /** AUTH_MODE=password: a new starting password, shown once. The person must change it at sign-in. */
+  @Post('users/:id/password')
+  @Requires('user.manage', 'ALL')
+  async startingPassword(@CurrentViewer() viewer: AuthedViewer, @Param('id') id: string) {
+    return present(StartingPasswordDto, await this.users.setStartingPassword(viewer, id));
   }
 
   @Patch('users/:id')

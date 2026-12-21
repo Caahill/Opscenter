@@ -17,6 +17,8 @@ export class SendError extends Error {
 async function parse<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const err = (await res.json().catch(() => null)) as ApiError | null;
+    // Signed in with an Admin's starting password: the API allows nothing else until it is changed.
+    if (err?.error.code === 'PASSWORD_CHANGE_REQUIRED' && typeof window !== 'undefined') window.location.assign('/change-password');
     throw new SendError(res.status, err?.error.code ?? 'ERROR', err?.error.message ?? `Request failed (${res.status})`);
   }
   return (await res.json()) as T;

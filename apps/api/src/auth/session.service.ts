@@ -37,7 +37,7 @@ export class SessionService {
     const u = session.user;
     return {
       sessionId: id,
-      viewer: { userId: u.id, name: u.name, email: u.email, roles: u.roles as Role[], teamId: u.teamId, extraAccess: u.extraAccess },
+      viewer: { userId: u.id, name: u.name, email: u.email, roles: u.roles as Role[], teamId: u.teamId, extraAccess: u.extraAccess, mustChangePassword: u.mustChangePassword },
     };
   }
 
