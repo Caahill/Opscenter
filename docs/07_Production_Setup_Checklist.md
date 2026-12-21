@@ -6,10 +6,9 @@ Why this is needed: the ClickUp import, real client emails and WhatsApp only wor
 
 ---
 
-## Before you start: two blockers
+## Before you start: one blocker
 
-- [ ] **Blocker 1 - First Admin login (code, not built yet).** A new production database has no users, and Google sign-in only lets in people who already exist in Ops Hub. Production also starts without teams, pipelines, packages or holidays. Ops Hub needs a one-time "first start" step that creates these plus one Admin (Caahill). Ask Claude to build it before step 6.
-- [ ] **Blocker 2 - WhatsApp must be live.** Production refuses `WHATSAPP_MODE=fake`. Getting the WhatsApp Cloud API approved by Meta can take days (business verification, phone number registration). Decide one of:
+- [ ] **WhatsApp must be live.** Production refuses `WHATSAPP_MODE=fake`. Getting the WhatsApp Cloud API approved by Meta can take days (business verification, phone number registration). Decide one of:
   - (a) finish the Meta setup (section 4) before go-live, or
   - (b) ask Claude to add `WHATSAPP_MODE=off` for production (WhatsApp hidden until it is ready). This changes the safety rules, so update the TechSpec in the same change.
 
@@ -57,7 +56,7 @@ Ops Hub sends alerts, digests and reminders by email. Production refuses `MAIL_M
 - [ ] Create or pick the sending mailbox, for example `opshub@syspreedigital.com`, with an app password.
 - [ ] Note the SMTP link: `smtps://opshub%40syspreedigital.com:<app password>@smtp-relay.gmail.com:465`.
 
-## 4. WhatsApp (Meta), see Blocker 2
+## 4. WhatsApp (Meta), see the blocker above
 
 - [ ] Meta Business portfolio verified. Create a Meta app with the WhatsApp product.
 - [ ] Register the SySpree business number on the **Cloud API** (not the WhatsApp Business phone app).
@@ -109,7 +108,7 @@ Ignore `LOCAL_PII_KEY`, `LOCAL_VAULT_KEY` and `STAGING_PASSWORD`; they are for l
 | `GMAIL_PUBSUB_TOPIC` | `projects/opshub-prod/topics/gmail-push` |
 | `GMAIL_PUBSUB_AUDIENCE` | `https://<APP>/api/v1/webhooks/gmail` |
 | `GMAIL_PUBSUB_SERVICE_ACCOUNT` | the push service account email from section 2 |
-| `WHATSAPP_MODE` | `live` (see Blocker 2) |
+| `WHATSAPP_MODE` | `live` (see the blocker above) |
 | `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | from section 4 |
 | `WHATSAPP_TEMPLATES` | the approved template names, for example `approval_request:en` |
 | `AI_MODE` | `live` |
@@ -120,7 +119,12 @@ Ignore `LOCAL_PII_KEY`, `LOCAL_VAULT_KEY` and `STAGING_PASSWORD`; they are for l
 | `PUSH_VAPID_PUBLIC_KEY`, `PUSH_VAPID_PRIVATE_KEY` | from `keys:generate --railway` |
 | `PUSH_SUBJECT` | `mailto:opshub@syspreedigital.com` |
 
+| `FIRST_ADMIN_EMAIL` | Caahill's SySpree Google email (must be on `GOOGLE_ALLOWED_DOMAINS`) |
+| `FIRST_ADMIN_NAME` | Caahill's name as it should show in Ops Hub |
+
 Leave `STAGING_PASSWORD` and `SEED_DEMO` **unset** in production.
+
+**First start:** on the first deploy the database is empty, so the api creates the 12 teams, the default pipelines and packages, office holidays and one Admin from `FIRST_ADMIN_EMAIL` and `FIRST_ADMIN_NAME`. It never adds demo data. If either setting is missing or the email is not on a SySpree domain, the deploy stops and the log says which. Once anyone exists it does nothing, so the two settings can stay or be removed afterwards.
 
 ### web service variables
 
@@ -145,10 +149,9 @@ The web app reads these when it is built, so redeploy web after changing any of 
 
 ## 7. First deploy
 
-- [ ] Blocker 1 is built and merged into `main`.
-- [ ] Deploy **api** first. Open its logs: you should see the migrations apply and the server start. If it stops with "Invalid environment", the log names the missing variable (never its value). Fix it and redeploy.
+- [ ] Deploy **api** first. Open its logs: you should see the migrations apply, then `First start: 12 teams, 12 pipelines, 13 packages, 24 holidays and the first Admin created`, then the server start. If it stops with "Invalid environment", the log names the missing variable (never its value). Fix it and redeploy.
 - [ ] Deploy **worker**, then **web**.
-- [ ] Open `https://<APP>` and sign in with Google as Caahill.
+- [ ] Open `https://<APP>` and sign in with Google as the first Admin (the `FIRST_ADMIN_EMAIL` account).
 
 ## 8. After the first sign-in
 
