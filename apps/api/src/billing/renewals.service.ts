@@ -111,6 +111,7 @@ export class RenewalsService {
             description: input.description || `Renewal of ${DEPARTMENT_LABELS[p.department]} from ${ymd(new Date(end.getTime() + DAY_MS))} to ${input.newEndDate}`,
             amount: input.amount,
             currency: input.currency ?? MARKET_CURRENCY[client.market] ?? 'INR',
+            invoiceType: 'TAX',
             raisedById: v.userId,
             renewalKey: renewalKey(p.id, end),
           },

@@ -1,5 +1,5 @@
 'use client';
-import { BILLING_REASON_LABELS, BILLING_STATUS_LABELS, CURRENCIES, type BillingRequestView, type TaskView } from '@opshub/shared';
+import { BILLING_REASON_LABELS, BILLING_STATUS_LABELS, CURRENCIES, INVOICE_TYPE_LABELS, INVOICE_TYPES, type InvoiceType, type BillingRequestView, type TaskView } from '@opshub/shared';
 import { Button, Card, Checkbox, Chip, Input, Label, Masked, NativeSelect, Textarea } from '@opshub/ui';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
@@ -11,7 +11,7 @@ export function BillingCard({ projectId, requests, tasks, canRaise, preselect }:
   const { run, error, busy } = useAction();
   const [open, setOpen] = useState(Boolean(preselect));
   const [showAll, setShowAll] = useState(false);
-  const [form, setForm] = useState({ reason: preselect ? 'ADDITIONAL_TASK' : 'ADDITIONAL_TASK', description: '', amount: '', currency: '', taskIds: preselect ? [preselect] : ([] as string[]) });
+  const [form, setForm] = useState({ reason: preselect ? 'ADDITIONAL_TASK' : 'ADDITIONAL_TASK', description: '', amount: '', currency: '', invoiceType: 'TAX' as InvoiceType, taskIds: preselect ? [preselect] : ([] as string[]) });
   const flagged = tasks.filter((t) => t.billable);
   const listed = showAll ? tasks : flagged;
 
@@ -24,6 +24,7 @@ export function BillingCard({ projectId, requests, tasks, canRaise, preselect }:
         description: form.description,
         amount: form.amount,
         ...(form.currency ? { currency: form.currency } : {}),
+        invoiceType: form.invoiceType,
         taskIds: form.reason === 'ADDITIONAL_TASK' ? form.taskIds : [],
       }),
     );
@@ -47,7 +48,7 @@ export function BillingCard({ projectId, requests, tasks, canRaise, preselect }:
         {requests.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center justify-between gap-2">
             <Link href={`/billing/${r.id}`} className="text-link">
-              {BILLING_REASON_LABELS[r.reason]} · {formatDate(r.createdAt)}
+              {BILLING_REASON_LABELS[r.reason]}{r.invoiceType === 'PROFORMA' ? ' · Proforma' : ''} · {formatDate(r.createdAt)}
             </Link>
             <span className="flex items-center gap-2">
               <span className="font-mono text-[13px]">
@@ -87,6 +88,13 @@ export function BillingCard({ projectId, requests, tasks, canRaise, preselect }:
             </fieldset>
           ) : null}
           <Textarea className="min-h-16" aria-label="Description" placeholder="What is being billed" required value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+          <NativeSelect aria-label="Invoice type" value={form.invoiceType} onChange={(e) => setForm({ ...form, invoiceType: e.target.value as InvoiceType })}>
+            {INVOICE_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {INVOICE_TYPE_LABELS[t]}
+              </option>
+            ))}
+          </NativeSelect>
           <div className="grid grid-cols-[1fr_110px] gap-2">
             <Input aria-label="Amount" inputMode="decimal" placeholder="Amount" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
             <NativeSelect aria-label="Currency" value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })}>

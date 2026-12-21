@@ -45,16 +45,22 @@ export function UploadInvoice({ request }: { request: BillingRequestDetailView }
           if (ok) setFile(null);
         }}
       >
-        <label className="text-[13px] text-muted">
-          Invoice type
-          <NativeSelect aria-label="Invoice type" value={invoiceType} onChange={(e) => setInvoiceType(e.target.value as InvoiceType)}>
-            {INVOICE_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {INVOICE_TYPE_LABELS[t]}
-              </option>
-            ))}
-          </NativeSelect>
-        </label>
+        {request.invoiceType ? (
+          <p className="text-[14px]">
+            {request.raisedByName ?? 'The person who asked'} asked for a <span className="font-semibold">{INVOICE_TYPE_LABELS[request.invoiceType]}</span>.
+          </p>
+        ) : (
+          <label className="text-[13px] text-muted">
+            Invoice type
+            <NativeSelect aria-label="Invoice type" value={invoiceType} onChange={(e) => setInvoiceType(e.target.value as InvoiceType)}>
+              {INVOICE_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {INVOICE_TYPE_LABELS[t]}
+                </option>
+              ))}
+            </NativeSelect>
+          </label>
+        )}
         <Input aria-label="Invoice number" placeholder="Invoice number" required value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} />
         <label className="text-[13px] text-muted">
           Invoice date

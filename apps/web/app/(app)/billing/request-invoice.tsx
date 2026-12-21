@@ -2,7 +2,7 @@
 // Ask Accounts for an invoice (PRD 4.4): Pre-Sales on any active client, a PM on their own. Accounts
 // makes it, the person who asked approves it, then it is emailed. Extra work on a project is billed
 // from the project page, where the PM lists the tasks.
-import { CURRENCIES, DEPARTMENT_LABELS, type BillingOptionsView, type BillingRequestDetailView } from '@opshub/shared';
+import { CURRENCIES, DEPARTMENT_LABELS, INVOICE_TYPE_LABELS, INVOICE_TYPES, type InvoiceType, type BillingOptionsView, type BillingRequestDetailView } from '@opshub/shared';
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, FieldLabel, Input, NativeSelect, SearchSelect, Textarea } from '@opshub/ui';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
@@ -14,7 +14,7 @@ export function RequestInvoice({ options }: { options: BillingOptionsView }) {
   const [open, setOpen] = useState(false);
   const [clientId, setClientId] = useState('');
   const [projectId, setProjectId] = useState('');
-  const [form, setForm] = useState({ description: '', amount: '', currency: '' });
+  const [form, setForm] = useState({ description: '', amount: '', currency: '', invoiceType: 'TAX' as InvoiceType });
   const client = options.clients.find((c) => c.id === clientId);
 
   async function submit(e: FormEvent) {
@@ -26,6 +26,7 @@ export function RequestInvoice({ options }: { options: BillingOptionsView }) {
         description: form.description,
         amount: form.amount,
         ...(form.currency ? { currency: form.currency } : {}),
+        invoiceType: form.invoiceType,
         taskIds: [],
       }),
     );
@@ -82,6 +83,16 @@ export function RequestInvoice({ options }: { options: BillingOptionsView }) {
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
             />
+          </div>
+          <div className="grid gap-1">
+            <FieldLabel>Invoice type</FieldLabel>
+            <NativeSelect aria-label="Invoice type" value={form.invoiceType} onChange={(e) => setForm({ ...form, invoiceType: e.target.value as InvoiceType })}>
+              {INVOICE_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {INVOICE_TYPE_LABELS[t]}
+                </option>
+              ))}
+            </NativeSelect>
           </div>
           <div className="grid grid-cols-[1fr_100px] gap-2">
             <div className="grid gap-1">
