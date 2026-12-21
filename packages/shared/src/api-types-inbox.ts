@@ -136,7 +136,7 @@ export interface SearchResultsView {
 
 export interface InboxSettingsView {
   gmailMode: 'live' | 'fake';
-  whatsappMode: 'live' | 'fake';
+  whatsappMode: 'live' | 'fake' | 'off';
   aiMode: 'live' | 'fake';
   whatsappTemplates: Array<{ name: string; language: string }>;
 }

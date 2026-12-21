@@ -4,6 +4,7 @@ export * from './seed-data';
 export * from './seed-base';
 export * from './catalog';
 export * from './seed-catalog';
+export * from './seed-production';
 export * from './templates';
 export * from './leave-impact';
 export * from './renewal-alerts';

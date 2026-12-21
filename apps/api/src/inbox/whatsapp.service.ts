@@ -61,6 +61,8 @@ export class WhatsAppService {
 
   /** POST /webhooks/whatsapp: signature first, then store encrypted and queue. */
   async receive(rawBody: Buffer | undefined, signature: string | undefined): Promise<void> {
+    // Off: there is no app secret, and an empty-key signature is forgeable, so refuse everything.
+    if (this.env.WHATSAPP_MODE === 'off') throw Errors.unauthenticated();
     if (!verifyWhatsAppSignature(whatsappSecret(this.env), rawBody, signature)) {
       this.log.warn({ event: 'whatsapp_signature_failed' });
       throw Errors.unauthenticated();
