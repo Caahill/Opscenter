@@ -163,6 +163,29 @@ describe('dry run from a ClickUp CSV export (invented data)', () => {
     expect(read.tasksByList.get('7777694')?.[0]?.text_content).toBe('line one\nline two, with "quotes"');
   });
 
+  it('reads the 2026 export layout: bracketed folders and assignees, epoch dates, JSON comments', () => {
+    const q = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const head = ['Task ID', 'Task Name', 'Task Content', 'Status', 'Date Created', 'Parent ID', 'Assignees', 'Tags', 'List Name', 'Folder Name/Path', 'Comments'];
+    const comments = JSON.stringify([{ text: 'Client asked to use hello@delta-example.com', by: 'ops@example.com', assigned: false }]);
+    const lines = [
+      head.join(','),
+      ['n1', '[Draft] Delta Example', 'brief', 'to do', '1772445600000', 'null', '[Asha Example,Ravi Example]', '[]', 'List', '["Google Ads"]', comments].map(q).join(','),
+      ['n2', 'Delta keyword check', '', 'complete', '1772445600000', 'n1', '[Asha Example]', '[urgent]', 'SEO - Keyword Analysis', '["PRE SALES"]', '[]'].map(q).join(','),
+    ];
+    const read = tasksFromExport(parseCsv(lines.join('\n')), mapping);
+    expect([...read.unmatched.keys()]).toEqual([]);
+    const ads = read.tasksByList.get('9802117')![0]!;
+    // Task names keep their brackets; only list columns are unwrapped.
+    expect(ads).toMatchObject({ name: '[Draft] Delta Example', parent: null, date_created: '1772445600000' });
+    expect(ads.assignees).toEqual([{ username: 'Asha Example' }, { username: 'Ravi Example' }]);
+    // Only the comment text is kept, not the staff author.
+    expect(ads.text_content).toContain('hello@delta-example.com');
+    expect(ads.text_content).not.toContain('ops@example.com');
+    const sub = [...read.tasksByList.values()].flat().find((t) => t.id === 'n2')!;
+    expect(sub).toMatchObject({ parent: 'n1', tags: [{ name: 'urgent' }] });
+    expect(read.people.get('Asha Example')).toBe(2);
+  });
+
   it('matches statuses whatever their spacing, and still reports real unknowns', () => {
     expect(statusKey('in progress/ development')).toBe(statusKey('in progress / development'));
     const read = tasksFromExport(parseCsv(csvText), mapping);
