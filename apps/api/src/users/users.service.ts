@@ -162,6 +162,35 @@ export class UsersService {
   }
 
   /**
+   * AUTH_MODE=password: starting passwords for the listed people who cannot sign in yet, for the
+   * Admin to hand out from one Excel file. Anyone who already has a password, is deactivated or is
+   * the Admin themself is left alone. Each one is audit logged like a single reset, never with the
+   * password.
+   */
+  async setStartingPasswords(actor: AuthedViewer, userIds: string[]) {
+    if (this.env.AUTH_MODE !== 'password') throw Errors.notFound();
+    const people = await this.prisma.user.findMany({
+      where: { id: { in: [...new Set(userIds)], not: actor.userId }, active: true, passwordHash: null },
+      select: { id: true, name: true, email: true },
+      orderBy: { name: 'asc' },
+    });
+    const out: Array<{ name: string; email: string; password: string }> = [];
+    for (const p of people) {
+      const password = startingPassword();
+      // passwordHash: null again in the WHERE, so a password made meanwhile is never replaced.
+      const done = await this.prisma.user.updateMany({
+        where: { id: p.id, passwordHash: null },
+        data: { passwordHash: await hashPassword(password), mustChangePassword: true, passwordChangedAt: new Date(), failedLogins: 0, lockedUntil: null },
+      });
+      if (!done.count) continue;
+      await this.audit.record(actor.userId, 'PASSWORD_RESET', 'User', p.id, { bulk: true });
+      out.push({ name: p.name, email: p.email, password });
+    }
+    if (!out.length) throw Errors.invalidState('Everyone listed can already sign in');
+    return out;
+  }
+
+  /**
    * PRD 7.1 and the offboarding runbook: open tasks go to the Team Leader, credential grants are
    * revoked. Sessions are revoked by the caller once the transaction commits.
    */

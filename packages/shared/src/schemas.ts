@@ -76,6 +76,10 @@ export const UpdateUserInput = z
   .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });
 export type UpdateUserInput = z.infer<typeof UpdateUserInput>;
 
+/** AUTH_MODE=password: starting passwords for many people at once, as one Excel file (22 Dec 2026). */
+export const StartingPasswordsInput = z.object({ userIds: z.array(id).min(1).max(300) });
+export type StartingPasswordsInput = z.infer<typeof StartingPasswordsInput>;
+
 export const CreateTeamInput = z.object({
   name: z.string().trim().min(1).max(80),
   department: z.enum(DEPARTMENTS),

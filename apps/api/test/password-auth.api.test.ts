@@ -2,6 +2,7 @@
 // email and a password set in Ops Hub. The Admin makes a starting password; the person must pick
 // their own before anything else works.
 import { SESSION_COOKIE } from '@opshub/shared';
+import ExcelJS from 'exceljs';
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../src/auth/password';
@@ -165,5 +166,81 @@ describe('too many wrong passwords', () => {
     for (let i = 1; i <= 5; i++) await login(email, `wrong try ${i}`).expect(401);
     const fresh = await startingPassword(id);
     await login(email, fresh).expect(200);
+  });
+});
+
+describe('starting passwords for many people at once', () => {
+  const bulk = (cookie: string, userIds: string[], ctx = pw) =>
+    ctx
+      .http()
+      .post('/api/v1/users/starting-passwords')
+      .set('Cookie', cookie)
+      .send({ userIds })
+      .buffer(true)
+      .parse((r, cb) => {
+        const chunks: Buffer[] = [];
+        r.on('data', (c: Buffer) => chunks.push(c));
+        r.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
+  async function rowsOf(file: Buffer) {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(file as unknown as ArrayBuffer);
+    const out: Record<string, string> = {};
+    wb.worksheets[0]!.eachRow((row) => {
+      const [, , email, password] = row.values as unknown[];
+      if (typeof email === 'string' && email.includes('@') && typeof password === 'string') out[email] = password;
+    });
+    return out;
+  }
+
+  it('makes one Excel file for everyone listed who has no password, and skips the rest', async () => {
+    const a = await invite('BulkA', ['TEAM_MEMBER']);
+    const b = await invite('BulkB', ['TEAM_MEMBER']);
+    const has = await invite('BulkHas', ['TEAM_MEMBER']);
+    const kept = await startingPassword(has.id);
+    const gone = await invite('BulkGone', ['TEAM_MEMBER']);
+    await pw.http().patch(`/api/v1/users/${gone.id}`).set('Cookie', adminCookie).send({ active: false }).expect(200);
+
+    const res = await bulk(adminCookie, [a.id, b.id, has.id, gone.id, await pw.userId(ADMIN)]).expect(201);
+    expect(res.headers['content-type']).toContain('spreadsheetml');
+    expect(res.headers['content-disposition']).toContain('Ops Hub starting passwords');
+    expect(res.headers['cache-control']).toBe('no-store');
+    const rows = await rowsOf(res.body as Buffer);
+    expect(Object.keys(rows).sort()).toEqual([a.email, b.email].sort());
+
+    // Each password works once, then the person must pick their own.
+    const cookie = cookieOf(await login(a.email, rows[a.email]!).expect(200));
+    expect((await pw.http().get('/api/v1/users').set('Cookie', cookie).expect(403)).body.error.code).toBe('PASSWORD_CHANGE_REQUIRED');
+    await login(b.email, rows[b.email]!).expect(200);
+    // The one who already had a password keeps it; the Admin's own is untouched.
+    await login(has.email, kept).expect(200);
+    await login(ADMIN, ADMIN_PASSWORD).expect(200);
+    expect(await pw.prisma.user.count({ where: { id: gone.id, passwordHash: null } })).toBe(1);
+
+    const audits = await pw.prisma.auditLog.findMany({ where: { action: 'PASSWORD_RESET', entityId: { in: [a.id, b.id] } } });
+    expect(audits).toHaveLength(2);
+    expect(JSON.stringify(audits)).not.toContain(rows[a.email]!);
+
+    // Asked again, nobody listed needs one: no file.
+    const again = await pw.http().post('/api/v1/users/starting-passwords').set('Cookie', adminCookie).send({ userIds: [a.id, b.id] }).expect(422);
+    expect(again.body.error.message).toBe('Everyone listed can already sign in');
+  });
+
+  it('is for the Admin only, and only when AUTH_MODE=password', async () => {
+    const lead = await invite('BulkLead', ['TEAM_LEADER']);
+    const pending = await invite('BulkPending', ['TEAM_MEMBER']);
+    const first = await startingPassword(lead.id);
+    const cookie = cookieOf(await login(lead.email, first).expect(200));
+    await pw.http().post('/api/v1/auth/password/change').set('Cookie', cookie).send({ currentPassword: first, newPassword: 'lead own password' }).expect(200);
+    await bulk(cookie, [pending.id]).expect(403);
+    expect(await pw.prisma.user.count({ where: { id: pending.id, passwordHash: null } })).toBe(1);
+
+    await pw.http().post('/api/v1/users/starting-passwords').set('Cookie', adminCookie).send({ userIds: [] }).expect(400);
+    await dev
+      .http()
+      .post('/api/v1/users/starting-passwords')
+      .set('Cookie', await dev.cookieFor(AS.ADMIN))
+      .send({ userIds: [await dev.userId(AS.TEAM_MEMBER)] })
+      .expect(404);
   });
 });
