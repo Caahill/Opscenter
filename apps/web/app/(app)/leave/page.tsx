@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { api, getMe } from '@/lib/api';
 import { formatDay, formatLeave } from '@/lib/format';
 import { OutToday } from '@/features/home/out-today';
+import { StatCard } from '@/components/stat-card';
 import { BulkHolidayForm, HolidayForm, LeaveForm, LeaveRowActions, RemoveHoliday } from './leave-forms';
 
 const countdown = (days: number) => (days <= 0 ? 'is today' : days === 1 ? 'is tomorrow' : `in ${days} days`);
@@ -49,6 +50,8 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
   const upcoming = holidays.filter((h) => h.date.slice(0, 10) >= today);
   const past = holidays.filter((h) => h.date.slice(0, 10) < today);
   const next = upcoming[0];
+  const awayToday = new Set(leave.filter((l) => l.startDate.slice(0, 10) <= today && l.endDate.slice(0, 10) >= today).map((l) => l.userId)).size;
+  const comingUp = leave.filter((l) => l.startDate.slice(0, 10) > today).length;
   const daysUntil = (date: string) => Math.round((Date.parse(`${date.slice(0, 10)}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
 
   return (
@@ -61,6 +64,19 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
             : 'Who is out, now and coming up. Reasons are kept by HR.'
         }
       />
+
+      {/* Good news first (screen review): who is away today, and what is coming up. */}
+      <section className="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Leave in numbers">
+        {awayToday ? (
+          <StatCard label={awayToday === 1 ? 'person away today' : 'people away today'} value={awayToday} icon="users" color="orange" />
+        ) : (
+          <StatCard label="Everyone is in today" value="All in" icon="users" color="green" good tag="Good" />
+        )}
+        <StatCard label={comingUp === 1 ? 'leave coming up' : 'leaves coming up'} value={comingUp} icon="calendar" color="blue" />
+        {next ? (
+          <StatCard label={`to ${next.name}`} value={daysUntil(next.date) <= 0 ? 'Today' : `${daysUntil(next.date)} ${daysUntil(next.date) === 1 ? 'day' : 'days'}`} icon="leave" color="purple" />
+        ) : null}
+      </section>
 
       <OutToday className="mb-4" />
 

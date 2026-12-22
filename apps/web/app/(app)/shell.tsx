@@ -21,6 +21,7 @@ import { send } from '@/lib/client';
 import { Icon, type IconName } from '@/components/icons';
 import { LiveRefresh, useRealtime } from '@/lib/realtime';
 import { Reminders } from '@/features/home/reminders';
+import { QuickSearch, type SearchPage } from '@/features/search/quick-search';
 
 interface NavItem {
   href: string;
@@ -98,6 +99,7 @@ export function Shell({
   passwordAuth,
   unread,
   chatUnread,
+  logMissed = 0,
   children,
 }: {
   me: MeView;
@@ -105,6 +107,8 @@ export function Shell({
   passwordAuth: boolean;
   unread: number;
   chatUnread: number;
+  /** Daily Log days not filled in yet, shown as a red count beside Daily Log. */
+  logMissed?: number;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -132,7 +136,8 @@ export function Shell({
 
   const link = (i: NavItem) => {
     const active = i.href === '/' ? pathname === '/' : pathname.startsWith(i.href);
-    const count = i.href === '/chat' ? chatUnread : 0;
+    const count = i.href === '/chat' ? chatUnread : i.href === '/daily-log' ? logMissed : 0;
+    const red = i.href === '/daily-log';
     return (
       <Link
         key={i.href}
@@ -146,13 +151,24 @@ export function Shell({
         <Icon name={i.icon} className={active ? 'text-accent' : undefined} />
         <span className="flex-1">{i.label}</span>
         {count ? (
-          <span className="rounded-full bg-accent px-2 text-[12px] font-semibold text-on-primary" aria-label={`${count} unread`}>
+          <span
+            className={`rounded-full px-2 text-[12px] font-semibold ${red ? 'bg-error text-white' : 'bg-accent text-on-primary'}`}
+            aria-label={red ? `${count} ${count === 1 ? 'day' : 'days'} not logged` : `${count} unread`}
+          >
             {count}
           </span>
         ) : null}
       </Link>
     );
   };
+
+  const you: NavItem[] = [
+    { href: '/settings/notifications', label: 'Notification settings', icon: 'settings' },
+    { href: '/help', label: 'Help and tips', icon: 'help' },
+    ...(devAuth ? [{ href: '/preview', label: 'Privacy preview', icon: 'eye' as const }] : []),
+  ];
+  const searchPages: SearchPage[] = [...GROUPS.flatMap((g) => g.items.filter(allowed)), ...admin, ...you].map(({ href, label, icon }) => ({ href, label, icon }));
+  const roleLine = `${me.roles.map((r) => ROLE_LABELS[r]).join(' + ')}${me.teamName ? ` · ${me.teamName}` : ''}`;
 
   const heading = (title: string) => <p className="mt-5 mb-1 px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">{title}</p>;
 
@@ -175,9 +191,7 @@ export function Shell({
         </>
       ) : null}
       {heading('You')}
-      {link({ href: '/settings/notifications', label: 'Notification settings', icon: 'settings' })}
-      {link({ href: '/help', label: 'Help and tips', icon: 'help' })}
-      {devAuth ? link({ href: '/preview', label: 'Privacy preview', icon: 'eye' }) : null}
+      {you.map(link)}
     </nav>
   );
 
@@ -209,7 +223,9 @@ export function Shell({
           >
             <Icon name="menu" size={19} />
           </Button>
-          <div className="hidden lg:block" />
+          <div className="hidden min-w-0 flex-1 sm:block">
+            <QuickSearch pages={searchPages} canClients={me.permissions.includes('client.read')} canTasks={me.permissions.includes('task.read')} />
+          </div>
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             {devAuth ? (
               <Chip tone="warning" title="Demo sign-in: anyone with the site password can pick any user">
@@ -236,9 +252,15 @@ export function Shell({
                 <Tooltip label={me.name}>
                   <DropdownMenuTrigger
                     aria-label={`Your profile: ${me.name}`}
-                    className="flex size-9 items-center justify-center rounded-full bg-primary text-[13px] font-semibold text-on-primary outline-none ring-offset-2 ring-offset-canvas hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:ring-2 data-[state=open]:ring-ring"
+                    className="flex items-center gap-2.5 rounded-full py-0.5 pr-1 pl-0.5 outline-none hover:bg-surface-alt focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-surface-alt md:pr-3"
                   >
-                    {initials(me.name)}
+                    <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-[13px] font-semibold text-on-primary">
+                      {initials(me.name)}
+                    </span>
+                    <span className="hidden min-w-0 text-left md:block">
+                      <span className="block max-w-[160px] truncate text-[13.5px] font-semibold leading-tight">{me.name}</span>
+                      <span className="block max-w-[160px] truncate text-[11.5px] leading-tight text-muted">{roleLine}</span>
+                    </span>
                   </DropdownMenuTrigger>
                 </Tooltip>
                 <DropdownMenuContent align="end" className="w-60">
@@ -248,10 +270,7 @@ export function Shell({
                     </span>
                     <span className="min-w-0">
                       <span className="block truncate font-semibold">{me.name}</span>
-                      <span className="block truncate text-xs font-normal text-muted">
-                        {me.roles.map((r) => ROLE_LABELS[r]).join(' + ')}
-                        {me.teamName ? ` · ${me.teamName}` : ''}
-                      </span>
+                      <span className="block truncate text-xs font-normal text-muted">{roleLine}</span>
                     </span>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />

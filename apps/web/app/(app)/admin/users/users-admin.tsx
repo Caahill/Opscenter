@@ -11,6 +11,7 @@ import {
   type UserView,
 } from '@opshub/shared';
 import { Button, Card, Chip, Input, Label, NativeSelect, useConfirm } from '@opshub/ui';
+import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { send, useAction } from '@/lib/client';
 
@@ -126,7 +127,7 @@ function InviteForm({ teams, passwordAuth }: { teams: TeamView[]; passwordAuth: 
     <Card className="mb-6">
       <Label>Invite a user</Label>
       {passwordAuth ? (
-        <p className="mt-1 text-[13px] text-muted">After inviting, click Edit on the person and make their starting password.</p>
+        <p className="mt-1 text-[13px] text-muted">After inviting, make their starting password with Edit, or for everyone at once under Starting passwords.</p>
       ) : null}
       <form onSubmit={submit} className="mt-3 grid gap-3 md:grid-cols-2">
         <Input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required />
@@ -279,10 +280,94 @@ function UserRow({ user, teams, isMe, passwordAuth }: { user: UserView; teams: T
   );
 }
 
+/** Content-Disposition's UTF-8 filename, else the plain one. */
+function fileNameOf(header: string | null, fallback: string) {
+  const utf = header?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+  if (utf) return decodeURIComponent(utf);
+  return header?.match(/filename="([^"]+)"/i)?.[1] ?? fallback;
+}
+
+/**
+ * AUTH_MODE=password: starting passwords for everyone who cannot sign in yet, in one Excel file
+ * downloaded once. Ops Hub keeps only the hashes, so the file is the only copy.
+ */
+function StartingPasswordsForAll({ people }: { people: UserView[] }) {
+  const router = useRouter();
+  const [confirm, dialog] = useConfirm();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<number | null>(null);
+  const n = people.length;
+
+  async function make() {
+    const ok = await confirm({
+      title: `Make starting passwords for ${n} ${n === 1 ? 'person' : 'people'}?`,
+      description: 'An Excel file with their passwords downloads once. Ops Hub does not keep a copy, so save it, give each person only their own line, then delete the file.',
+      confirmLabel: 'Make and download',
+    });
+    if (!ok) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/v1/users/starting-passwords', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ userIds: people.map((p) => p.id) }),
+        credentials: 'same-origin',
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+        throw new Error(err?.error?.message ?? `Request failed (${res.status})`);
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileNameOf(res.headers.get('content-disposition'), 'Ops Hub starting passwords.xlsx');
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      setDone(n);
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Something went wrong');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!n && done === null) return null;
+  return (
+    <Card className="mb-6">
+      <Label>Starting passwords</Label>
+      {n ? (
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <span className="text-[14px] text-muted">
+            {n} {n === 1 ? 'person has' : 'people have'} no password yet, so they cannot sign in.
+          </span>
+          <Button disabled={busy} onClick={() => void make()}>
+            {busy ? 'Making passwords…' : `Make starting passwords for all ${n}`}
+          </Button>
+        </div>
+      ) : null}
+      {done !== null ? (
+        <p className="mt-2 text-[14px]">
+          Downloaded starting passwords for {done} {done === 1 ? 'person' : 'people'}. Each one signs in with their work email and picks their own password.
+        </p>
+      ) : null}
+      {error ? <p className="mt-2 text-[14px] text-error">{error}</p> : null}
+      {dialog}
+    </Card>
+  );
+}
+
 export function UsersAdmin({ users, teams, meId, passwordAuth }: { users: UserView[]; teams: TeamView[]; meId: string; passwordAuth: boolean }) {
+  const noPassword = users.filter((u) => u.active && u.passwordState === 'none' && u.id !== meId);
   return (
     <>
       <InviteForm teams={teams} passwordAuth={passwordAuth} />
+      {passwordAuth ? <StartingPasswordsForAll people={noPassword} /> : null}
       <Card className="p-0">
         <ul className="divide-y divide-surface-alt">
           {users.map((u) => (

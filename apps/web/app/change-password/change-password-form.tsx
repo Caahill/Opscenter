@@ -1,6 +1,7 @@
 'use client';
 import { PASSWORD_MIN_LENGTH } from '@opshub/shared';
-import { Button, Input } from '@opshub/ui';
+import { Button } from '@opshub/ui';
+import { PasswordInput } from '@/components/password-input';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { send } from '@/lib/client';
@@ -38,16 +39,16 @@ export function ChangePasswordForm({ first }: { first: boolean }) {
     <form onSubmit={submit} className="grid gap-4">
       <label className="grid gap-1.5 text-[14px] font-semibold">
         {first ? 'Starting password from the Admin' : 'Current password'}
-        <Input type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrent(e.target.value)} required autoFocus />
+        <PasswordInput autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrent(e.target.value)} required autoFocus />
       </label>
       <label className="grid gap-1.5 text-[14px] font-semibold">
         New password
-        <Input type="password" autoComplete="new-password" minLength={PASSWORD_MIN_LENGTH} value={newPassword} onChange={(e) => setNew(e.target.value)} required />
+        <PasswordInput autoComplete="new-password" minLength={PASSWORD_MIN_LENGTH} value={newPassword} onChange={(e) => setNew(e.target.value)} required />
         <span className="text-[13px] font-normal text-muted">At least {PASSWORD_MIN_LENGTH} characters. A short sentence is easy to remember.</span>
       </label>
       <label className="grid gap-1.5 text-[14px] font-semibold">
         New password again
-        <Input type="password" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} required />
+        <PasswordInput autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} required />
       </label>
       {error ? (
         <p role="alert" className="text-[14px] text-error">

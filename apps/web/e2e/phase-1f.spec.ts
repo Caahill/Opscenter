@@ -65,7 +65,8 @@ test('PRD 5.3: notification settings save per category, and a test alert arrives
   await expect(page.getByText('Saved')).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('Mentions in chat: email')).toBeChecked({ checked: !was });
-  await expect(page.getByLabel('Mentions in chat: in app (always on)')).toBeDisabled();
+  // In Ops Hub is always on: shown as a lock, not a switch.
+  await expect(page.getByLabel('Mentions in chat: in app (always on)')).toContainText('Always');
 
   await page.getByRole('button', { name: 'Send me a test' }).click();
   await expect(page.getByTestId('toast')).toContainText('Notifications are working');

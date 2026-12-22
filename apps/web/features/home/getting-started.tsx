@@ -1,67 +1,102 @@
 'use client';
-import { Button, Card, Label } from '@opshub/ui';
+import { Button, Card, Label, Progress } from '@opshub/ui';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { Icon } from '@/components/icons';
 import type { Tip } from '@/lib/guide';
 
 const KEY = 'opshub.gettingStarted.hidden';
+const DONE_KEY = 'opshub.gettingStarted.done';
+
+function readDone(): string[] {
+  try {
+    const v: unknown = JSON.parse(window.localStorage.getItem(DONE_KEY) ?? '[]');
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 /**
- * First steps on Home, per role. Hiding it is remembered in this browser only; Help and tips
- * (in the sidebar) always shows the full list again.
+ * First steps on Home, per role, as a short checklist with a progress bar (screen review, Dec 2026).
+ * Ticks and hiding are remembered in this browser only; Help and tips always shows the full list.
  */
-export function GettingStarted({ name, tips }: { name: string; tips: Tip[] }) {
+export function GettingStarted({ tips, className = '' }: { tips: Tip[]; className?: string }) {
   // Start hidden until we have read the browser setting, so it never flashes for people who closed it.
   const [hidden, setHidden] = useState(true);
+  const [done, setDone] = useState<string[]>([]);
   useEffect(() => {
     try {
       setHidden(window.localStorage.getItem(KEY) === '1');
     } catch {
       setHidden(false);
     }
+    setDone(readDone());
   }, []);
 
-  if (hidden || tips.length === 0) return null;
+  const list = tips.slice(0, 6);
+  if (hidden || list.length === 0) return null;
+  const doneCount = list.filter((t) => done.includes(t.text)).length;
 
-  function hide() {
-    setHidden(true);
+  const save = (key: string, value: string) => {
     try {
-      window.localStorage.setItem(KEY, '1');
+      window.localStorage.setItem(key, value);
     } catch {
       // Private windows may block storage; it simply shows again next time.
     }
+  };
+  function hide() {
+    setHidden(true);
+    save(KEY, '1');
+  }
+  function toggle(text: string, on: boolean) {
+    const next = on ? [...new Set([...done, text])] : done.filter((d) => d !== text);
+    setDone(next);
+    save(DONE_KEY, JSON.stringify(next));
   }
 
   return (
-    <Card className="mb-6 border-pale-purple bg-gradient-to-br from-canvas to-pale-purple/40 py-4" aria-labelledby="getting-started">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <Label>Getting started</Label>
-          <h2 id="getting-started" className="mt-1 font-display text-[16px] font-[650] tracking-[-0.02em]">
-            {name}, here’s how to get the most out of Ops Hub
-          </h2>
-        </div>
+    <Card className={`py-4 ${className}`} aria-labelledby="getting-started" data-testid="getting-started">
+      <div className="flex items-center justify-between gap-3">
+        <Label id="getting-started" className="flex items-center gap-2">
+          <Icon name="progress" size={16} />
+          Getting started
+        </Label>
+        <span className="text-[13px] text-muted">
+          {doneCount} of {list.length} done
+        </span>
+      </div>
+      <Progress value={(doneCount / list.length) * 100} className="mt-3" aria-label={`${doneCount} of ${list.length} tips done`} />
+      <ul className="mt-3 flex flex-col">
+        {list.map((t) => {
+          const on = done.includes(t.text);
+          return (
+            <li key={t.text} className="flex items-start gap-2.5 py-1.5">
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={on}
+                aria-label={on ? `Mark not done: ${t.text}` : `Mark done: ${t.text}`}
+                onClick={() => toggle(t.text, !on)}
+                className={`mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded-full border ${on ? 'border-success bg-success/10 text-success' : 'border-border-strong hover:border-body'}`}
+              >
+                {on ? <Icon name="check" size={12} /> : null}
+              </button>
+              <Link href={t.href} onClick={() => toggle(t.text, true)} className={`text-[14px] hover:text-link ${on ? 'text-muted line-through' : ''}`}>
+                {t.text}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="mt-2 flex items-center justify-between gap-3">
+        <Link href="/help" className="text-[13px] font-medium text-link hover:underline">
+          See all tips →
+        </Link>
         <Button type="button" variant="ghost" size="sm" onClick={hide} className="text-muted">
-          Hide tips
+          Hide
         </Button>
       </div>
-      <ol className="mt-3 grid gap-2 sm:grid-cols-3">
-        {tips.slice(0, 3).map((t, i) => (
-          <li key={t.text}>
-            <Link href={t.href} className="flex h-full gap-3 rounded-lg border border-border bg-canvas p-3 text-[14.5px] hover:border-accent">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-pale-purple text-[12px] font-bold text-accent-pressed">{i + 1}</span>
-              <span>{t.text}</span>
-            </Link>
-          </li>
-        ))}
-      </ol>
-      <p className="mt-3 text-[13px] text-muted">
-        {tips.length > 3 ? `${tips.length - 3} more tips, and these again any time, under ` : 'You can find these again any time under '}
-        <Link href="/help" className="text-link hover:underline">
-          Help and tips
-        </Link>
-        .
-      </p>
     </Card>
   );
 }

@@ -1,4 +1,4 @@
-import type { PolicyPreviewView } from '@opshub/shared';
+import { BILLING_REASON_LABELS, type PolicyPreviewView } from '@opshub/shared';
 import { Card, Chip, Field, Label, Masked, PageHeader } from '@opshub/ui';
 import { notFound } from 'next/navigation';
 import { api, isDevAuth } from '@/lib/api';
@@ -59,7 +59,13 @@ export default async function PolicyPreviewPage() {
           <Label>Billing request</Label>
           <dl className="mt-3">
             <Field label="Reason">
-              <Masked value={p.billingRequest.reason} />
+              <Masked
+                value={
+                  typeof p.billingRequest.reason === 'string'
+                    ? (BILLING_REASON_LABELS[p.billingRequest.reason as keyof typeof BILLING_REASON_LABELS] ?? p.billingRequest.reason)
+                    : p.billingRequest.reason
+                }
+              />
             </Field>
             <Field label="Amount">
               <Masked value={p.billingRequest.amount ? formatMoney(p.billingRequest.amount, p.billingRequest.currency) : p.billingRequest.amount} />

@@ -5,12 +5,19 @@ import { api, getMe } from '@/lib/api';
 import { AutoRefresh } from '@/components/auto-refresh';
 import { formatWeek, hours } from '@/lib/format';
 import { LoadBar as Bar } from '@/features/capacity/load-bar';
+import { StatCard } from '@/components/stat-card';
 
 /** PRD 3.3: per member and per team, assigned estimate hours against available hours for a week. */
 export default async function CapacityPage({ searchParams }: { searchParams: Promise<{ week?: string }> }) {
   const { week } = await searchParams;
   const [me, cap] = await Promise.all([getMe(), api<CapacityView>(`/capacity${week ? `?week=${encodeURIComponent(week)}` : ''}`)]);
   const canPlan = me.permissions.includes('planner.read');
+  // Each person once, even when they are in two teams.
+  const each = [...new Map(cap.teams.flatMap((t) => t.members).map((m) => [m.userId, m] as const)).values()];
+  const people = each.length;
+  const free = each.reduce((n, m) => n + m.availableH, 0);
+  const given = each.reduce((n, m) => n + m.assignedH, 0);
+  const busy = free > 0 ? Math.round((given / free) * 100) : given > 0 ? 100 : 0;
   const nav = (w: string, label: string) => (
     <Link href={`/capacity?week=${w}`} className="inline-flex min-h-9 items-center rounded-md border border-border px-3 text-[14px] hover:border-border-strong">
       {label}
@@ -36,6 +43,21 @@ export default async function CapacityPage({ searchParams }: { searchParams: Pro
       <div className="mb-4">
         <Chip tone="accent">{formatWeek(cap.week, cap.days)}</Chip>
       </div>
+      {/* The big picture first (screen review): people, free hours, work given, how busy. */}
+      <section className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="This week in numbers">
+        <StatCard label={people === 1 ? 'Person' : 'People'} value={people} icon="users" color="purple" />
+        <StatCard label="Free hours this week" value={hours(free)} icon="clock" color="blue" />
+        <StatCard label="Work given" value={hours(given)} icon="check" color="orange" />
+        <StatCard
+          label="How busy"
+          value={`${busy}%`}
+          icon="capacity"
+          color={busy > 100 ? 'red' : busy >= 85 ? 'orange' : 'green'}
+          tone={busy > 100 ? 'error' : busy >= 85 ? 'warning' : undefined}
+          good={busy < 85}
+          tag={busy > 100 ? 'Too much' : busy >= 85 ? 'Almost full' : 'Has room'}
+        />
+      </section>
 
       <div className="grid gap-4">
         {cap.teams.map((t) => (

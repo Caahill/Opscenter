@@ -2,6 +2,7 @@ import { ROLE_LABELS, type ChatChannelView, type UserView } from '@opshub/shared
 import { Card, PageHeader } from '@opshub/ui';
 import { api, getMe } from '@/lib/api';
 import { ChatList } from '@/features/chat-list';
+import { Icon } from '@/components/icons';
 import { NewGroupDialog } from './group-dialogs';
 import { NewDirectMessage } from './new-direct';
 
@@ -17,9 +18,12 @@ export default async function ChatPage() {
           <ChatList channels={channels} timezone={me.timezone} />
         </Card>
         <Card className="flex flex-col items-center justify-center gap-4 py-12 text-center">
+          <span aria-hidden className="flex size-14 items-center justify-center rounded-2xl bg-surface-alt text-muted">
+            <Icon name="chat" size={24} />
+          </span>
           <div>
-            <h2 className="font-display text-[19px] font-[650]">Pick a chat on the left</h2>
-            <p className="mt-1 text-[14px] text-muted">Or start a new one with a colleague or a group.</p>
+            <h2 className="font-display text-[19px] font-[650]">Pick a chat to start</h2>
+            <p className="mt-1 max-w-sm text-[14px] text-muted">Choose a project or a person on the left, or start a new chat. Type @ to call someone, and # to link a task, project or client.</p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2">
             <NewDirectMessage colleagues={colleagues} />

@@ -6,6 +6,7 @@ import { AutoRefresh } from '@/components/auto-refresh';
 import { LiveRefresh } from '@/lib/realtime';
 import { SimulatePanel } from './simulate-panel';
 import { DevTools } from '@/components/dev-tools';
+import { Icon } from '@/components/icons';
 import { ThreadRow } from '@/features/inbox/thread-row';
 
 const VIEWS: Array<{ key: InboxView; label: string; needs?: string }> = [
@@ -62,12 +63,24 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
       />
 
       {notConnected.length ? (
-        <Card className="mb-4" data-testid="inbox-not-connected">
-          <p className="text-[15px] font-semibold">{notConnected.join(' and ')} {notConnected.length > 1 ? 'are' : 'is'} not connected yet</p>
-          <p className="mt-1 text-[14px] text-muted">
-            New client messages will appear here once the Admin connects {notConnected.length > 1 ? 'them' : 'it'}. You can still import a WhatsApp chat export.
-          </p>
-        </Card>
+        <div role="status" className="mb-4 flex flex-wrap items-start gap-3 rounded-lg border border-[#fed7aa] bg-[#fff8f0] px-4 py-3" data-testid="inbox-not-connected">
+          <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#fff4e5] text-[#c2410c]">
+            <Icon name="alert" size={18} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-semibold">{notConnected.join(' and ')} {notConnected.length > 1 ? 'are' : 'is'} not connected yet</p>
+            <p className="mt-0.5 text-[14px] text-muted">
+              New client messages will appear here once the Admin connects {notConnected.length > 1 ? 'them' : 'it'}. You can still import a WhatsApp chat export.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-1.5 self-center">
+            {notConnected.map((n) => (
+              <span key={n} className="rounded-full border border-[#fed7aa] bg-white px-2.5 py-0.5 text-[12.5px] font-medium text-[#c2410c]">
+                {n} · Off
+              </span>
+            ))}
+          </div>
+        </div>
       ) : null}
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
