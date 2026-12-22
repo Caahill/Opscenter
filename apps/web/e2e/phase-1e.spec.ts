@@ -70,7 +70,8 @@ test('PRD 4.4: Accounts invoices and records payment, messages the PM, and never
   await expect(page.getByTestId('billing-amount')).toHaveText('INR 8,800.00');
   for (const value of ['76543', '76,543']) expect(await page.content()).not.toContain(value);
 
-  // Accounts uploads the invoice; the PM who asked approves it, and only then is it invoiced (PRD 4.4).
+  // Accounts uploads the invoice; the PM who asked approves it (nothing is emailed), then Accounts
+  // sends it from Gmail and marks it sent, and only then is it invoiced (PRD 4.4, 22 Dec 2026).
   await page.getByLabel('Invoice number').fill(`INV-${RUN}`);
   await page.getByLabel('Invoice PDF').setInputFiles({ name: 'invoice.pdf', mimeType: 'application/pdf', buffer: PDF });
   await page.getByRole('button', { name: 'Send for approval' }).click();
@@ -79,6 +80,10 @@ test('PRD 4.4: Accounts invoices and records payment, messages the PM, and never
   expect((await api.post(`/api/v1/billing-requests/${id}/approve`)).status()).toBe(200);
   await page.reload();
   await expect(page.getByText(`INV-${RUN}`).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: '1. Open in Gmail' })).toHaveAttribute('href', /mail\.google\.com/);
+  await page.getByRole('button', { name: '4. Mark as sent' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Mark as sent' }).click();
+  await expect(page.getByTestId('invoice-status')).toContainText('Sent to the client on');
   await page.getByRole('button', { name: 'Mark paid' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByText('Paid', { exact: true }).first()).toBeVisible();
