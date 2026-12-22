@@ -20,6 +20,7 @@ const STATUS_TABS = [
   { value: 'ACTIVE', label: 'Active' },
   { value: 'PAUSED', label: 'On hold' },
   { value: 'CHURNED', label: 'Stopped' },
+  { value: 'LEAD', label: 'Leads' },
   { value: 'all', label: 'All' },
 ] as const;
 const MARKET_NAMES: Record<(typeof MARKETS)[number], string> = {
@@ -41,7 +42,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   if (q.search) qs.set('search', q.search);
   if (q.market) qs.set('market', q.market);
   // Opens on Active clients; "all" shows every status, including old ClickUp prospects.
-  const status = q.status && ['ACTIVE', 'PAUSED', 'CHURNED', 'all'].includes(q.status) ? q.status : 'ACTIVE';
+  const status = q.status && ['ACTIVE', 'PAUSED', 'CHURNED', 'LEAD', 'all'].includes(q.status) ? q.status : 'ACTIVE';
   if (status !== 'all') qs.set('status', status);
   const [me, all, work] = await Promise.all([api<MeView>('/me'), api<ClientView[]>(`/clients?${qs}`), api<ClientWorkView[]>(`/clients/work?${qs}`).catch(() => [] as ClientWorkView[])]);
   const canCreate = me.permissions.includes('client.manage');

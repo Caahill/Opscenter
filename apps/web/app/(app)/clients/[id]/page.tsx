@@ -1,8 +1,9 @@
-import { BILLING_REASON_LABELS, BILLING_STATUS_LABELS, CLIENT_STATUS_LABELS, CONTACT_ROLE_LABELS, DEPARTMENT_LABELS, DURATION_LABELS, paymentTermsLabel, type Client360View, type Duration, type ContactRole, type MeView, type NdaView, type PackageView, type TeamView, type UserView } from '@opshub/shared';
+import { BILLING_REASON_LABELS, BILLING_STATUS_LABELS, CLIENT_STATUS_LABELS, CONTACT_ROLE_LABELS, DEPARTMENT_LABELS, DURATION_LABELS, paymentTermsLabel, type Client360View, type Duration, type ContactRole, type MeView, type NdaView, type PackageView, type QuoteView, type TeamView, type UserView } from '@opshub/shared';
 import { Card, Chip, Field, Label, Masked, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { api, apiIfAllowed } from '@/lib/api';
 import { ClientNdas } from '@/features/ndas/nda-parts';
+import { QuoteStatusChip } from '@/features/quotes/quote-parts';
 import { HealthChip, PriorityChip, StatusChip } from '@/components/chips';
 import { formatDate, formatMoney, isOverdue } from '@/lib/format';
 import { AddContactForm, EditClientForm, ServiceInvoiceForm, StartProjectForm } from './client-forms';
@@ -20,6 +21,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
     : [[], [], []];
   // NDAs: the PM of this client or Admin (the director) asks; the API decides who sees which.
   const ndas = me.permissions.includes('nda.read') ? await apiIfAllowed<NdaView[]>(`/ndas?clientId=${client.id}`) : null;
+  const quotes = me.permissions.includes('quote.read') ? await apiIfAllowed<QuoteView[]>(`/quotes?clientId=${client.id}`) : null;
   const canRequestNda = me.permissions.includes('nda.request') && (me.roles.includes('ADMIN') || client.pmId === me.id);
 
   return (
@@ -136,6 +138,33 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             canRequest={canRequestNda && client.status === 'ACTIVE'}
             contacts={data.contacts.filter((c) => c.email).map((c) => ({ id: c.id, label: `${c.role ? CONTACT_ROLE_LABELS[c.role as ContactRole] : 'Contact'}${typeof c.name === 'string' ? `: ${c.name}` : ''}` }))}
           />
+        ) : null}
+
+        {quotes !== null ? (
+          <Card data-testid="client-quotes">
+            <div className="flex items-center justify-between gap-2">
+              <Label>Quotations</Label>
+              {me.permissions.includes('quote.create') ? (
+                <Link href={`/quotes/new?clientId=${client.id}`} className="text-[14px] text-link">
+                  New quotation
+                </Link>
+              ) : null}
+            </div>
+            <ul className="mt-2 divide-y divide-surface-alt text-[14px]">
+              {quotes.map((q) => (
+                <li key={q.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <Link href={`/quotes/${q.id}`} className="text-link">
+                    {q.number} · {q.items.map((i) => i.name).join(', ')}
+                  </Link>
+                  <span className="flex items-center gap-2">
+                    {q.total !== undefined ? formatMoney(q.total, q.currency) : null}
+                    <QuoteStatusChip status={q.status} />
+                  </span>
+                </li>
+              ))}
+              {quotes.length === 0 ? <li className="py-2 text-muted">No quotation yet.</li> : null}
+            </ul>
+          </Card>
         ) : null}
 
         <Card className="lg:col-span-2">

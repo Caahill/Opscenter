@@ -1,0 +1,352 @@
+// Quotations (PRD 4.6, 22 Dec 2026): Admin keeps the price list; Admin, PMs (their own clients) and the
+// Pre-Sales team make a quotation for a lead or client, Ops Hub builds the PDF and emails it from the
+// shared mailbox to the contact picked (by contact id). Replies are spotted in the client's email
+// (markQuoteReplies), and the quote.followup job reminds the ticked people after 3 days with no reply.
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@opshub/db';
+import { maskBody, scopesFor, type Scope } from '@opshub/policy';
+import {
+  QUOTE_GST_PERCENT,
+  QUOTE_VALID_DAYS,
+  quoteEmail,
+  quoteNumber,
+  type CreateLeadInput,
+  type CreateQuoteInput,
+  type ListQuotesQuery,
+  type QuoteAction,
+  type QuoteItemInput,
+  type QuotePriceInput,
+  type UpdateQuoteInput,
+  type UpdateQuotePriceInput,
+} from '@opshub/shared';
+import { ClientsService } from '../clients/clients.service';
+import { DirectoryService } from '../common/directory.service';
+import { Errors } from '../common/errors';
+import type { AuthedViewer } from '../common/request';
+import { CryptoService } from '../crypto/crypto.service';
+import { SendService } from '../inbox/send.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { buildQuotePdf } from './quote-pdf';
+import { QUOTE_INCLUDE, presentQuote, presentQuoteClient, presentQuotePrice, timelineOf, type QuoteRow } from './quotes.dto';
+
+const OPEN_FOR_CLIENT = ['SENT', 'REPLIED'] as const;
+
+/** YYYY-MM-DD in IST, `days` from now. */
+function istDayPlus(days: number, now = new Date()): string {
+  const ist = new Date(now.getTime() + 330 * 60_000 + days * 86_400_000);
+  return ist.toISOString().slice(0, 10);
+}
+
+/** Subtotal of the item prices, GST on top, rounded to 2 places (Decimal, never float). */
+export function quoteTotals(items: Array<Pick<QuoteItemInput, 'price'>>, gstPercent: string | null) {
+  const subtotal = items.reduce((s, i) => s.plus(i.price), new Prisma.Decimal(0)).toDecimalPlaces(2);
+  const tax = gstPercent ? subtotal.times(gstPercent).dividedBy(100).toDecimalPlaces(2) : new Prisma.Decimal(0);
+  return { subtotal, tax, total: subtotal.plus(tax) };
+}
+
+@Injectable()
+export class QuotesService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly directory: DirectoryService,
+    private readonly crypto: CryptoService,
+    private readonly sender: SendService,
+    private readonly clients: ClientsService,
+  ) {}
+
+  // ---- Price list ----
+
+  async prices(v: AuthedViewer) {
+    const admin = scopesFor(v.roles, 'quote.prices', undefined, v.extraAccess).length > 0;
+    const rows = await this.prisma.quotePrice.findMany({ where: admin ? {} : { active: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] });
+    return rows.map(presentQuotePrice);
+  }
+
+  async createPrice(input: QuotePriceInput) {
+    const last = await this.prisma.quotePrice.aggregate({ _max: { sortOrder: true } });
+    const row = await this.prisma.quotePrice.create({
+      data: {
+        group: input.group,
+        name: input.name,
+        description: input.description ?? null,
+        unit: input.unit,
+        price: input.price ?? null,
+        currency: input.currency,
+        timeline: input.timeline,
+        active: input.active ?? true,
+        sortOrder: input.sortOrder ?? (last._max.sortOrder ?? 0) + 10,
+      },
+    });
+    return presentQuotePrice(row);
+  }
+
+  async updatePrice(id: string, input: UpdateQuotePriceInput) {
+    const found = await this.prisma.quotePrice.findUnique({ where: { id }, select: { id: true } });
+    if (!found) throw Errors.notFound('Price');
+    const row = await this.prisma.quotePrice.update({
+      where: { id },
+      data: {
+        group: input.group,
+        name: input.name,
+        description: input.description,
+        unit: input.unit,
+        price: input.price,
+        currency: input.currency,
+        timeline: input.timeline,
+        active: input.active,
+        sortOrder: input.sortOrder,
+      },
+    });
+    return presentQuotePrice(row);
+  }
+
+  // ---- Leads ----
+
+  /** A lead with its contact; returns the ids the quotation form needs. */
+  async createLead(v: AuthedViewer, scopes: Scope[], input: CreateLeadInput) {
+    const { client, contactId } = await this.clients.createLead(v, scopes, input);
+    const [row] = await this.clientRows(v, scopes, client.id);
+    return presentQuoteClient(row!, contactId);
+  }
+
+  // ---- Who sees what ----
+
+  /** Quotations the viewer may see, in SQL: all (Admin, Pre-Sales, reminder holders) or their own clients and their own. */
+  private where(v: AuthedViewer, scopes: Scope[]): Prisma.QuotationWhereInput {
+    if (scopes.includes('ALL') || scopes.includes('SALES_TEAM')) return {};
+    if (scopes.includes('OWN_CLIENTS')) return { OR: [{ client: { pmId: v.userId } }, { createdById: v.userId }] };
+    return { id: '__none__' };
+  }
+
+  /** Clients a quotation can be made for: any (Admin, Pre-Sales) or the PM's own; never inactive ones. */
+  private clientWhere(v: AuthedViewer, scopes: Scope[]): Prisma.ClientWhereInput {
+    const base: Prisma.ClientWhereInput = { status: { not: 'CHURNED' } };
+    if (scopes.includes('ALL') || scopes.includes('SALES_TEAM')) return base;
+    if (scopes.includes('OWN_CLIENTS')) return { ...base, pmId: v.userId };
+    return { id: '__none__' };
+  }
+
+  /** Clients and leads to pick from, with their contacts that have an email (labels only). */
+  async clientOptions(v: AuthedViewer, scopes: Scope[]) {
+    return (await this.clientRows(v, scopes)).map((c) => presentQuoteClient(c));
+  }
+
+  private async clientRows(v: AuthedViewer, scopes: Scope[], onlyId?: string) {
+    const rows = await this.prisma.client.findMany({
+      where: { AND: [this.clientWhere(v, scopes), onlyId ? { id: onlyId } : {}] },
+      select: { id: true, companyName: true, status: true, market: true, contacts: { where: { emailEnc: { not: null } }, select: { id: true, label: true }, orderBy: { role: 'asc' } } },
+      orderBy: [{ status: 'desc' }, { companyName: 'asc' }],
+      take: 2000,
+    });
+    return rows.map((c) => ({ id: c.id, companyName: c.companyName, isLead: c.status === 'LEAD', market: c.market, contacts: c.contacts }));
+  }
+
+  /** Admin, the client's PM, or whoever made it: sees prices and the PDF, edits and sends. */
+  private full(v: AuthedViewer, r: QuoteRow) {
+    return v.roles.includes('ADMIN') || r.client.pmId === v.userId || r.createdById === v.userId;
+  }
+
+  /** What the viewer can do next; the routes still check quote.create. */
+  private can(v: AuthedViewer, r: QuoteRow): QuoteAction[] {
+    if (!this.full(v, r)) return [];
+    if (r.status === 'DRAFT') return ['EDIT', 'SEND', 'CANCEL'];
+    if (r.status === 'SENT' || r.status === 'REPLIED') return ['WON', 'LOST', 'CANCEL'];
+    return [];
+  }
+
+  private async present(v: AuthedViewer, rows: QuoteRow[]) {
+    const names = await this.directory.names(rows.flatMap((r) => [r.createdById, r.sentById].filter((x): x is string => Boolean(x))));
+    return rows.map((r) => presentQuote(r, names, this.can(v, r)));
+  }
+
+  private async require(v: AuthedViewer, scopes: Scope[], id: string): Promise<QuoteRow> {
+    const r = await this.prisma.quotation.findFirst({ where: { AND: [{ id }, this.where(v, scopes)] }, include: QUOTE_INCLUDE });
+    if (!r) throw Errors.notFound('Quotation');
+    return r;
+  }
+
+  async list(v: AuthedViewer, scopes: Scope[], q: ListQuotesQuery) {
+    const rows = await this.prisma.quotation.findMany({
+      where: { AND: [this.where(v, scopes), q.clientId ? { clientId: q.clientId } : {}, q.status ? { status: q.status } : {}] },
+      include: QUOTE_INCLUDE,
+      orderBy: { createdAt: 'desc' },
+      take: 300,
+    });
+    return this.present(v, rows);
+  }
+
+  async detail(v: AuthedViewer, scopes: Scope[], id: string) {
+    return (await this.present(v, [await this.require(v, scopes, id)]))[0]!;
+  }
+
+  // ---- Making and editing ----
+
+  private async checkContact(clientId: string, contactId: string | null | undefined) {
+    if (!contactId) return null;
+    const contact = await this.prisma.contact.findFirst({ where: { id: contactId, clientId }, select: { id: true, emailEnc: true } });
+    if (!contact) throw Errors.validation("contactId: pick one of this client's contacts");
+    if (!contact.emailEnc) throw Errors.validation('contactId: this contact has no email. Add one first.');
+    return contact.id;
+  }
+
+  private itemRows(items: QuoteItemInput[]) {
+    return items.map((i, n) => ({
+      sortOrder: n,
+      priceId: i.priceId ?? null,
+      name: i.name,
+      description: i.description ?? null,
+      unit: i.unit,
+      price: i.price,
+      timeline: i.timeline,
+    }));
+  }
+
+  async create(v: AuthedViewer, scopes: Scope[], input: CreateQuoteInput) {
+    const client = await this.prisma.client.findFirst({ where: { AND: [{ id: input.clientId }, this.clientWhere(v, scopes)] }, select: { id: true, market: true } });
+    if (!client) throw Errors.notFound('Client');
+    const contactId = await this.checkContact(client.id, input.contactId);
+    const gstPercent = (input.gst ?? client.market === 'IN') ? QUOTE_GST_PERCENT : null;
+    const totals = quoteTotals(input.items, gstPercent);
+    const r = await this.prisma.quotation.create({
+      data: {
+        clientId: client.id,
+        contactId,
+        currency: input.currency,
+        notes: input.notes ? maskBody(input.notes) : null,
+        validUntil: new Date(`${input.validUntil ?? istDayPlus(QUOTE_VALID_DAYS)}T00:00:00Z`),
+        gstPercent,
+        ...totals,
+        createdById: v.userId,
+        items: { create: this.itemRows(input.items) },
+      },
+    });
+    return this.detail(v, scopes, r.id);
+  }
+
+  private async requireEditable(v: AuthedViewer, scopes: Scope[], id: string, action: QuoteAction) {
+    const r = await this.require(v, scopes, id);
+    if (!this.full(v, r)) throw Errors.forbidden('Only Admin, the client PM or whoever made this quotation can change it');
+    if (!this.can(v, r).includes(action)) throw Errors.invalidState(`This quotation is ${r.status.toLowerCase()}`);
+    return r;
+  }
+
+  async update(v: AuthedViewer, scopes: Scope[], id: string, input: UpdateQuoteInput) {
+    const r = await this.requireEditable(v, scopes, id, 'EDIT');
+    const contactId = input.contactId === undefined ? undefined : await this.checkContact(r.clientId, input.contactId);
+    const gstPercent = input.gst === undefined ? (r.gstPercent?.toString() ?? null) : input.gst ? QUOTE_GST_PERCENT : null;
+    const items = input.items ?? r.items.map((i) => ({ price: i.price.toString() }));
+    const totals = quoteTotals(items, gstPercent);
+    await this.prisma.$transaction(async (tx) => {
+      const moved = await tx.quotation.updateMany({
+        where: { id, status: 'DRAFT' },
+        data: {
+          contactId,
+          currency: input.currency,
+          notes: input.notes === undefined ? undefined : input.notes ? maskBody(input.notes) : null,
+          validUntil: input.validUntil ? new Date(`${input.validUntil}T00:00:00Z`) : undefined,
+          gstPercent,
+          ...totals,
+        },
+      });
+      if (!moved.count) throw Errors.invalidState('This quotation is already sent');
+      if (input.items) {
+        await tx.quotationItem.deleteMany({ where: { quotationId: id } });
+        await tx.quotationItem.createMany({ data: this.itemRows(input.items).map((i) => ({ ...i, quotationId: id })) });
+      }
+    });
+    return this.detail(v, scopes, id);
+  }
+
+  // ---- PDF and sending ----
+
+  private async contactName(contactId: string | null): Promise<string | null> {
+    if (!contactId) return null;
+    const c = await this.prisma.contact.findUnique({ where: { id: contactId }, select: { id: true, nameEnc: true, keyId: true } });
+    if (!c) return null;
+    return this.crypto.decrypt({ ciphertext: c.nameEnc, keyId: c.keyId }, `contact:${c.id}`);
+  }
+
+  private async pdfFor(r: QuoteRow) {
+    const preparedBy = (await this.directory.names([r.sentById ?? r.createdById])).get(r.sentById ?? r.createdById) ?? null;
+    const buf = await buildQuotePdf({
+      number: quoteNumber(r.number),
+      date: r.sentAt ?? r.createdAt,
+      validUntil: r.validUntil,
+      companyName: r.client.companyName,
+      website: r.client.website,
+      contactName: await this.contactName(r.contactId),
+      currency: r.currency,
+      items: r.items.map((i) => ({ name: i.name, description: i.description, unit: i.unit, price: i.price.toFixed(2), timeline: timelineOf(i.timeline) })),
+      gstPercent: r.gstPercent?.toString() ?? null,
+      subtotal: r.subtotal.toFixed(2),
+      tax: r.tax.toFixed(2),
+      total: r.total.toFixed(2),
+      notes: r.notes,
+      preparedBy,
+    });
+    const fileName = `Quotation ${quoteNumber(r.number)} - ${r.client.companyName.replace(/[^\w .-]+/g, '_').slice(0, 80)}.pdf`;
+    return { buffer: Buffer.from(buf), fileName };
+  }
+
+  /** The PDF, for Admin, the client's PM and whoever made it (it carries prices and the contact's name). */
+  async pdf(v: AuthedViewer, scopes: Scope[], id: string) {
+    const r = await this.require(v, scopes, id);
+    if (!this.full(v, r)) throw Errors.forbidden('Only Admin, the client PM or whoever made this quotation can open the PDF');
+    return this.pdfFor(r);
+  }
+
+  /** Emails the PDF, once, to the contact on the quotation, from the shared mailbox. */
+  async send(v: AuthedViewer, scopes: Scope[], id: string) {
+    const r = await this.requireEditable(v, scopes, id, 'SEND');
+    if (!r.contactId) throw Errors.validation('contactId: pick who the quotation goes to first');
+    await this.checkContact(r.clientId, r.contactId);
+    // Claim it first so two clicks never send twice.
+    const sentAt = new Date();
+    const claimed = await this.prisma.quotation.updateMany({ where: { id, status: 'DRAFT' }, data: { status: 'SENT', sentAt, sentById: v.userId } });
+    if (!claimed.count) throw Errors.invalidState('This quotation was already sent');
+    try {
+      const pdf = await this.pdfFor({ ...r, sentAt, sentById: v.userId });
+      const mail = quoteEmail({ number: quoteNumber(r.number), contactName: await this.contactName(r.contactId), companyName: r.client.companyName });
+      const commId = await this.sender.deliver(
+        v,
+        scopesFor(v.roles, 'inbox.send'),
+        { channel: 'EMAIL', mode: 'NEW', clientId: r.clientId, contactIds: [r.contactId], ccContactIds: [], toSender: false, addresses: [], subject: mail.subject, body: mail.body, projectId: null, taskId: null },
+        [{ originalname: pdf.fileName, mimetype: 'application/pdf', size: pdf.buffer.length, buffer: pdf.buffer }],
+        'quotation',
+      );
+      await this.prisma.quotation.update({ where: { id }, data: { communicationId: commId } });
+    } catch (err) {
+      await this.prisma.quotation.update({ where: { id }, data: { status: 'DRAFT', sentAt: null, sentById: null } });
+      throw err;
+    }
+    return this.detail(v, scopes, id);
+  }
+
+  // ---- Closing ----
+
+  async won(v: AuthedViewer, scopes: Scope[], id: string) {
+    const r = await this.requireEditable(v, scopes, id, 'WON');
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      const moved = await tx.quotation.updateMany({ where: { id, status: { in: [...OPEN_FOR_CLIENT] } }, data: { status: 'WON', closedAt: now } });
+      if (!moved.count) throw Errors.invalidState('This quotation is already closed');
+      // A won lead becomes a client.
+      await tx.client.updateMany({ where: { id: r.clientId, status: 'LEAD' }, data: { status: 'ACTIVE' } });
+    });
+    return this.detail(v, scopes, id);
+  }
+
+  async lost(v: AuthedViewer, scopes: Scope[], id: string, reason: string) {
+    await this.requireEditable(v, scopes, id, 'LOST');
+    const moved = await this.prisma.quotation.updateMany({ where: { id, status: { in: [...OPEN_FOR_CLIENT] } }, data: { status: 'LOST', closedAt: new Date(), lostReason: maskBody(reason) } });
+    if (!moved.count) throw Errors.invalidState('This quotation is already closed');
+    return this.detail(v, scopes, id);
+  }
+
+  async cancel(v: AuthedViewer, scopes: Scope[], id: string) {
+    await this.requireEditable(v, scopes, id, 'CANCEL');
+    const moved = await this.prisma.quotation.updateMany({ where: { id, status: { in: ['DRAFT', ...OPEN_FOR_CLIENT] } }, data: { status: 'CANCELLED', closedAt: new Date() } });
+    if (!moved.count) throw Errors.invalidState('This quotation is already closed');
+    return this.detail(v, scopes, id);
+  }
+}

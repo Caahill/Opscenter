@@ -11,6 +11,7 @@ import {
   type ContactRole,
   type CreateClientInput,
   type CreateContactInput,
+  type CreateLeadInput,
   type ListClientsQuery,
   type UpdateClientInput,
   type UpdateContactInput,
@@ -182,6 +183,30 @@ export class ClientsService {
       },
     });
     return presentClient(client, await this.directory.names([pmId]), this.crypto);
+  }
+
+  /**
+   * A lead (PRD 4.6 Quotations): a client with status LEAD and the one contact the quotation goes to.
+   * `scopes` are the viewer's quote.create scopes; a PM adds leads only for themselves.
+   */
+  async createLead(v: AuthedViewer, scopes: Scope[], input: CreateLeadInput) {
+    if (!scopes.includes('ALL') && !scopes.includes('SALES_TEAM') && input.pmId !== v.userId) throw Errors.forbidden('Add a lead for yourself as PM');
+    await this.assertPm(input.pmId);
+    const id = randomUUID();
+    const contactId = randomUUID();
+    const client = { id, market: input.market } as Client;
+    const { nameEnc, ...sealed } = await this.sealContact(contactId, client, { name: input.contact.name, email: input.contact.email, phone: input.contact.phone ?? null });
+    const row = await this.prisma
+      .$transaction(async (tx) => {
+        const created = await tx.client.create({
+          data: { id, companyName: input.companyName, website: normalizeWebsite(input.website), market: input.market, status: 'LEAD', pmId: input.pmId, salesOwnerId: v.userId },
+        });
+        await tx.contact.create({ data: { id: contactId, clientId: id, role: input.contact.role, label: DEFAULT_LABELS[input.contact.role], nameEnc: nameEnc!, ...sealed } });
+        return created;
+      })
+      .catch(duplicateContact);
+    await this.relinkMessages({ id: contactId, clientId: id, emailHash: sealed.emailHash ?? null, phoneHash: sealed.phoneHash ?? null });
+    return { client: row, contactId };
   }
 
   async update(v: AuthedViewer, scopes: Scope[], id: string, input: UpdateClientInput) {

@@ -74,4 +74,7 @@ export const SENSITIVE_FIXTURES: Array<{
   // "60000" sometimes matched part of a generated record id and failed the crawl with no real leak.
   { what: 'SEO project value', needle: '45125.25', visibleTo: ['ADMIN', 'PM_OWN'] },
   { what: 'AMC project value', needle: '62483.75', visibleTo: ['ADMIN', 'PM_OWN'] },
+  // Demo Co quotation (test/masking/endpoints.ts demoQuote): price and total follow the project value rule.
+  { what: 'quotation price', needle: '38475.50', visibleTo: ['ADMIN', 'PM_OWN'] },
+  { what: 'quotation total', needle: '45401.09', visibleTo: ['ADMIN', 'PM_OWN'] },
 ];
