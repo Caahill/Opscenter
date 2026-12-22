@@ -1,0 +1,187 @@
+'use client';
+// The search box at the top of every page (screen review, Dec 2026): pages, clients and open tasks
+// as you type. Ctrl+K (Cmd+K on Mac) jumps to it. Only asks the API for what the person may see;
+// the API still decides what comes back.
+import type { ClientView, TaskView } from '@opshub/shared';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Icon, type IconName } from '@/components/icons';
+import { getJson } from '@/lib/client';
+
+export interface SearchPage {
+  href: string;
+  label: string;
+  icon: IconName;
+}
+
+interface Hit {
+  key: string;
+  href: string;
+  label: string;
+  hint?: string;
+  icon: IconName;
+  group: 'Pages' | 'Clients' | 'Tasks';
+}
+
+export function QuickSearch({ pages, canClients, canTasks }: { pages: SearchPage[]; canClients: boolean; canTasks: boolean }) {
+  const router = useRouter();
+  const listId = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState(false);
+  const [hits, setHits] = useState<Hit[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [active, setActive] = useState(0);
+  const [mac, setMac] = useState(false);
+
+  useEffect(() => {
+    setMac(/Mac|iPhone|iPad/.test(navigator.platform));
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        input.current?.focus();
+        input.current?.select();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => {
+    const term = q.trim();
+    const lower = term.toLowerCase();
+    const pageHits: Hit[] = term
+      ? pages
+          .filter((p) => p.label.toLowerCase().includes(lower))
+          .slice(0, 4)
+          .map((p) => ({ key: `p${p.href}`, href: p.href, label: p.label, icon: p.icon, group: 'Pages' }))
+      : [];
+    setHits(pageHits);
+    setActive(0);
+    if (term.length < 2 || (!canClients && !canTasks)) {
+      setLoading(false);
+      return;
+    }
+    let stale = false;
+    setLoading(true);
+    const t = setTimeout(async () => {
+      const s = encodeURIComponent(term);
+      const [clients, tasks] = await Promise.all([
+        canClients ? getJson<ClientView[]>(`/clients?search=${s}`).catch(() => [] as ClientView[]) : Promise.resolve([] as ClientView[]),
+        canTasks ? getJson<TaskView[]>(`/tasks?search=${s}&open=true&limit=6`).catch(() => [] as TaskView[]) : Promise.resolve([] as TaskView[]),
+      ]);
+      if (stale) return;
+      setHits([
+        ...pageHits,
+        ...clients.slice(0, 5).map<Hit>((c) => ({ key: `c${c.id}`, href: `/clients/${c.id}`, label: c.companyName ?? 'Client', icon: 'clients', group: 'Clients' })),
+        ...tasks.slice(0, 6).map<Hit>((t) => ({ key: `t${t.id}`, href: `/tasks/${t.id}`, label: t.title ?? 'Task', hint: t.clientName, icon: 'tasks', group: 'Tasks' })),
+      ]);
+      setLoading(false);
+    }, 250);
+    return () => {
+      stale = true;
+      clearTimeout(t);
+    };
+  }, [q, pages, canClients, canTasks]);
+
+  function go(href: string) {
+    setOpen(false);
+    setQ('');
+    input.current?.blur();
+    router.push(href);
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActive((a) => Math.min(a + 1, Math.max(hits.length - 1, 0)));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActive((a) => Math.max(a - 1, 0));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const hit = hits[active];
+      if (hit) go(hit.href);
+      else if (canTasks && q.trim()) go(`/tasks?search=${encodeURIComponent(q.trim())}`);
+    } else if (e.key === 'Escape') {
+      setOpen(false);
+      input.current?.blur();
+    }
+  }
+
+  const term = q.trim();
+  const show = open && term.length > 0;
+  let lastGroup = '';
+
+  return (
+    <div className="relative w-full max-w-[420px]" data-testid="quick-search">
+      <label className="flex h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-muted focus-within:border-border-strong focus-within:bg-canvas">
+        <Icon name="search" size={16} />
+        <input
+          ref={input}
+          type="search"
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onBlur={() => setTimeout(() => setOpen(false), 150)}
+          onKeyDown={onKeyDown}
+          placeholder={canClients || canTasks ? 'Search tasks, clients, pages...' : 'Search pages...'}
+          aria-label="Search Ops Hub"
+          role="combobox"
+          aria-expanded={show}
+          aria-controls={listId}
+          autoComplete="off"
+          className="min-w-0 flex-1 bg-transparent text-[14px] text-body outline-none placeholder:text-muted"
+        />
+        <kbd className="hidden shrink-0 rounded border border-border bg-canvas px-1.5 text-[11px] font-medium text-muted sm:inline">{mac ? '⌘ K' : 'Ctrl K'}</kbd>
+      </label>
+      {show ? (
+        <div id={listId} role="listbox" className="absolute top-11 left-0 z-30 w-full overflow-hidden rounded-lg border border-border bg-canvas py-1 shadow-lg">
+          {hits.map((h, i) => {
+            const heading = h.group !== lastGroup ? h.group : null;
+            lastGroup = h.group;
+            return (
+              <div key={h.key}>
+                {heading ? <p className="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">{heading}</p> : null}
+                <Link
+                  href={h.href}
+                  role="option"
+                  aria-selected={i === active}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    go(h.href);
+                  }}
+                  onMouseEnter={() => setActive(i)}
+                  className={`flex items-center gap-2.5 px-3 py-2 text-[14px] ${i === active ? 'bg-surface-alt' : ''}`}
+                >
+                  <Icon name={h.icon} size={16} className="shrink-0 text-muted" />
+                  <span className="min-w-0 flex-1 truncate">{h.label}</span>
+                  {h.hint ? <span className="max-w-[40%] shrink-0 truncate text-[12px] text-muted">{h.hint}</span> : null}
+                </Link>
+              </div>
+            );
+          })}
+          {loading ? <p className="px-3 py-2 text-[13px] text-muted">Searching...</p> : null}
+          {!loading && hits.length === 0 ? (
+            <p className="px-3 py-2 text-[13px] text-muted">{term.length < 2 && (canClients || canTasks) ? 'Keep typing to search clients and tasks.' : 'Nothing found.'}</p>
+          ) : null}
+          {canTasks && term ? (
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => go(`/tasks?search=${encodeURIComponent(term)}`)}
+              className="mt-1 block w-full border-t border-border px-3 py-2 text-left text-[13px] text-link hover:bg-surface"
+            >
+              See all tasks matching &quot;{term}&quot; →
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}

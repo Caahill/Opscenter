@@ -21,6 +21,7 @@ import {
 } from '@opshub/shared';
 import { Card, Label, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
 import Link from 'next/link';
+import { StatCard } from '@/components/stat-card';
 import type { ReactNode } from 'react';
 import { formatDate, formatDay, formatLeave, formatMoney, hours } from '@/lib/format';
 import { LoadBar } from '@/features/capacity/load-bar';
@@ -36,35 +37,8 @@ function Section({ title, children, testId }: { title: string; children: ReactNo
 }
 
 // Colours mean the same everywhere: red = late or a problem, orange = soon or check it, green = all clear.
-const STAT_EDGE = { error: 'border-l-4 border-l-error', warning: 'border-l-4 border-l-warning', good: 'border-l-4 border-l-success' } as const;
-const STAT_TAG = { error: ['Do this first', 'bg-error/10 text-error'], warning: ['Check soon', 'bg-warning/10 text-[#b45309]'], good: ['All clear', 'bg-success/10 text-success'] } as const;
-
-/** `zeroGood`: a count where nothing is good news (overdue, at risk), shown green with "All clear" at 0. */
-function Stat({ label, value, href, tone, zeroGood }: { label: string; value: ReactNode; href?: string; tone?: 'warning' | 'error'; zeroGood?: boolean }) {
-  const state = tone ?? (zeroGood && value === 0 ? 'good' : undefined);
-  const body = (
-    <Card className={`h-full transition-colors ${state ? STAT_EDGE[state] : ''} ${href ? 'group-hover:border-border-strong' : ''}`}>
-      <div className="flex items-start justify-between gap-2">
-        <Label>{label}</Label>
-        {href ? (
-          <span aria-hidden className="text-[14px] text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent">
-            →
-          </span>
-        ) : null}
-      </div>
-      {/* Amber, not the bright warning yellow: it has to stay readable on white. */}
-      <p className={`mt-2 font-display text-[32px] font-[650] leading-none tracking-[-0.03em] ${tone === 'error' ? 'text-error' : tone === 'warning' ? 'text-[#b45309]' : ''}`}>{value}</p>
-      {state ? <span className={`mt-2 inline-block rounded-md px-1.5 py-0.5 text-[12px] font-semibold ${STAT_TAG[state][1]}`}>{STAT_TAG[state][0]}</span> : null}
-    </Card>
-  );
-  return href ? (
-    <Link href={href} className="group block" data-testid={`stat-${label}`}>
-      {body}
-    </Link>
-  ) : (
-    <div data-testid={`stat-${label}`}>{body}</div>
-  );
-}
+/** The review's number card, with this dashboard's icon and colour. */
+const Stat = StatCard;
 
 const Stats = ({ children }: { children: ReactNode }) => <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{children}</div>;
 
@@ -200,10 +174,10 @@ export function AdminDashboard({ d, timezone }: { d: AdminDashboardView; timezon
   return (
     <Section title="Business overview" testId="dashboard-admin">
       <Stats>
-        <Stat label="Active clients" value={d.activeClients} href="/clients" />
-        <Stat label="Open projects" value={d.activeProjects} href="/boards" />
-        <Stat label="At risk or blocked" value={d.atRisk.length} tone={d.atRisk.length ? 'warning' : undefined} zeroGood />
-        <Stat label="Renewals in 30 days" value={d.renewalsDue} href="/billing?tab=renewals" />
+        <Stat label="Active clients" value={d.activeClients} href="/clients" icon="clients" color="blue" />
+        <Stat label="Open projects" value={d.activeProjects} href="/boards" icon="boards" color="purple" />
+        <Stat label="At risk or blocked" value={d.atRisk.length} tone={d.atRisk.length ? 'warning' : undefined} zeroGood icon="alert" color={d.atRisk.length ? 'orange' : 'green'} />
+        <Stat label="Renewals in 30 days" value={d.renewalsDue} href="/billing?tab=renewals" icon="calendar" color="orange" />
       </Stats>
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         {d.byDepartment.map((dep) => (
@@ -249,10 +223,10 @@ export function PmDashboard({ d, timezone }: { d: PmDashboardView; timezone: str
   return (
     <Section title="Your clients" testId="dashboard-pm">
       <Stats>
-        <Stat label="Active clients" value={d.clients} href="/clients" />
-        <Stat label="Messages needing a decision" value={d.needsTriage} href="/inbox?view=triage" tone={d.needsTriage ? 'warning' : undefined} zeroGood />
-        <Stat label="Extra work to confirm" value={d.billableToConfirm.length} href="/billing" tone={d.billableToConfirm.length ? 'warning' : undefined} zeroGood />
-        <Stat label="Open billing requests" value={d.billingOpen} href="/billing" />
+        <Stat label="Active clients" value={d.clients} href="/clients" icon="clients" color="blue" />
+        <Stat label="Messages needing a decision" value={d.needsTriage} href="/inbox?view=triage" tone={d.needsTriage ? 'warning' : undefined} zeroGood icon="inbox" color={d.needsTriage ? 'orange' : 'green'} />
+        <Stat label="Extra work to confirm" value={d.billableToConfirm.length} href="/billing" tone={d.billableToConfirm.length ? 'warning' : undefined} zeroGood icon="check" color={d.billableToConfirm.length ? 'orange' : 'green'} />
+        <Stat label="Open billing requests" value={d.billingOpen} href="/billing" icon="billing" color="purple" />
       </Stats>
       <div className="mt-4 flex flex-wrap gap-2 text-[14px]">
         {d.projectsByStatus.map((s) => (
@@ -304,10 +278,10 @@ export function MeDashboard({ d, timezone }: { d: MeDashboardView; timezone: str
   return (
     <Section title="Your work" testId="dashboard-me">
       <Stats>
-        <Stat label="Due today" value={d.today.length} href="/my-tasks" />
-        <Stat label="Overdue" value={d.overdue} href="/my-tasks?filter=overdue" tone={d.overdue ? 'error' : undefined} zeroGood />
-        <Stat label="Unread alerts" value={d.unreadAlerts} href="/notifications" />
-        <Stat label="Unread chat" value={d.unreadChats} href="/chat" />
+        <Stat label="Due today" value={d.today.length} href="/my-tasks" icon="clock" color="orange" />
+        <Stat label="Overdue" value={d.overdue} href="/my-tasks?filter=overdue" tone={d.overdue ? 'error' : undefined} zeroGood icon="alert" color="red" />
+        <Stat label="Unread alerts" value={d.unreadAlerts} href="/notifications" icon="bell" color="blue" />
+        <Stat label="Unread chat" value={d.unreadChats} href="/chat" icon="chat" color="purple" />
       </Stats>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Tasks title="Today" empty="Nothing due today." list={d.today} timezone={timezone} />
@@ -322,7 +296,7 @@ export function AccountsDashboard({ d, timezone }: { d: AccountsDashboardView; t
     <Section title="Billing" testId="dashboard-accounts">
       <Stats>
         {d.byStatus.map((s) => (
-          <Stat key={s.status} label={BILLING_STATUS_LABELS[s.status]} value={s.count} href={`/billing?status=${s.status}`} />
+          <Stat key={s.status} label={BILLING_STATUS_LABELS[s.status]} value={s.count} href={`/billing?status=${s.status}`} icon="billing" color="purple" />
         ))}
       </Stats>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">

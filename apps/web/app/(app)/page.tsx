@@ -57,8 +57,11 @@ export default async function HomePage() {
           ) : null
         }
       />
-      {nudges ? <NeedsAction n={nudges} /> : null}
-      <GettingStarted name={firstName} tips={tipsFor(me.roles, me.permissions)} />
+      {/* Needs your action on the left, the Getting started checklist beside it (screen review). */}
+      <div className={`mb-6 grid items-start gap-6 ${nudges ? 'lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]' : ''}`}>
+        {nudges ? <NeedsAction n={nudges} className="mb-0" /> : null}
+        <GettingStarted tips={tipsFor(me.roles, me.permissions)} />
+      </div>
       <OutToday className="mb-6" hideWhenEmpty />
       <LiveRefresh events={['inbox.message_new', 'notification.new']} />
 

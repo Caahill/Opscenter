@@ -1,4 +1,4 @@
-// My tasks, the Loop way (PRD 1.5 team queue): a band with today's numbers, the team queue,
+// My tasks, the Loop way (PRD 1.5 team queue): number cards for today, the team queue,
 // tabs for To do, Team queue, I assigned and Done, filter chips, and today's notifications.
 import {
   dueLabel,
@@ -12,7 +12,9 @@ import {
   type UserView,
   type WorkLogView,
 } from '@opshub/shared';
-import { Button, Card, CardTitle, EmptyState, Progress } from '@opshub/ui';
+import { Button, Card, CardTitle, EmptyState } from '@opshub/ui';
+import { Icon } from '@/components/icons';
+import { StatCard } from '@/components/stat-card';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
@@ -83,44 +85,38 @@ export default async function MyTasksPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <section className="mb-6 rounded-2xl border border-border bg-surface-alt px-6 py-5" aria-label="Your day">
-        <div className="flex flex-wrap items-end justify-between gap-6">
-          <div>
-            <h1 className="text-[24px] font-semibold leading-tight">My tasks</h1>
-            <p className="mt-1 text-[14px] text-muted">
-              {dateLine}
-              {me.teamName ? ` · ${me.teamName}` : ''}
-            </p>
-          </div>
-          <dl className="flex flex-wrap gap-8">
-            {canLog && misTarget ? (
-              <div className="min-w-48">
-                <dt className="text-[13px] text-muted">Today&apos;s MIS</dt>
-                <dd className="text-[28px] font-semibold tabular-nums">
-                  {hrs(misMin)}{' '}
-                  <span className="text-[14px] font-normal text-muted">
-                    / {hrs(misTarget)}
-                    {misLeft ? ` · ${hrs(misLeft)} left` : ' · done'}
-                  </span>
-                </dd>
-                <Progress value={(misMin / misTarget) * 100} className="mt-1 bg-canvas" />
-              </div>
-            ) : null}
-            <div>
-              <dt className="text-[13px] text-muted">Overdue</dt>
-              <dd className={`text-[28px] font-semibold tabular-nums ${summary.overdue ? 'text-error' : ''}`}>{summary.overdue}</dd>
-            </div>
-            <div>
-              <dt className="text-[13px] text-muted">Due this week</dt>
-              <dd className="text-[28px] font-semibold tabular-nums">{summary.dueThisWeek}</dd>
-            </div>
-            <div>
-              <dt className="text-[13px] text-muted">Team queue</dt>
-              <dd className={`text-[28px] font-semibold tabular-nums ${summary.queue ? 'text-link' : ''}`}>{summary.queue}</dd>
-            </div>
-          </dl>
+      <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-[24px] font-semibold leading-tight">My tasks</h1>
+          <p className="mt-1 text-[14px] text-muted">
+            {dateLine}
+            {me.teamName ? ` · ${me.teamName}` : ''} · Your work, most urgent first. Update the status as you go.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="outline">
+            <Link href="/my-tasks?tab=queue">
+              <Icon name="users" size={16} />
+              Team queue
+            </Link>
+          </Button>
           {canAssign ? <AssignTaskDialog people={people} teams={teamOptions} projects={projects} meId={me.id} meName={me.name} /> : null}
         </div>
+      </header>
+      <section className={`mb-6 grid gap-4 sm:grid-cols-2 ${canLog && misTarget ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`} aria-label="Your day">
+        {canLog && misTarget ? (
+          <StatCard
+            label={misLeft ? `of ${hrs(misTarget)} logged today, ${hrs(misLeft)} left` : `of ${hrs(misTarget)} logged today`}
+            value={hrs(misMin)}
+            icon="log"
+            color={misLeft ? 'purple' : 'green'}
+            href="/daily-log"
+            testId="stat-mis"
+          />
+        ) : null}
+        <StatCard label="Overdue" value={summary.overdue} icon="alert" color="red" tone={summary.overdue ? 'error' : undefined} zeroGood href="/my-tasks?filter=overdue" />
+        <StatCard label="Due this week" value={summary.dueThisWeek} icon="clock" color="orange" href="/my-tasks" />
+        <StatCard label="In team queue" value={summary.queue} icon="users" color="blue" href="/my-tasks?tab=queue" action={summary.queue ? 'Pick one' : undefined} />
       </section>
 
       {summary.queue > 0 && tab !== 'queue' ? (
@@ -262,6 +258,10 @@ export default async function MyTasksPage({ searchParams }: { searchParams: Prom
             <Link href="/notifications" className="mt-3 block text-[14px] text-link hover:underline">
               All notifications
             </Link>
+          </Card>
+          <Card className="bg-surface">
+            <CardTitle className="mb-1 text-[15px]">Quick tip</CardTitle>
+            <p className="text-[14px] text-muted">Change a task&apos;s status as soon as you start it. Then nobody needs to ask you how it is going.</p>
           </Card>
         </aside>
       </div>
