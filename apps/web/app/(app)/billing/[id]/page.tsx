@@ -1,15 +1,44 @@
-import { BILLING_REASON_LABELS, BILLING_STATUS_LABELS, DEPARTMENT_LABELS, INVOICE_TYPE_LABELS, STATUS_LABELS, type BillingRequestDetailView, type MeView } from '@opshub/shared';
+import {
+  BILLING_REASON_LABELS,
+  BILLING_STATUS_LABELS,
+  DEPARTMENT_LABELS,
+  DURATION_LABELS,
+  INVOICE_TYPE_LABELS,
+  paymentTermsLabel,
+  STATUS_LABELS,
+  type BillingRequestDetailView,
+  type Duration,
+  type MeView,
+} from '@opshub/shared';
 import { Card, Chip, Field, Label, Masked, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
 import { BillingMessages, OwnerActions, ProcessActions } from './billing-actions';
-import { ApproveInvoice, InvoiceStatus, UploadInvoice } from './invoice-actions';
+import { ApproveInvoice, InvoiceStatus, RequestProgress, SendInvoice, UploadInvoice } from './invoice-actions';
 
 export default async function BillingRequestPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const [me, r] = await Promise.all([api<MeView>('/me'), api<BillingRequestDetailView>(`/billing-requests/${id}`)]);
   const contact = r.billingContact;
+  const d = r.invoiceDetails;
+  // Admin and the client's PM can fill gaps under Clients; others ask them.
+  const canFix = me.roles.some((role) => role === 'ADMIN' || role === 'PM');
+  const missing = (
+    <span className="text-muted">
+      Not filled in
+      {canFix ? (
+        <>
+          {' '}
+          <Link href={`/clients/${r.clientId}`} className="text-link">
+            Add it
+          </Link>
+        </>
+      ) : null}
+    </span>
+  );
+  const show = (v: string | null | undefined, multiline = false) => (v === undefined ? <Masked value={undefined} /> : v ? <Masked value={v} multiline={multiline} /> : missing);
+  const acts = r.can.some((c) => c === 'UPLOAD' || c === 'APPROVE' || c === 'SEND');
 
   return (
     <>
@@ -60,6 +89,31 @@ export default async function BillingRequestPage({ params }: { params: Promise<{
             <InvoiceStatus request={r} />
           </Card>
 
+          <Card data-testid="invoice-details">
+            <Label>Invoice details</Label>
+            <p className="mt-1 text-[13px] text-muted">From the client&apos;s record under Clients.</p>
+            <dl className="mt-3">
+              <Field label="Company name">{d.companyName}</Field>
+              <Field label="Owner (client name)">{contact ? <Masked value={contact.name} /> : missing}</Field>
+              <Field label="Contact number">{contact ? show(contact.phone) : missing}</Field>
+              <Field label="Email">{contact ? show(contact.email) : missing}</Field>
+              <Field label="Address">{show(d.billingAddress, true)}</Field>
+              <Field label="GST number">{d.market === 'IN' ? show(d.taxId) : d.taxId ? <Masked value={d.taxId} /> : <span className="text-muted">Not needed outside India</span>}</Field>
+              <Field label="Total amount">
+                <Masked value={r.amount === undefined ? undefined : formatMoney(r.amount, r.currency)} />
+              </Field>
+              <Field label="Package">
+                {DEPARTMENT_LABELS[r.department]}
+                {d.packageName ? ` · ${d.packageName}` : ''}
+              </Field>
+              <Field label="Package details">{show(d.packageDetails, true)}</Field>
+              <Field label="Duration">{d.duration ? (DURATION_LABELS[d.duration as Duration] ?? d.duration) : missing}</Field>
+              <Field label="Payment terms">{d.paymentTerms === undefined ? <Masked value={undefined} /> : d.paymentTerms ? paymentTermsLabel(d.paymentTerms) : missing}</Field>
+              <Field label="URL">{d.website ? <span className="font-mono text-[13px]">{d.website}</span> : missing}</Field>
+              <Field label="Sales person">{d.salesPersonName ?? missing}</Field>
+            </dl>
+          </Card>
+
           <Card>
             <Label>Work billed</Label>
             {r.tasks.length === 0 ? <p className="mt-2 text-[14px] text-muted">No tasks listed ({BILLING_REASON_LABELS[r.reason].toLowerCase()}).</p> : null}
@@ -91,22 +145,12 @@ export default async function BillingRequestPage({ params }: { params: Promise<{
         </div>
 
         <div className="space-y-4">
+          {acts ? null : <RequestProgress request={r} />}
+          {r.can.includes('SEND') ? <SendInvoice request={r} /> : null}
           {r.can.includes('APPROVE') ? <ApproveInvoice request={r} /> : null}
           {r.can.includes('UPLOAD') ? <UploadInvoice request={r} /> : null}
           {r.can.includes('PROCESS') ? <ProcessActions request={r} /> : null}
           {r.can.includes('EDIT') ? <OwnerActions request={r} /> : null}
-          <Card>
-            <Label>Billing contact</Label>
-            {contact ? (
-              <dl className="mt-2">
-                <Field label="Name"><Masked value={contact.name} /></Field>
-                <Field label="Email"><Masked value={contact.email} /></Field>
-                <Field label="Phone"><Masked value={contact.phone} /></Field>
-              </dl>
-            ) : (
-              <p className="mt-2 text-[14px] text-muted">No billing contact on the client yet; ask the PM.</p>
-            )}
-          </Card>
         </div>
       </div>
     </>

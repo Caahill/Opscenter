@@ -27,6 +27,7 @@ export interface ClientView {
   projectCount?: number;
   contractValue?: string | null;
   taxId?: string | null;
+  billingAddress?: string | null;
   emailDomains?: string[];
 }
 
@@ -167,6 +168,8 @@ export interface ProjectView {
   overdueTaskCount?: number;
   value?: string | null;
   billingCycle?: string | null;
+  packageDetails?: string | null;
+  duration?: string | null;
 }
 
 export interface ProjectDetailView extends ProjectView {

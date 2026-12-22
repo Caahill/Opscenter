@@ -8,6 +8,7 @@ import { Errors } from '../common/errors';
 import type { AuthedViewer } from '../common/request';
 import { PrismaService } from '../prisma/prisma.service';
 import { RankingDetailDto, RankingOverviewDto, RankingRunDetailDto, RankingRunDto, RankingSummaryDto } from './rankings.dtos';
+import { teamsOf } from '../policy/team-membership';
 
 type Pos = { position: number | null; previousPosition: number | null };
 
@@ -40,10 +41,7 @@ export class RankingsService {
   async departments(v: AuthedViewer, scopes: Scope[]): Promise<RankingDepartment[]> {
     if (scopes.includes('ALL')) return [...RANKING_DEPARTMENTS];
     if (!scopes.includes('SEO_TEAMS')) return [];
-    const teams = await this.prisma.team.findMany({
-      where: { OR: [{ leaderId: v.userId }, ...(v.teamId ? [{ id: v.teamId }] : [])] },
-      select: { department: true },
-    });
+    const teams = await this.prisma.team.findMany({ where: teamsOf(v.userId), select: { department: true } });
     return seoDepartmentsOf(teams.map((t) => t.department)) as RankingDepartment[];
   }
 

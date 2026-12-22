@@ -23,6 +23,7 @@ import {
 import type { AuthedViewer } from '../common/request';
 import { PrismaService } from '../prisma/prisma.service';
 import { ScopeService } from '../policy/scopes';
+import { inTeams } from '../policy/team-membership';
 import { OPEN_STATUSES } from '../projects/projects.queries';
 import { CapacityDto, presentMemberCapacity, TeamCapacityDto, type MemberCapacity } from '../people/dtos';
 
@@ -105,12 +106,20 @@ export class CapacityService {
   async overview(v: AuthedViewer, scopes: Scope[], q: CapacityQuery) {
     const week = q.week ?? currentWeek();
     const members = await this.members(
-      { AND: [await this.scopes.peopleWhere(v, scopes), q.teamId ? { teamId: q.teamId } : {}, q.userId ? { id: q.userId } : {}] },
+      { AND: [await this.scopes.peopleWhere(v, scopes), q.teamId ? inTeams([q.teamId]) : {}, q.userId ? { id: q.userId } : {}] },
       week,
     );
-    const teamIds = [...new Set(members.map((m) => m.teamId).filter((id): id is string => id !== null))];
-    const teams = await this.prisma.team.findMany({ where: { id: { in: teamIds } }, orderBy: { name: 'asc' } });
-    const groups = teams.map((t) => ({ teamId: t.id as string | null, teamName: t.name, department: t.department as string | null, members: members.filter((m) => m.teamId === t.id) }));
+    // Someone in two teams shows in both: each team sees its whole crew (their hours are the same person's).
+    const extra = new Map(
+      (await this.prisma.user.findMany({ where: { id: { in: members.map((m) => m.userId) } }, select: { id: true, extraTeams: { select: { id: true } } } })).map((u) => [
+        u.id,
+        u.extraTeams.map((t) => t.id),
+      ]),
+    );
+    const inTeam = (m: (typeof members)[number], teamId: string) => m.teamId === teamId || (extra.get(m.userId) ?? []).includes(teamId);
+    const teamIds = [...new Set(members.flatMap((m) => [m.teamId, ...(extra.get(m.userId) ?? [])]).filter((id): id is string => id !== null))];
+    const teams = await this.prisma.team.findMany({ where: { id: { in: q.teamId ? teamIds.filter((id) => id === q.teamId) : teamIds } }, orderBy: { name: 'asc' } });
+    const groups = teams.map((t) => ({ teamId: t.id as string | null, teamName: t.name, department: t.department as string | null, members: members.filter((m) => inTeam(m, t.id)) }));
     const loose = members.filter((m) => m.teamId === null && (m.assignedH > 0 || q.userId));
     if (loose.length) groups.push({ teamId: null, teamName: 'No team', department: null, members: loose });
 

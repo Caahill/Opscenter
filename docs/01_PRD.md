@@ -31,7 +31,7 @@ Cost of not solving: slower client response, missed change requests, unbilled ad
 **Non-goals for v1**
 
 - **Client portal or client logins.** Clients keep using email and WhatsApp. A portal is a separate initiative.
-- **Invoicing and accounting.** Accounts makes invoices in the existing accounting tool. Ops Hub triggers the billing request, takes the invoice PDF for approval and emails it once approved (4.4), but does not build invoices or keep the books.
+- **Invoicing and accounting.** Accounts makes invoices in the existing accounting tool. Ops Hub triggers the billing request, takes the invoice PDF for approval and tells Accounts to send it once approved (4.4), but does not build invoices or keep the books.
 - **Payroll and full HRMS.** HR records leave and availability only.
 - **Time tracking for payroll.** Hours are estimates for capacity planning, not timesheets.
 - **Replacing Google Workspace mailboxes.** Ops Hub connects to existing mailboxes; it does not host email.
@@ -102,7 +102,7 @@ Six roles, enforced on the server. Client contact data and project value are Pro
 | Ranking dashboard (keyword positions) | All SEO and Advanced SEO clients | All SEO and Advanced SEO clients | Own department's clients, SEO and Advanced SEO teams only | Own department's clients, SEO and Advanced SEO teams only | None | None |
 | Users, roles, pipelines, integrations | Yes | No | No | No | No | No |
 
-A person can hold more than one role (for example PM and Team Leader). Permissions are the union of the roles, but unmasked client data shows only on projects where that person is the assigned PM.
+A person can hold more than one role (for example PM and Team Leader), and can be in more than one team (a main team where their hours count, plus other teams; added 22 Dec 2026). Permissions are the union of the roles, but unmasked client data shows only on projects where that person is the assigned PM.
 
 ## Core data model
 
@@ -288,10 +288,11 @@ P0 ships in v1, P1 follows soon after, P2 is designed for but not built. Each re
 2. **P0 Billing request.** PM raises a billing request (reason, description, amount, linked tasks) and Accounts is notified in app and by email.
     - Accept when a confirmed billable task cannot be closed until its billing request exists.
 3. **P0 Renewal alerts.** For every retainer and AMC, the PM and Accounts get alerts 30 and 7 days before the end date. The PM marks Renew or Close; Renew raises a billing request.
-4. **P0 Accounts workspace.** Accounts sees all billing requests by status (Requested, Waiting for approval, Invoiced, Paid, Cancelled), records invoice number and dates, and can message whoever asked on each request.
+4. **P0 Accounts workspace.** Accounts sees all billing requests by status (Requested, Waiting for approval, Approved, Invoiced, Paid, Cancelled), records invoice number and dates, and can message whoever asked on each request.
     - **Invoice approval** (decided by Vedika on 16 Dec 2026, as SySpree works today): the sales team (Pre-Sales) and the CS team (PMs, on their own clients) ask for an invoice with **Request invoice** on the Billing page (client, service, what to bill, amount). Accounts makes the invoice in their accounting tool and uploads the PDF with the invoice number. Whoever asks picks the type, **Proforma invoice** or **Tax invoice** (one per request, Tax unless picked; added 18 Dec 2026 by Vedika, moved to the request on 21 Dec 2026), and Accounts uploads that type. Renewals ask for a Tax invoice. The email subject says which. The **person who asked** approves it (Admin can too), or sends it back with what to change. Only on approval is it emailed, with the PDF, to the client's billing contact from the shared mailbox; it then shows as Invoiced, and Accounts marks it Paid later.
     - Pre-Sales sees only the requests they asked for, with the amount; they cannot list tasks (that stays the PM confirming extra work).
-    - Accept when no invoice email leaves Ops Hub before the person who asked approves it, and it is sent once.
+    - **Sending and invoice details** (decided by Vedika on 22 Dec 2026, replaces the automatic email above): approving no longer emails the client. The request becomes **Approved** and Accounts is notified; Accounts opens the client's email thread in Gmail from the request (**Open in Gmail**), downloads the PDF, copies the ready email (Proforma wording is Accounts' own; Tax invoice wording to match) and then clicks **Mark as sent**, which makes it Invoiced and tells whoever asked. Whoever asked sees where it stands ("Request sent to Accounts", "Waiting for approval", "Approved, Accounts is sending it") and never the upload box, Admin included when Admin asked. The approver sees the PDF on the page. The request shows everything Accounts needs to make the invoice, kept in Clients: company, owner (the billing contact's name, phone and email), billing address, GST number, total amount, package and package details, duration, payment terms, URL and sales person. Billing address, sales person and GST are on the client; package details, duration and payment terms (and the amount that pre-fills a request) are per service under **Invoice details** on the client page.
+    - Accept when nothing is emailed to the client by Ops Hub on approval, only Accounts can mark an approved invoice sent, and it is marked sent once.
 5. **P1 Accounting export.** CSV export of billing requests, and later a Zoho Books or Tally connector.
 
 ### 5. Internal chat

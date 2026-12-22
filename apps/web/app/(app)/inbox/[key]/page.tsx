@@ -75,15 +75,20 @@ export default async function ThreadPage({ params }: { params: Promise<{ key: st
         }
       />
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-3">
-          {thread.messages.map((m) => (
-            <MessageCard key={m.id} m={m} timezone={me.timezone}>
-              {can('inbox.triage') && clientId && m.direction === 'INBOUND' && (m.triageState === 'NEW' || m.triageState === 'SUGGESTED') ? (
-                <TriageCard message={m} projects={openProjects} tasksByProject={tasksByProject} users={users.filter((u) => u.active)} aiOff={settings.aiMode === 'off'} />
-              ) : null}
-            </MessageCard>
-          ))}
+          {thread.messages.map((m) => {
+            const triage = can('inbox.triage') && clientId && m.direction === 'INBOUND' && (m.triageState === 'NEW' || m.triageState === 'SUGGESTED');
+            // As in Gmail: older messages fold to one line; the latest, new ones and ones waiting for triage stay open.
+            const open = m.id === latest.id || m.unread || triage;
+            return (
+              <MessageCard key={m.id} m={m} timezone={me.timezone} collapsed={!open}>
+                {triage ? (
+                  <TriageCard message={m} projects={openProjects} tasksByProject={tasksByProject} users={users.filter((u) => u.active)} aiOff={settings.aiMode === 'off'} />
+                ) : null}
+              </MessageCard>
+            );
+          })}
           {clientId && can('inbox.send') ? (
             <ReplyBox thread={thread} replyTo={lastInbound} contacts={contacts} mailboxes={mailboxes} templates={settings.whatsappTemplates} />
           ) : null}

@@ -50,7 +50,7 @@ export default async function TeamMisPage({ searchParams }: { searchParams: Prom
   const [from, to] = range(period, today, q.from, q.to);
   const isAdmin = me.roles.includes('ADMIN');
   const allTeams = await api<TeamView[]>('/teams').catch(() => [] as TeamView[]);
-  const teams = allTeams.filter((t) => isAdmin || t.leaderId === me.id || t.id === me.teamId).sort((a, b) => a.name.localeCompare(b.name));
+  const teams = allTeams.filter((t) => isAdmin || t.leaderId === me.id || t.id === me.teamId || me.extraTeamIds.includes(t.id)).sort((a, b) => a.name.localeCompare(b.name));
   const teamId = teams.some((t) => t.id === q.team) ? q.team! : '';
 
   const base = new URLSearchParams({ from, to, ...(teamId ? { teamId } : {}) });

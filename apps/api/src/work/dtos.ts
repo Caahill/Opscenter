@@ -37,6 +37,7 @@ export const ClientDto = defineDto('Client', {
   projectCount: 'client.projectCount',
   contractValue: 'client.contractValue',
   taxId: 'client.taxId',
+  billingAddress: 'client.billingAddress',
   emailDomains: 'client.emailDomains',
 });
 
@@ -57,6 +58,7 @@ export function presentClient(c: Client & { _count?: { projects: number } }, nam
       projectCount: c._count?.projects ?? null,
       contractValue: c.contractValue,
       taxId: c.taxIdEnc ? alt({ full: () => crypto.decryptWith('pii', c.taxIdEnc!, `client:${c.id}`) }) : null,
+      billingAddress: c.billingAddressEnc ? alt({ full: () => crypto.decryptWith('pii', c.billingAddressEnc!, `client:${c.id}`) }) : null,
       emailDomains: c.emailDomains,
     },
     { clientPmId: c.pmId, entityId: c.id },
@@ -243,6 +245,8 @@ export const ProjectDto = defineDto('Project', {
   overdueTaskCount: 'project.overdueTaskCount',
   value: 'project.value',
   billingCycle: 'project.billingCycle',
+  packageDetails: 'project.packageDetails',
+  duration: 'project.duration',
   memberSendEnabled: 'project.memberSendEnabled',
 });
 
@@ -293,6 +297,8 @@ function projectData(p: ProjectRow, names: Names, counts?: ProjectCounts) {
     overdueTaskCount: counts?.overdue.get(p.id) ?? null,
     value: p.value,
     billingCycle: p.billingCycle,
+    packageDetails: p.packageDetails,
+    duration: p.duration,
     memberSendEnabled: p.memberSendEnabled,
   };
 }

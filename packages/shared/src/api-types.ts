@@ -17,6 +17,8 @@ export interface UserView {
   name: string;
   roles: Role[];
   teamId: string | null;
+  /** Teams the person also works in, besides the main team. Hours count under the main team. */
+  extraTeamIds: string[];
   weeklyCapacityH: string;
   skills: string[];
   timezone: string;

@@ -95,8 +95,8 @@ export class BillingController {
   /** The invoice PDF, for anyone who can see the request. */
   @Get('billing-requests/:id/invoice')
   @Requires('billing.read')
-  async invoice(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string, @Res() res: Response) {
-    const d = await this.billing.invoiceFile(v, s, id);
+  async invoice(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string, @Query('inline') inline: string | undefined, @Res() res: Response) {
+    const d = await this.billing.invoiceFile(v, s, id, inline === '1');
     if (d.kind === 'redirect') return res.redirect(d.url);
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Length', String(d.size));
@@ -104,12 +104,20 @@ export class BillingController {
     d.stream.pipe(res);
   }
 
-  /** Whoever asked (or Admin) approves; the invoice is emailed to the client's billing contact. */
+  /** Whoever asked (or Admin) approves; Accounts is then told to send it to the client. */
   @Post('billing-requests/:id/approve')
   @Requires('billing.read')
   @HttpCode(200)
   approve(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string) {
     return this.billing.approveInvoice(v, s, id);
+  }
+
+  /** Accounts sent the approved invoice to the client (from Gmail) and marks it sent. */
+  @Post('billing-requests/:id/sent')
+  @Requires('billing.update')
+  @HttpCode(200)
+  sent(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string) {
+    return this.billing.markSent(v, s, id);
   }
 
   /** Whoever asked sends the invoice back to Accounts with what to change. */

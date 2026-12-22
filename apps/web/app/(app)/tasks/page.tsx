@@ -64,8 +64,10 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
 
   // Team Leaders assign within their own team, as on My tasks and the planner.
   const leadOnly = me.roles.includes('TEAM_LEADER') && !me.roles.some((r) => r === 'ADMIN' || r === 'PM');
+  const myTeams = [...(me.teamId ? [me.teamId] : []), ...me.extraTeamIds];
+  const shares = (u: UserView) => [...(u.teamId ? [u.teamId] : []), ...u.extraTeamIds].some((t) => myTeams.includes(t));
   const people: Person[] = users
-    .filter((u) => u.active && (!leadOnly || u.teamId === me.teamId || u.id === me.id))
+    .filter((u) => u.active && (!leadOnly || shares(u) || u.id === me.id))
     .map((u) => ({ id: u.id, name: u.id === me.id ? `${u.name} (me)` : u.name }))
     .sort((a, b) => a.name.localeCompare(b.name));
   const projectOptions = projects

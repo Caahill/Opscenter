@@ -256,7 +256,7 @@ export default async function TeamDashboardPage({ searchParams }: { searchParams
   const isAdmin = me.roles.includes('ADMIN');
 
   const [allTeams, clients] = await Promise.all([api<TeamView[]>('/teams').catch(() => [] as TeamView[]), apiIfAllowed<ClientView[]>('/clients').then((c) => c ?? []).catch(() => [] as ClientView[])]);
-  const teams = allTeams.filter((t) => isAdmin || t.leaderId === me.id || t.id === me.teamId).sort((a, b) => a.name.localeCompare(b.name));
+  const teams = allTeams.filter((t) => isAdmin || t.leaderId === me.id || t.id === me.teamId || me.extraTeamIds.includes(t.id)).sort((a, b) => a.name.localeCompare(b.name));
   const teamId = teams.some((t) => t.id === q.team) ? q.team! : '';
   const clientId = clients.some((c) => c.id === q.client) ? q.client! : '';
   const personId = q.person ?? '';

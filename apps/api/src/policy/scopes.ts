@@ -6,6 +6,7 @@ import type { Scope } from '@opshub/policy';
 import type { AuthedViewer } from '../common/request';
 import { Errors } from '../common/errors';
 import { PrismaService } from '../prisma/prisma.service';
+import { inTeams, teamsOf } from './team-membership';
 
 const NOTHING = { id: { in: [] as string[] } };
 
@@ -36,10 +37,10 @@ export interface CommunicationScope {
 export class ScopeService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Teams a viewer leads or belongs to (a TL may lead a team they are not a member of). */
+  /** Teams a viewer leads or belongs to, main or extra (a TL may lead a team they are not a member of). */
   async teamIds(v: AuthedViewer): Promise<string[]> {
-    const led = await this.prisma.team.findMany({ where: { leaderId: v.userId }, select: { id: true } });
-    return [...new Set([...led.map((t) => t.id), ...(v.teamId ? [v.teamId] : [])])];
+    const teams = await this.prisma.team.findMany({ where: teamsOf(v.userId), select: { id: true } });
+    return [...new Set([...teams.map((t) => t.id), ...(v.teamId ? [v.teamId] : [])])];
   }
 
   private async billingProjectIds(): Promise<string[]> {
@@ -105,7 +106,7 @@ export class ScopeService {
     if (scopes.includes('ALL') || scopes.includes('PEOPLE')) return {};
     const or: Prisma.LeaveWhereInput[] = [];
     for (const s of scopes) {
-      if (s === 'OWN_TEAM') or.push({ user: { teamId: { in: await this.teamIds(v) } } }, { userId: v.userId });
+      if (s === 'OWN_TEAM') or.push({ user: inTeams(await this.teamIds(v)) }, { userId: v.userId });
       if (s === 'ASSIGNED') or.push({ userId: v.userId });
     }
     return or.length ? { OR: or } : NOTHING;
@@ -116,7 +117,7 @@ export class ScopeService {
     if (scopes.includes('ALL') || scopes.includes('PEOPLE')) return {};
     const or: Prisma.UserWhereInput[] = [];
     for (const s of scopes) {
-      if (s === 'OWN_TEAM') or.push({ teamId: { in: await this.teamIds(v) } }, { id: v.userId });
+      if (s === 'OWN_TEAM') or.push(inTeams(await this.teamIds(v)), { id: v.userId });
       if (s === 'ASSIGNED') or.push({ id: v.userId });
     }
     return or.length ? { OR: or } : NOTHING;

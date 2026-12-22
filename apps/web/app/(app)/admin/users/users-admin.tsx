@@ -160,10 +160,20 @@ function UserRow({ user, teams, isMe, passwordAuth }: { user: UserView; teams: T
   const [teamId, setTeamId] = useState(user.teamId ?? '');
   const [capacity, setCapacity] = useState(user.weeklyCapacityH);
   const [extra, setExtra] = useState<string[]>(user.extraAccess);
+  const [alsoIn, setAlsoIn] = useState<string[]>(user.extraTeamIds);
   const team = teams.find((t) => t.id === user.teamId);
+  const otherTeams = teams.filter((t) => user.extraTeamIds.includes(t.id));
 
   const save = () =>
-    run(() => send('PATCH', `/users/${user.id}`, { roles, teamId: teamId || null, weeklyCapacityH: Number(capacity), extraAccess: extra })).then(
+    run(() =>
+      send('PATCH', `/users/${user.id}`, {
+        roles,
+        teamId: teamId || null,
+        extraTeamIds: alsoIn.filter((t) => t !== teamId),
+        weeklyCapacityH: Number(capacity),
+        extraAccess: extra,
+      }),
+    ).then(
       (ok) => ok && setEditing(false),
     );
 
@@ -183,6 +193,11 @@ function UserRow({ user, teams, isMe, passwordAuth }: { user: UserView; teams: T
             </Chip>
           ))}
           {team ? <Chip>{team.name}</Chip> : null}
+          {otherTeams.map((t) => (
+            <Chip key={t.id} tone="muted">
+              Also {t.name}
+            </Chip>
+          ))}
           <Chip tone="muted">{user.weeklyCapacityH} h/wk</Chip>
           {user.extraAccess.map((a) => (
             <Chip key={a} tone="success">
@@ -208,7 +223,7 @@ function UserRow({ user, teams, isMe, passwordAuth }: { user: UserView; teams: T
       {editing ? (
         <div className="mt-3 grid gap-3 rounded-lg border border-border bg-canvas p-3 md:grid-cols-[1fr_200px_120px_auto]">
           <RolePicker value={roles} onChange={setRoles} />
-          <NativeSelect value={teamId} onChange={(e) => setTeamId(e.target.value)}>
+          <NativeSelect value={teamId} onChange={(e) => setTeamId(e.target.value)} aria-label="Main team">
             <option value="">No team</option>
             {teams.map((t) => (
               <option key={t.id} value={t.id}>
@@ -225,6 +240,23 @@ function UserRow({ user, teams, isMe, passwordAuth }: { user: UserView; teams: T
               <StartingPassword user={user} />
             </div>
           ) : null}
+          <fieldset className="flex flex-wrap items-center gap-4 md:col-span-4">
+            <legend className="sr-only">Also in these teams</legend>
+            <span className="text-[13px] text-muted">Also in:</span>
+            {teams
+              .filter((t) => t.id !== teamId)
+              .map((t) => (
+                <label key={t.id} className="flex items-center gap-2 text-[14px]">
+                  <input
+                    type="checkbox"
+                    checked={alsoIn.includes(t.id)}
+                    onChange={(e) => setAlsoIn((xs) => (e.target.checked ? [...xs, t.id] : xs.filter((x) => x !== t.id)))}
+                  />
+                  {t.name}
+                </label>
+              ))}
+            <span className="text-[12px] text-muted">Hours count under the main team.</span>
+          </fieldset>
           <fieldset className="flex flex-wrap items-center gap-4 md:col-span-4">
             <legend className="sr-only">Extra access</legend>
             <span className="text-[13px] text-muted">Extra access:</span>

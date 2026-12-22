@@ -25,6 +25,7 @@ import type { AuthedViewer } from '../common/request';
 import { CryptoService } from '../crypto/crypto.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ScopeService } from '../policy/scopes';
+import { inTeams, memberTeamsOf } from '../policy/team-membership';
 import { OPEN_STATUSES } from '../projects/projects.queries';
 import { NotifyService } from '../notifications/notify.service';
 import { TasksQueries } from '../tasks/tasks.queries';
@@ -58,10 +59,10 @@ export class LeaveService {
    */
   async outToday(v: AuthedViewer) {
     const today = dayDate(todayIn(DEFAULT_TIMEZONE));
-    const me = await this.prisma.user.findUnique({ where: { id: v.userId }, select: { teamId: true } });
+    const myTeams = (await this.prisma.team.findMany({ where: memberTeamsOf(v.userId), select: { id: true } })).map((t) => t.id);
     const scopes = scopesFor(v.roles, 'leave.read');
     const visible: Prisma.LeaveWhereInput[] = [];
-    if (me?.teamId) visible.push({ user: { teamId: me.teamId } });
+    if (myTeams.length) visible.push({ user: inTeams(myTeams) });
     if (scopes.length) visible.push(await this.scopes.leaveWhere(v, scopes));
     if (!visible.length) return [];
     const rows = await this.prisma.leave.findMany({
@@ -84,7 +85,7 @@ export class LeaveService {
           await this.scopes.leaveWhere(v, scopes),
           { endDate: { gte: from }, ...(q.to ? { startDate: { lte: dayDate(q.to) } } : {}) },
           q.userId ? { userId: q.userId } : {},
-          q.teamId ? { user: { teamId: q.teamId } } : {},
+          q.teamId ? { user: inTeams([q.teamId]) } : {},
         ],
       },
       include: WITH_USER,
@@ -192,9 +193,11 @@ export class LeaveService {
         })
       : [];
 
-    const team = leave.user.teamId ? await this.prisma.team.findUnique({ where: { id: leave.user.teamId } }) : null;
-    const teamWhere: Prisma.UserWhereInput = team
-      ? { id: { not: leave.userId }, OR: [{ teamId: team.id }, ...(team.leaderId ? [{ id: team.leaderId }] : [])] }
+    // Every team the person is in (main or extra): their absence affects each crew.
+    const teams = await this.prisma.team.findMany({ where: memberTeamsOf(leave.userId) });
+    const leaders = teams.map((t) => t.leaderId).filter((id): id is string => !!id);
+    const teamWhere: Prisma.UserWhereInput = teams.length
+      ? { id: { not: leave.userId }, OR: [inTeams(teams.map((t) => t.id)), ...(leaders.length ? [{ id: { in: leaders } }] : [])] }
       : { id: { in: [] } };
     const week = isoWeekOf(leave.startDate);
     const [members, theirLeave] = await Promise.all([

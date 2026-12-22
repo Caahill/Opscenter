@@ -13,6 +13,7 @@ import { MessagesQueries } from '../inbox/messages';
 import { LeaveService } from '../leave/leave.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ScopeService } from '../policy/scopes';
+import { inTeams } from '../policy/team-membership';
 import { TasksQueries } from '../tasks/tasks.queries';
 import { TasksService } from '../tasks/tasks.service';
 import { AccountsDashboardDto, AdminDashboardDto, HrDashboardDto, MeDashboardDto, PmDashboardDto, TlDashboardDto } from './dtos';
@@ -77,7 +78,7 @@ export class DashboardsService {
     const overdue = await this.prisma.task.groupBy({ by: ['teamId'], where: { statusType: OPEN, dueDate: { lt: today() }, teamId: { in: teams.map((t) => t.id) } }, _count: { _all: true } });
     const out = [];
     for (const t of teams) {
-      const members = await this.capacity.members({ OR: [{ teamId: t.id }, ...(t.leaderId ? [{ id: t.leaderId }] : [])] }, week);
+      const members = await this.capacity.members({ OR: [inTeams([t.id]), ...(t.leaderId ? [{ id: t.leaderId }] : [])] }, week);
       if (!members.length) continue;
       const availableH = Math.round(members.reduce((n, m) => n + m.availableH, 0) * 10) / 10;
       const assignedH = Math.round(members.reduce((n, m) => n + m.assignedH, 0) * 10) / 10;
@@ -103,7 +104,7 @@ export class DashboardsService {
       this.prisma.project.findMany({ where: { statusType: OPEN_PROJECT, health: { in: ['AT_RISK', 'BLOCKED'] } }, include: PROJECT_REF, orderBy: { stageEnteredAt: 'asc' }, take: 20 }),
       this.prisma.project.findMany({ where: { statusType: 'ON_HOLD' }, include: PROJECT_REF, orderBy: { stageEnteredAt: 'asc' }, take: 20 }),
       this.prisma.activityLog.findMany({ where: { kind: 'PROJECT_STOPPED', at: { gte: monthStart() } }, select: { projectId: true } }),
-      this.prisma.billingRequest.groupBy({ by: ['currency'], where: { status: { in: ['REQUESTED', 'AWAITING_APPROVAL', 'INVOICED'] } }, _sum: { amount: true }, _count: { _all: true } }),
+      this.prisma.billingRequest.groupBy({ by: ['currency'], where: { status: { in: ['REQUESTED', 'AWAITING_APPROVAL', 'APPROVED', 'INVOICED'] } }, _sum: { amount: true }, _count: { _all: true } }),
       this.renewals.list(v, ['ALL'], { within: 30 }),
     ]);
     const stopped = await this.prisma.project.findMany({ where: { id: { in: stoppedIds.map((s) => s.projectId!).filter(Boolean) }, statusType: 'STOPPED' }, include: PROJECT_REF });
@@ -144,7 +145,7 @@ export class DashboardsService {
       this.renewals.list(v, ['OWN_CLIENTS'], { within: 30 }),
       this.prisma.communication.count({ where: { client: { pmId: v.userId }, direction: 'INBOUND', triageState: { in: ['NEW', 'SUGGESTED'] } } }),
       this.tasks.list(v, ['OWN_CLIENTS'], { billable: true, billableConfirmed: false, statusType: OPEN }, 20),
-      this.prisma.billingRequest.count({ where: { client: { pmId: v.userId }, status: { in: ['REQUESTED', 'AWAITING_APPROVAL', 'INVOICED'] } } }),
+      this.prisma.billingRequest.count({ where: { client: { pmId: v.userId }, status: { in: ['REQUESTED', 'AWAITING_APPROVAL', 'APPROVED', 'INVOICED'] } } }),
     ]);
     return present(PmDashboardDto, {
       clients,
@@ -162,7 +163,7 @@ export class DashboardsService {
     const teamIds = await this.scopes.teamIds(v);
     const week = currentWeek();
     const days = weekDays(week);
-    const memberIds = (await this.prisma.user.findMany({ where: { teamId: { in: teamIds }, active: true }, select: { id: true } })).map((u) => u.id);
+    const memberIds = (await this.prisma.user.findMany({ where: { AND: [inTeams(teamIds), { active: true }] }, select: { id: true } })).map((u) => u.id);
     const [overdue, weekTasks, out] = await Promise.all([
       this.tasks.list(v, ['OWN_TEAM'], { statusType: OPEN, dueDate: { lt: today() }, OR: [{ teamId: { in: teamIds } }, { assigneeId: { in: memberIds } }] }, 20),
       this.prisma.task.findMany({ where: { statusType: OPEN, assigneeId: { in: memberIds }, ...inWeekWhere(week) }, select: { plannedDate: true, dueDate: true, estimateH: true } }),
@@ -197,7 +198,7 @@ export class DashboardsService {
       this.renewals.list(v, ['BILLING'], { within: 30 }),
       this.prisma.billingRequest.groupBy({ by: ['currency'], where: { status: 'PAID', paidAt: { gte: monthStart() } }, _sum: { amount: true }, _count: { _all: true } }),
     ]);
-    const statuses = ['REQUESTED', 'AWAITING_APPROVAL', 'INVOICED', 'PAID', 'CANCELLED'] as const;
+    const statuses = ['REQUESTED', 'AWAITING_APPROVAL', 'APPROVED', 'INVOICED', 'PAID', 'CANCELLED'] as const;
     return present(AccountsDashboardDto, {
       byStatus: statuses.map((status) => {
         const rows = byStatus.filter((r) => r.status === status);

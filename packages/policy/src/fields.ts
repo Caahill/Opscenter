@@ -49,6 +49,7 @@ export const FIELD_POLICY = {
   'user.name': PUBLIC,
   'user.roles': PUBLIC,
   'user.teamId': PUBLIC,
+  'user.extraTeamIds': PUBLIC,
   'user.weeklyCapacityH': PUBLIC,
   'user.skills': PUBLIC,
   'user.timezone': PUBLIC,
@@ -102,11 +103,16 @@ export const FIELD_POLICY = {
   'client.website': CLIENT_DIRECTORY,
   'client.contractValue': PM_ONLY_VALUE,
   'client.taxId': rule(['full', 'full', 'none', 'none', 'none', 'full', 'none']),
+  // Printed on invoices: same readers as the tax id (22 Dec 2026).
+  'client.billingAddress': rule(['full', 'full', 'none', 'none', 'none', 'full', 'none']),
   'client.emailDomains': rule(['full', 'full', 'none', 'none', 'none', 'none', 'none']),
 
   // Projects
   'project.value': PM_ONLY_VALUE,
   'project.billingCycle': PM_ONLY_VALUE,
+  // What the package covers and how long it runs: the team works to these (22 Dec 2026).
+  'project.packageDetails': CLIENT_DIRECTORY,
+  'project.duration': CLIENT_DIRECTORY,
 
   // Contacts: the label is the safe stand-in for name, email and phone.
   'contact.id': CLIENT_DIRECTORY,
@@ -953,6 +959,19 @@ export const FIELD_POLICY = {
   'billingRequest.tasks': BILLING_VIEW,
   'billingRequest.messages': BILLING_VIEW,
   'billingRequest.billingContact': BILLING_VIEW,
+  'billingRequest.invoiceDetails': BILLING_VIEW,
+  // What Accounts needs to make the invoice (22 Dec 2026). Address and tax id keep the client's rule;
+  // payment terms reach Accounts here because they are printed on the invoice.
+  'invoiceDetails.companyName': BILLING_VIEW,
+  'invoiceDetails.billingAddress': rule(['full', 'full', 'none', 'none', 'none', 'full', 'none']),
+  'invoiceDetails.taxId': rule(['full', 'full', 'none', 'none', 'none', 'full', 'none']),
+  'invoiceDetails.market': BILLING_VIEW,
+  'invoiceDetails.website': BILLING_VIEW,
+  'invoiceDetails.salesPersonName': BILLING_VIEW,
+  'invoiceDetails.packageName': BILLING_VIEW,
+  'invoiceDetails.packageDetails': BILLING_VIEW,
+  'invoiceDetails.duration': BILLING_VIEW,
+  'invoiceDetails.paymentTerms': BILLING_VIEW,
   'billingRequest.can': BILLING_VIEW,
   'billingMessage.id': BILLING_VIEW,
   'billingMessage.authorId': BILLING_VIEW,

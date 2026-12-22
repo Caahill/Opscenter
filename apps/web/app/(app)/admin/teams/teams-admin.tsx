@@ -50,8 +50,9 @@ function TeamCard({ team, users, leaders, teams }: { team: TeamView; users: User
   const [department, setDepartment] = useState<Department>(team.department);
   const [adding, setAdding] = useState('');
 
-  const members = users.filter((u) => u.teamId === team.id).sort((a, b) => a.name.localeCompare(b.name));
-  const others = users.filter((u) => u.teamId !== team.id).sort((a, b) => a.name.localeCompare(b.name));
+  const inThis = (u: UserView) => u.teamId === team.id || u.extraTeamIds.includes(team.id);
+  const members = users.filter(inThis).sort((a, b) => a.name.localeCompare(b.name));
+  const others = users.filter((u) => !inThis(u)).sort((a, b) => a.name.localeCompare(b.name));
   const teamName = (id: string | null) => teams.find((t) => t.id === id)?.name;
 
   async function save(e: FormEvent) {
@@ -59,17 +60,28 @@ function TeamCard({ team, users, leaders, teams }: { team: TeamView; users: User
     if (await run(() => send('PATCH', `/teams/${team.id}`, { name, department }))) setEditing(false);
   }
 
+  /** No team yet: this becomes their main team. Already in a team: they stay there and join this one too. */
   async function add() {
     const user = users.find((u) => u.id === adding);
     if (!user) return;
-    const from = teamName(user.teamId);
-    if (from && !(await confirm({ title: `Move ${user.name} to ${team.name}?`, description: `A person is in one team at a time. They leave ${from}.`, confirmLabel: 'Move' }))) return;
-    if (await run(() => send('PATCH', `/users/${user.id}`, { teamId: team.id }))) setAdding('');
+    const body = user.teamId ? { extraTeamIds: [...user.extraTeamIds, team.id] } : { teamId: team.id };
+    if (await run(() => send('PATCH', `/users/${user.id}`, body))) setAdding('');
   }
 
   async function remove(user: UserView) {
-    if (!(await confirm({ title: `Take ${user.name} out of ${team.name}?`, description: 'They stay in Ops Hub with no team until you add them to one.', confirmLabel: 'Take out' }))) return;
-    await run(() => send('PATCH', `/users/${user.id}`, { teamId: null }));
+    const main = user.teamId === team.id;
+    // Every team they keep, main team first.
+    const rest = [user.teamId, ...user.extraTeamIds]
+      .filter((id): id is string => !!id && id !== team.id)
+      .map((id) => teamName(id))
+      .filter(Boolean);
+    const description = !rest.length
+      ? 'They stay in Ops Hub with no team until you add them to one.'
+      : main
+        ? `${team.name} is their main team. They stay in ${rest.join(', ')}. Pick a new main team for them under Users.`
+        : `They stay in ${rest.join(', ')}.`;
+    if (!(await confirm({ title: `Take ${user.name} out of ${team.name}?`, description, confirmLabel: 'Take out' }))) return;
+    await run(() => send('PATCH', `/users/${user.id}`, main ? { teamId: null } : { extraTeamIds: user.extraTeamIds.filter((id) => id !== team.id) }));
   }
 
   async function del() {
@@ -151,7 +163,10 @@ function TeamCard({ team, users, leaders, teams }: { team: TeamView; users: User
             <li key={u.id} className="flex items-center justify-between gap-2 py-1.5 text-[14px]">
               <span className="min-w-0 truncate">
                 {u.name}
-                <span className="ml-2 text-[12px] text-muted">{u.roles.map((r) => ROLE_LABELS[r]).join(', ')}</span>
+                <span className="ml-2 text-[12px] text-muted">
+                  {u.roles.map((r) => ROLE_LABELS[r]).join(', ')}
+                  {u.teamId !== team.id ? ` · main team ${teamName(u.teamId) ?? 'none'}` : ''}
+                </span>
               </span>
               <Button size="sm" variant="tertiary" disabled={busy} onClick={() => void remove(u)} aria-label={`Take ${u.name} out of ${team.name}`}>
                 Remove
@@ -169,7 +184,7 @@ function TeamCard({ team, users, leaders, teams }: { team: TeamView; users: User
           {others.map((u) => (
             <option key={u.id} value={u.id}>
               {u.name}
-              {u.teamId ? ` (now in ${teamName(u.teamId) ?? 'another team'})` : ''}
+              {u.teamId ? ` (also in ${teamName(u.teamId) ?? 'another team'})` : ''}
             </option>
           ))}
         </NativeSelect>

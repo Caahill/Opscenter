@@ -168,6 +168,62 @@ describe('teams', () => {
   });
 });
 
+describe('people in two teams (22 Dec 2026)', () => {
+  it('keeps the main team, adds an extra one, and the extra team counts everywhere', async () => {
+    const leadId = await ctx.userId(AS.TEAM_LEADER);
+    const lead = await ctx.cookieFor(AS.TEAM_LEADER);
+    const content = await ctx.http().post('/api/v1/teams').set('Cookie', admin).send({ name: 'Two Team Content', department: 'CONTENT', leaderId: leadId }).expect(201);
+    const design = await ctx.http().post('/api/v1/teams').set('Cookie', admin).send({ name: 'Two Team Design', department: 'GRAPHIC_DESIGN' }).expect(201);
+    const person = await ctx.http().post('/api/v1/users').set('Cookie', admin).send({ ...newUser(uniqueEmail('two.teams')), teamId: design.body.id }).expect(201);
+    expect(person.body.extraTeamIds).toEqual([]);
+
+    // Before: the Content lead does not see this Design person.
+    const before = await ctx.http().get(`/api/v1/capacity?teamId=${content.body.id}`).set('Cookie', lead).expect(200);
+    expect(before.body.teams.flatMap((t: { members: { userId: string }[] }) => t.members.map((m) => m.userId))).not.toContain(person.body.id);
+
+    // The main team is never repeated as an extra team.
+    const both = await ctx
+      .http()
+      .patch(`/api/v1/users/${person.body.id}`)
+      .set('Cookie', admin)
+      .send({ extraTeamIds: [content.body.id, design.body.id] })
+      .expect(200);
+    expect(both.body).toMatchObject({ teamId: design.body.id, extraTeamIds: [content.body.id] });
+    const log = await ctx.prisma.auditLog.findFirstOrThrow({ where: { action: 'TEAM_CHANGED', entityId: person.body.id } });
+    expect(log.meta).toEqual({ from: { teamId: design.body.id, extraTeamIds: [] }, to: { teamId: design.body.id, extraTeamIds: [content.body.id] } });
+
+    // Both teams count them.
+    const teams = await ctx.http().get('/api/v1/teams').set('Cookie', admin).expect(200);
+    const count = (id: string) => teams.body.find((t: { id: string }) => t.id === id).memberCount;
+    expect(count(content.body.id)).toBe(1);
+    expect(count(design.body.id)).toBe(1);
+
+    // The Content lead now sees them in capacity and on the team planner.
+    const after = await ctx.http().get(`/api/v1/capacity?teamId=${content.body.id}`).set('Cookie', lead).expect(200);
+    expect(after.body.teams.map((t: { teamId: string }) => t.teamId)).toEqual([content.body.id]);
+    expect(after.body.teams[0].members.map((m: { userId: string }) => m.userId)).toContain(person.body.id);
+    const planner = await ctx.http().get(`/api/v1/planner/${content.body.id}`).set('Cookie', lead).expect(200);
+    expect(planner.body.members.map((m: { userId: string }) => m.userId)).toContain(person.body.id);
+
+    // An unknown team is refused.
+    await ctx.http().patch(`/api/v1/users/${person.body.id}`).set('Cookie', admin).send({ extraTeamIds: ['not-a-team'] }).expect(400);
+
+    // Taking them out of the extra team leaves the main team alone.
+    const out = await ctx.http().patch(`/api/v1/users/${person.body.id}`).set('Cookie', admin).send({ extraTeamIds: [] }).expect(200);
+    expect(out.body).toMatchObject({ teamId: design.body.id, extraTeamIds: [] });
+    const gone = await ctx.http().get(`/api/v1/capacity?teamId=${content.body.id}`).set('Cookie', lead).expect(200);
+    expect(gone.body.teams.flatMap((t: { members: { userId: string }[] }) => t.members.map((m) => m.userId))).not.toContain(person.body.id);
+  });
+
+  it('will not delete a team someone is in as their extra team', async () => {
+    const extra = await ctx.http().post('/api/v1/teams').set('Cookie', admin).send({ name: 'Extra Only', department: 'AMC' }).expect(201);
+    const person = await ctx.http().post('/api/v1/users').set('Cookie', admin).send(newUser(uniqueEmail('extra.only'))).expect(201);
+    await ctx.http().patch(`/api/v1/users/${person.body.id}`).set('Cookie', admin).send({ teamId: null, extraTeamIds: [extra.body.id] }).expect(200);
+    const res = await ctx.http().delete(`/api/v1/teams/${extra.body.id}`).set('Cookie', admin).expect(422);
+    expect(res.body.error.code).toBe('INVALID_STATE');
+  });
+});
+
 describe('audit log', () => {
   it('pages newest first with actor names', async () => {
     const first = await ctx.http().get('/api/v1/audit-log?limit=2').set('Cookie', admin).expect(200);

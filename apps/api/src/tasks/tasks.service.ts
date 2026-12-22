@@ -490,12 +490,13 @@ export class TasksService {
 
   /** TL: own team members (or themselves). PM and Admin: any active user. Members: themselves. */
   private async assertAssignable(v: AuthedViewer, scopes: Scope[], userId: string) {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, include: { extraTeams: { select: { id: true } } } });
     if (!user || !user.active) throw Errors.validation('assigneeId: must be an active user');
     if (scopes.includes('ALL')) return;
     if (scopes.includes('OWN_TEAM') && userId !== v.userId) {
       const teamIds = await this.scopes.teamIds(v);
-      if (!user.teamId || !teamIds.includes(user.teamId)) throw Errors.forbidden('Team Leaders can assign within their own team only');
+      const theirs = [...(user.teamId ? [user.teamId] : []), ...user.extraTeams.map((t) => t.id)];
+      if (!theirs.some((id) => teamIds.includes(id))) throw Errors.forbidden('Team Leaders can assign within their own team only');
     }
     if (!scopes.includes('OWN_TEAM') && !scopes.includes('OWN_CLIENTS') && userId !== v.userId) {
       throw Errors.forbidden('You can assign tasks to yourself only');

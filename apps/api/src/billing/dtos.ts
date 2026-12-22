@@ -55,7 +55,22 @@ export const BillingRequestDetailDto = defineDto('BillingRequest', {
   tasks: 'billingRequest.tasks',
   messages: 'billingRequest.messages',
   billingContact: 'billingRequest.billingContact',
+  invoiceDetails: 'billingRequest.invoiceDetails',
   can: 'billingRequest.can',
+});
+
+/** What Accounts needs to make the invoice, from the client and its service (22 Dec 2026). */
+export const InvoiceDetailsDto = defineDto('InvoiceDetails', {
+  companyName: 'invoiceDetails.companyName',
+  billingAddress: 'invoiceDetails.billingAddress',
+  taxId: 'invoiceDetails.taxId',
+  market: 'invoiceDetails.market',
+  website: 'invoiceDetails.website',
+  salesPersonName: 'invoiceDetails.salesPersonName',
+  packageName: 'invoiceDetails.packageName',
+  packageDetails: 'invoiceDetails.packageDetails',
+  duration: 'invoiceDetails.duration',
+  paymentTerms: 'invoiceDetails.paymentTerms',
 });
 
 function requestData(r: BillingRow, names: Map<string, string>) {
@@ -114,7 +129,7 @@ export const BillingMessageDto = defineDto('BillingMessage', {
 export function presentBillingDetail(
   r: BillingRow,
   names: Map<string, string>,
-  parts: { tasks: Task[]; messages: BillingMessage[]; billingContact: Presentable | null; can: string[] },
+  parts: { tasks: Task[]; messages: BillingMessage[]; billingContact: Presentable | null; invoiceDetails: Presentable; can: string[] },
 ) {
   const ctx = { clientPmId: r.client.pmId, requestedById: r.raisedById, entityId: r.id };
   return present(
@@ -126,6 +141,7 @@ export function presentBillingDetail(
         present(BillingMessageDto, { id: m.id, authorId: m.authorId, authorName: names.get(m.authorId) ?? null, body: m.body, createdAt: m.createdAt }, ctx),
       ),
       billingContact: parts.billingContact,
+      invoiceDetails: parts.invoiceDetails,
       can: parts.can,
     },
     ctx,

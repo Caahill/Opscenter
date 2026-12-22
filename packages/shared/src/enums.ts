@@ -69,7 +69,8 @@ export const BILLING_REASONS = values('ADDITIONAL_TASK', 'RENEWAL', 'NEW_PACKAGE
 export type BillingReason = (typeof BILLING_REASONS)[number];
 
 // AWAITING_APPROVAL: Accounts uploaded the invoice; the person who asked approves it before it is emailed.
-export const BILLING_STATUSES = values('REQUESTED', 'AWAITING_APPROVAL', 'INVOICED', 'PAID', 'CANCELLED');
+// APPROVED: the person who asked approved it; Accounts sends it to the client and marks it sent (22 Dec 2026).
+export const BILLING_STATUSES = values('REQUESTED', 'AWAITING_APPROVAL', 'APPROVED', 'INVOICED', 'PAID', 'CANCELLED');
 export type BillingStatus = (typeof BILLING_STATUSES)[number];
 
 export const CLIENT_STATUSES = values('ACTIVE', 'PAUSED', 'CHURNED');

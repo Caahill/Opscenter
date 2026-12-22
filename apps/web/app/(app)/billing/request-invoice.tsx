@@ -1,6 +1,6 @@
 'use client';
 // Ask Accounts for an invoice (PRD 4.4): Pre-Sales on any active client, a PM on their own. Accounts
-// makes it, the person who asked approves it, then it is emailed. Extra work on a project is billed
+// makes it, the person who asked approves it, then Accounts sends it. Extra work on a project is billed
 // from the project page, where the PM lists the tasks.
 import { CURRENCIES, DEPARTMENT_LABELS, INVOICE_TYPE_LABELS, INVOICE_TYPES, type InvoiceType, type BillingOptionsView, type BillingRequestDetailView } from '@opshub/shared';
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, FieldLabel, Input, NativeSelect, SearchSelect, Textarea } from '@opshub/ui';
@@ -15,6 +15,12 @@ export function RequestInvoice({ options }: { options: BillingOptionsView }) {
   const [clientId, setClientId] = useState('');
   const [projectId, setProjectId] = useState('');
   const [form, setForm] = useState({ description: '', amount: '', currency: '', invoiceType: 'TAX' as InvoiceType });
+  // The service's total amount (Clients > Invoice details) fills the amount, when the viewer may see it.
+  const pickService = (id: string, projects: BillingOptionsView['clients'][number]['projects'] = []) => {
+    setProjectId(id);
+    const p = projects.find((x) => x.id === id);
+    if (p?.value) setForm((f) => ({ ...f, amount: f.amount || p.value!, currency: f.currency || (p.currency ?? '') }));
+  };
   const client = options.clients.find((c) => c.id === clientId);
 
   async function submit(e: FormEvent) {
@@ -44,7 +50,7 @@ export function RequestInvoice({ options }: { options: BillingOptionsView }) {
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>Request an invoice</DialogTitle>
-          <DialogDescription>Accounts makes the invoice and sends it to you to approve. Once you approve, it is emailed to the client&apos;s billing contact.</DialogDescription>
+          <DialogDescription>Accounts makes the invoice and sends it to you to approve. Once you approve, Accounts sends it to the client.</DialogDescription>
         </DialogHeader>
         <form className="grid gap-3" onSubmit={submit} id="request-invoice">
           <div className="grid gap-1">
@@ -56,7 +62,7 @@ export function RequestInvoice({ options }: { options: BillingOptionsView }) {
               onChange={(id) => {
                 setClientId(id);
                 const c = options.clients.find((x) => x.id === id);
-                setProjectId(c?.projects.length === 1 ? c.projects[0]!.id : '');
+                pickService(c?.projects.length === 1 ? c.projects[0]!.id : '', c?.projects);
               }}
               placeholder="Choose a client"
               emptyText={options.clients.length ? 'No matches' : 'No clients with a project yet. A client shows here once it has a project.'}
@@ -64,7 +70,7 @@ export function RequestInvoice({ options }: { options: BillingOptionsView }) {
           </div>
           <div className="grid gap-1">
             <FieldLabel>Service</FieldLabel>
-            <NativeSelect aria-label="Service" value={projectId} onChange={(e) => setProjectId(e.target.value)} disabled={!client} required>
+            <NativeSelect aria-label="Service" value={projectId} onChange={(e) => pickService(e.target.value, client?.projects)} disabled={!client} required>
               <option value="">{client ? 'Choose a service' : 'Choose a client first'}</option>
               {client?.projects.map((p) => (
                 <option key={p.id} value={p.id}>

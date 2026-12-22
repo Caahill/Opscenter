@@ -155,6 +155,8 @@ enum BillingStatus {
   REQUESTED
   /// Accounts uploaded the invoice; the person who asked approves it before it is emailed.
   AWAITING_APPROVAL
+  /// The person who asked approved it; Accounts sends it to the client, then marks it sent (22 Dec 2026).
+  APPROVED
   INVOICED
   PAID
   CANCELLED
@@ -180,6 +182,8 @@ model User {
   roles            Role[]
   teamId           String?
   team             Team?          @relation("TeamMembers", fields: [teamId], references: [id])
+  /// Teams the person also belongs to, besides their main team (22 Dec 2026). Hours count under the main team.
+  extraTeams       Team[]         @relation("TeamExtraMembers")
   leads            Team[]         @relation("TeamLeader")
   weeklyCapacityH  Decimal        @default(40)
   skills           String[]
@@ -232,6 +236,8 @@ model Team {
   leaderId   String?
   leader     User?      @relation("TeamLeader", fields: [leaderId], references: [id])
   members    User[]     @relation("TeamMembers")
+  /// People whose main team is elsewhere but who also work in this team.
+  extraMembers User[]   @relation("TeamExtraMembers")
   projects   Project[]
 }
 
@@ -246,6 +252,8 @@ model Client {
   tags                String[]
   emailDomains        String[] // for auto-linking; restricted
   taxIdEnc            Bytes? // GSTIN etc, encrypted
+  /// Address printed on invoices (22 Dec 2026). Encrypted like the tax id (pii key, AAD client:<id>).
+  billingAddressEnc   Bytes?
   contractValue       Decimal? // restricted
   projects            Project[]
   workLogs            WorkLog[]
@@ -377,7 +385,11 @@ model Project {
   teamId            String?
   team              Team?            @relation(fields: [teamId], references: [id])
   value             Decimal? // restricted
-  billingCycle      String? // restricted
+  billingCycle      String? // restricted; payment terms: ONE_TIME, MONTHLY, QUARTERLY, YEARLY
+  /// What the package covers, as Accounts puts it on the invoice (keywords, backlinks, blogs). 22 Dec 2026.
+  packageDetails    String?
+  /// Contract length: MONTHLY, THREE_MONTHS, SIX_MONTHS, TWELVE_MONTHS. 22 Dec 2026.
+  duration          String?
   parentProjectId   String? // hand-off source (e.g. WEB_DEV -> AMC)
   memberSendEnabled Boolean          @default(false) // PRD OQ10: Team Members may email this client
 
