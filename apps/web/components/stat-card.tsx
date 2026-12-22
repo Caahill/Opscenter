@@ -33,6 +33,8 @@ export function StatCard({
   zeroGood,
   hint,
   action,
+  tag,
+  good,
   testId,
 }: {
   label: string;
@@ -47,9 +49,13 @@ export function StatCard({
   hint?: string;
   /** A short link at the right instead of a tag, like "Pick one". */
   action?: string;
+  /** Own words for the tag, like "Has room" instead of "All clear". */
+  tag?: string;
+  /** Shows the green tag even when the number is not 0 (with `tag`, e.g. "Has room"). */
+  good?: boolean;
   testId?: string;
 }) {
-  const state = tone ?? (zeroGood && value === 0 ? 'good' : undefined);
+  const state = tone ?? ((zeroGood && value === 0) || good ? 'good' : undefined);
   const body = (
     <Card className={`flex h-full items-center gap-3.5 px-4 py-4 transition-colors ${href ? 'group-hover:border-border-strong' : ''}`}>
       <span aria-hidden className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${SQUARE[color]}`}>
@@ -67,7 +73,7 @@ export function StatCard({
       {action ? (
         <span className="shrink-0 text-[13px] font-medium text-link group-hover:underline">{action} →</span>
       ) : state ? (
-        <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[12px] font-semibold ${TAG[state][1]}`}>{TAG[state][0]}</span>
+        <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[12px] font-semibold ${TAG[state][1]}`}>{tag ?? TAG[state][0]}</span>
       ) : null}
     </Card>
   );

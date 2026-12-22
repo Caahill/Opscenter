@@ -1,5 +1,5 @@
 import type { MeView } from '@opshub/shared';
-import { Card } from '@opshub/ui';
+import { AuthFrame } from '@/components/auth-frame';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getMe, isPasswordAuth } from '@/lib/api';
@@ -12,21 +12,16 @@ export default async function ChangePasswordPage() {
   const first = me.mustChangePassword;
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center px-4 py-12">
-      <h1 className="font-display text-[30px] font-[650] leading-tight tracking-[-0.035em]">{first ? 'Pick your own password' : 'Change password'}</h1>
-      <p className="mt-2 text-muted">
-        {first
-          ? `Hi ${me.name}. You signed in with a starting password from the Admin. Pick your own to continue.`
-          : 'This signs you out on your other devices.'}
-      </p>
-      <Card className="mt-6">
-        <ChangePasswordForm first={first} />
-      </Card>
+    <AuthFrame
+      title={first ? 'Pick your own password' : 'Change password'}
+      intro={first ? `Hi ${me.name}. You signed in with a starting password from the Admin. Pick your own to continue.` : 'This signs you out on your other devices.'}
+    >
+      <ChangePasswordForm first={first} />
       {first ? null : (
-        <Link href="/" className="mt-4 text-[14px] text-muted underline">
+        <Link href="/" className="mt-4 inline-block text-[14px] text-muted underline">
           Back to Ops Hub
         </Link>
       )}
-    </main>
+    </AuthFrame>
   );
 }

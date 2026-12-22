@@ -1,8 +1,25 @@
 'use client';
 import type { NotificationPreferenceView } from '@opshub/shared';
-import { Button, Card, Checkbox, Label, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
+import { Button, Card, Label, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
 import { useEffect, useState } from 'react';
 import { getJson, send, useAction } from '@/lib/client';
+import { Icon } from '@/components/icons';
+
+/** An on/off switch (screen review), read by screen readers as a switch. */
+function Toggle({ on, onChange, label }: { on: boolean; onChange: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={onChange}
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${on ? 'bg-primary' : 'bg-border-strong'}`}
+    >
+      <span aria-hidden className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-[22px]' : 'translate-x-0.5'}`} />
+    </button>
+  );
+}
 
 export function NotificationPreferences({ initial }: { initial: NotificationPreferenceView[] }) {
   const [prefs, setPrefs] = useState(initial);
@@ -24,9 +41,9 @@ export function NotificationPreferences({ initial }: { initial: NotificationPref
           <TableHeader>
             <TableRow className="text-left text-[12px] text-muted">
               <TableHead className="py-2 font-normal">Alert</TableHead>
-              <TableHead className="w-24 py-2 text-center font-normal">In app</TableHead>
+              <TableHead className="w-28 py-2 text-center font-normal">In Ops Hub</TableHead>
               <TableHead className="w-24 py-2 text-center font-normal">Email</TableHead>
-              <TableHead className="w-24 py-2 text-center font-normal">Push</TableHead>
+              <TableHead className="w-24 py-2 text-center font-normal">Pop-up</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -34,13 +51,15 @@ export function NotificationPreferences({ initial }: { initial: NotificationPref
               <TableRow key={p.category} data-testid={`pref-${p.category}`}>
                 <TableCell className="py-2">{p.label}</TableCell>
                 <TableCell className="py-2 text-center">
-                  <Checkbox checked disabled aria-label={`${p.label}: in app (always on)`} />
+                  <span className="inline-flex items-center gap-1 text-[13px] text-muted" aria-label={`${p.label}: in app (always on)`}>
+                    <Icon name="lock" size={14} /> Always
+                  </span>
                 </TableCell>
                 <TableCell className="py-2 text-center">
-                  <Checkbox checked={p.email} onCheckedChange={() => toggle(p.category, 'email')} aria-label={`${p.label}: email`} />
+                  <Toggle on={p.email} onChange={() => toggle(p.category, 'email')} label={`${p.label}: email`} />
                 </TableCell>
                 <TableCell className="py-2 text-center">
-                  <Checkbox checked={p.push} onCheckedChange={() => toggle(p.category, 'push')} aria-label={`${p.label}: push`} />
+                  <Toggle on={p.push} onChange={() => toggle(p.category, 'push')} label={`${p.label}: push`} />
                 </TableCell>
               </TableRow>
             ))}

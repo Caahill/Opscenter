@@ -1,4 +1,5 @@
-import { Card, Chip, Label } from '@opshub/ui';
+import { Chip } from '@opshub/ui';
+import { AuthFrame, AuthHelp } from '@/components/auth-frame';
 import type { DevUserView } from '@opshub/shared';
 import { isDevAuth, isPasswordAuth } from '@/lib/api';
 import { gateHeaders, showDemoLabels } from '@/lib/staging-gate';
@@ -25,61 +26,58 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const dev = isDevAuth();
   const users = dev ? await devUsers() : [];
 
+  const demo = showDemoLabels();
   return (
-    <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center px-4 py-12">
-      <div className="flex items-center gap-3">
-        <span aria-hidden className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary font-display text-[16px] font-bold text-on-primary">
-          OH
-        </span>
-        <div>
-          <h1 className="font-display text-[30px] font-[650] leading-tight tracking-[-0.035em]">Ops Hub</h1>
-          <p className="text-[13px] text-muted">SySpree Digital</p>
-        </div>
-      </div>
-      <p className="mt-4 text-muted">Projects, client messages, team capacity and billing, all in one place.</p>
-
+    <AuthFrame
+      badge={demo ? 'Test site, demo data' : undefined}
+      icon={dev ? 'users' : 'lock'}
+      title={dev ? 'Choose your name' : 'Welcome to Ops Hub'}
+      intro={
+        dev
+          ? demo
+            ? 'This is the demo version with practice data. Please pick only the name you were given, and don’t enter real client details.'
+            : 'Please pick only your own name.'
+          : isPasswordAuth()
+            ? 'Sign in with your work email and your Ops Hub password.'
+            : 'Sign in with your SySpree Google Workspace account.'
+      }
+    >
       {error ? (
-        <p role="alert" className="mt-6 rounded-lg border border-error/40 bg-[#fdecec] px-4 py-3 text-[15px] text-[#9b1c20]">
+        <p role="alert" className="mb-4 rounded-lg border border-error/40 bg-[#fdecec] px-4 py-3 text-[14.5px] text-[#9b1c20]">
           {ERRORS[error] ?? 'Sign-in failed. Please try again.'}
         </p>
       ) : null}
-
-      <Card className="mt-8">
-        {dev ? (
-          <>
-            <div className="flex items-center justify-between">
-              <Label>Choose your name to sign in</Label>
-              {showDemoLabels() ? <Chip tone="warning">Demo</Chip> : null}
+      {dev ? (
+        <>
+          {demo ? (
+            <div className="mb-2 flex justify-end">
+              <Chip tone="warning">Demo</Chip>
             </div>
-            {showDemoLabels() ? (
-              <p className="mt-2 text-[15px] text-muted">
-                This is the demo version with practice data. Please pick only the name you were given, and don’t enter real client details.
-              </p>
-            ) : (
-              <p className="mt-2 text-[15px] text-muted">Please pick only your own name.</p>
-            )}
-            {users.length > 0 ? (
-              <DevLogin users={users} />
-            ) : (
-              <p className="mt-4 text-[15px]">
-                No users are available right now. Please try again in a minute, or tell the Ops Hub admin.
-                <span className="mt-1 block text-[13px] text-muted">
-                  (For developers: is the API running on {API_URL}, and has <code className="font-mono">pnpm db:seed</code> run?)
-                </span>
-              </p>
-            )}
-          </>
-        ) : isPasswordAuth() ? (
+          ) : null}
+          {users.length > 0 ? (
+            <DevLogin users={users} />
+          ) : (
+            <p className="text-[15px]">
+              No users are available right now. Please try again in a minute, or tell the Ops Hub admin.
+              <span className="mt-1 block text-[13px] text-muted">
+                (For developers: is the API running on {API_URL}, and has <code className="font-mono">pnpm db:seed</code> run?)
+              </span>
+            </p>
+          )}
+        </>
+      ) : isPasswordAuth() ? (
+        <>
           <PasswordLogin />
-        ) : (
-          <a
-            href="/api/v1/auth/google"
-            className="flex min-h-11 items-center justify-center rounded-xl bg-primary px-[18px] py-3 text-button font-extrabold text-on-primary hover:bg-deep-panel"
-          >
-            Sign in with Google
-          </a>
-        )}
-      </Card>
-    </main>
+          <AuthHelp>New here or forgot your password? Ask the Ops Hub Admin for a starting password.</AuthHelp>
+        </>
+      ) : (
+        <a
+          href="/api/v1/auth/google"
+          className="flex min-h-11 items-center justify-center rounded-xl bg-primary px-[18px] py-3 text-button font-extrabold text-on-primary hover:bg-deep-panel"
+        >
+          Sign in with Google
+        </a>
+      )}
+    </AuthFrame>
   );
 }

@@ -18,6 +18,7 @@ import {
 } from '@opshub/shared';
 import { Card, CardTitle, Chip, EmptyState, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
+import { Icon } from '@/components/icons';
 import { api } from '@/lib/api';
 import { PlanBoard } from './plan-board';
 import { CarryOver, type Opt } from './plan-controls';
@@ -449,12 +450,30 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
                     ? 'Nothing was planned this week.'
                     : 'Your week is empty. Add your first priority.'}
               </p>
-              {plan.items.length ? (
-                <p className="text-[13px] text-muted">
-                  {clients} {clients === 1 ? 'client' : 'clients'} · {planned(plan)} of {plan.days.length} days planned
-                </p>
-              ) : null}
+              <p className="text-[13px] text-muted">
+                {plan.items.length ? 'Tick a priority when it is done.' : 'Add 3 to 5 priorities. A priority with a client also goes to your To do list.'}
+              </p>
             </div>
+          </div>
+          {/* Small counts with coloured icons (screen review). */}
+          <div className="flex flex-wrap gap-5" role="group" aria-label="This week in numbers">
+            {(
+              [
+                ['target', plan.items.length, plan.items.length === 1 ? 'priority' : 'priorities', 'bg-[#f1edfd] text-[#6647f0]'],
+                ['clients', clients, clients === 1 ? 'client' : 'clients', 'bg-[#e8f3ff] text-link'],
+                ['calendar', `${planned(plan)}/${plan.days.length}`, 'days planned', 'bg-[#fff4e5] text-[#c2410c]'],
+              ] as const
+            ).map(([icon, value, label, tint]) => (
+              <div key={label} className="flex items-center gap-2.5">
+                <span aria-hidden className={`flex size-9 items-center justify-center rounded-lg ${tint}`}>
+                  <Icon name={icon === 'target' ? 'progress' : icon} size={17} />
+                </span>
+                <span>
+                  <span className="block text-[17px] font-semibold leading-none tabular-nums">{value}</span>
+                  <span className="mt-0.5 block text-[12px] text-muted">{label}</span>
+                </span>
+              </div>
+            ))}
           </div>
         </div>
 

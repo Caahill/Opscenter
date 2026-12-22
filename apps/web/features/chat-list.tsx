@@ -13,13 +13,14 @@ const FILTERS: Array<{ id: 'ALL' | ChatKind; label: string }> = [
   { id: 'TEAM', label: 'Teams' },
 ];
 
-// One soft colour per kind of chat, so the list scans at a glance.
-const AVATAR: Record<ChatKind, string> = {
-  PROJECT: 'bg-blue-100 text-blue-800',
-  DIRECT: 'bg-emerald-100 text-emerald-800',
-  GROUP: 'bg-violet-100 text-violet-800',
-  TEAM: 'bg-amber-100 text-amber-800',
-};
+// A coloured letter picture per chat, the same colour every time for the same name (screen review).
+// People are round; projects, groups and teams are rounded squares.
+const COLOURS = ['bg-[#6647f0]', 'bg-[#0091ff]', 'bg-[#12a594]', 'bg-[#f76808]', 'bg-[#e5484d]', 'bg-[#d6409f]', 'bg-[#30a46c]', 'bg-[#101f52]'];
+export function avatarClass(name: string, kind: ChatKind) {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return `${COLOURS[h % COLOURS.length]} text-white ${kind === 'DIRECT' ? 'rounded-full' : 'rounded-lg'}`;
+}
 
 const initials = (name: string) =>
   name
@@ -72,7 +73,7 @@ export function ChatList({ channels, activeId, timezone }: { channels: ChatChann
                 aria-current={c.id === activeId ? 'page' : undefined}
                 className={`flex gap-3 px-3 py-2.5 hover:bg-surface ${c.id === activeId ? 'bg-surface-alt' : ''}`}
               >
-                <span aria-hidden className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[12px] font-bold ${AVATAR[c.kind]}`}>
+                <span aria-hidden className={`flex h-9 w-9 shrink-0 items-center justify-center text-[12px] font-bold ${avatarClass(c.name, c.kind)}`}>
                   {initials(c.name)}
                 </span>
                 <div className="min-w-0 flex-1">

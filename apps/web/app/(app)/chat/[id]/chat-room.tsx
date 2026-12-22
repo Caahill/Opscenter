@@ -4,6 +4,7 @@
 import { mentionToken, MENTION_TOKEN, type ChatHistoryView, type ChatMessageView, type MentionOptionView } from '@opshub/shared';
 import { Button, Textarea } from '@opshub/ui';
 import Link from 'next/link';
+import { Icon } from '@/components/icons';
 import { useRouter } from 'next/navigation';
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { getJson, send } from '@/lib/client';
@@ -35,6 +36,9 @@ function dayLabel(iso: string, timeZone: string): string {
 }
 
 /** Message text with its mention tokens as links (or "no access" where the reader has none). */
+
+/** Ready-made first messages for an empty chat (screen review). They only fill the box; nothing is sent. */
+const QUICK = ['Hi team!', "Today's update: ", 'I have a question: '];
 export function MessageBody({ m, mine = false }: { m: ChatMessageView; mine?: boolean }) {
   const parts: ReactNode[] = [];
   let at = 0;
@@ -231,7 +235,30 @@ export function ChatRoom({ initial, meId, timezone }: { initial: ChatHistoryView
             Load earlier messages
           </Button>
         ) : null}
-        {messages.length === 0 ? <p className="py-8 text-center text-muted">No messages yet. Say hello.</p> : null}
+        {messages.length === 0 && !nextBefore ? (
+          <div className="flex flex-col items-center py-10 text-center">
+            <span aria-hidden className="flex size-14 items-center justify-center rounded-2xl bg-surface-alt text-muted">
+              <Icon name="chat" size={24} />
+            </span>
+            <p className="mt-3 font-semibold">No messages yet, say hello!</p>
+            <p className="mt-1 text-[14px] text-muted">Start with a quick message, or write your own below.</p>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              {QUICK.map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => {
+                    setText(q);
+                    box.current?.focus();
+                  }}
+                  className="rounded-full border border-border px-3 py-1 text-[13.5px] hover:border-border-strong hover:bg-surface"
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
         <ul className="flex flex-col gap-1">
           {messages.map((m, i) => {
             const prev = messages[i - 1];

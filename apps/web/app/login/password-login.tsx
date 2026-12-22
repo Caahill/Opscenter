@@ -1,5 +1,6 @@
 'use client';
 import { Button, Input } from '@opshub/ui';
+import { PasswordInput } from '@/components/password-input';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { send } from '@/lib/client';
@@ -35,17 +36,16 @@ export function PasswordLogin() {
       </label>
       <label className="grid gap-1.5 text-[14px] font-semibold">
         Password
-        <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <PasswordInput autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
       </label>
       {error ? (
         <p role="alert" className="text-[14px] text-error">
           {error}
         </p>
       ) : null}
-      <Button type="submit" disabled={busy}>
-        {busy ? 'Signing in...' : 'Sign in'}
+      <Button type="submit" disabled={busy} className="w-full">
+        {busy ? 'Signing in...' : 'Sign in →'}
       </Button>
-      <p className="text-[13px] text-muted">New here or forgot your password? Ask the Ops Hub Admin for a starting password.</p>
     </form>
   );
 }

@@ -1,9 +1,17 @@
 import { categoryOf, type NotificationCategory, type NotificationListView } from '@opshub/shared';
-import { Button, Card, Chip, EmptyState, PageHeader } from '@opshub/ui';
+import { Button, Card, Chip, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { api, getMe } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
 import { MarkAllRead, OpenAlert } from './alert-actions';
+import { Icon, type IconName } from '@/components/icons';
+
+const KINDS: Array<{ title: string; hint: string; icon: IconName; tint: string }> = [
+  { title: 'Mentions', hint: 'Someone wrote @ your name', icon: 'chat', tint: 'bg-[#f1edfd] text-[#6647f0]' },
+  { title: 'New tasks', hint: 'A task is given to you', icon: 'check', tint: 'bg-[#e8f3ff] text-link' },
+  { title: 'Client messages', hint: 'A client wrote to us', icon: 'inbox', tint: 'bg-success/10 text-success' },
+  { title: 'Billing and leave', hint: 'Bills, renewals and leave', icon: 'billing', tint: 'bg-[#fff4e5] text-[#c2410c]' },
+];
 
 /** Filter tabs: each groups one or more notification categories (PRD 5.3). */
 const TABS: Array<{ key: string; label: string; categories: NotificationCategory[] | null }> = [
@@ -53,11 +61,37 @@ export default async function NotificationsPage({ searchParams }: { searchParams
       </nav>
       <Card className="p-0">
         {items.length === 0 ? (
-          <EmptyState
-            title={tab.key === 'all' ? 'All caught up' : `No ${tab.label.toLowerCase()} alerts`}
-            hint={tab.key === 'all' ? 'Nothing needs you right now. Mentions, new tasks, client messages and billing updates show up here.' : 'Nothing here right now. Other alerts are under All.'}
-            action={<Chip tone="success">Nice work</Chip>}
-          />
+          <>
+            <div className="flex flex-col items-center px-5 py-12 text-center">
+              <span aria-hidden className="flex size-14 items-center justify-center rounded-2xl bg-success/10 text-success">
+                <Icon name="bell" size={24} />
+              </span>
+              <p className="mt-3 font-display text-[18px] font-[650]">{tab.key === 'all' ? 'You are all caught up!' : `No ${tab.label.toLowerCase()} alerts`}</p>
+              <p className="mt-1 max-w-md text-[14px] text-muted">
+                {tab.key === 'all' ? 'No new alerts. When someone mentions you, gives you a task, or a client writes, it shows here.' : 'Nothing here right now. Other alerts are under All.'}
+              </p>
+              <Link href="/settings/notifications" className="mt-4 inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border px-3 text-[14px] hover:border-border-strong">
+                <Icon name="settings" size={16} /> Choose what I get by email
+              </Link>
+            </div>
+            {/* What kinds of alerts come here (screen review). */}
+            <div className="border-t border-surface-alt px-5 py-4">
+              <p className="mb-3 text-[12px] font-semibold uppercase tracking-wide text-muted">What you will see here</p>
+              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {KINDS.map((k) => (
+                  <li key={k.title} className="flex items-center gap-3 rounded-lg border border-border px-3 py-2.5">
+                    <span aria-hidden className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${k.tint}`}>
+                      <Icon name={k.icon} size={16} />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-[14px] font-semibold">{k.title}</span>
+                      <span className="block text-[12.5px] text-muted">{k.hint}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </>
         ) : (
           <ul className="divide-y divide-surface-alt">
             {items.map((n) => (
