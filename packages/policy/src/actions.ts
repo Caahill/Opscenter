@@ -26,6 +26,9 @@ export const ACTIONS = [
   'credential.reveal',
   'project.read',
   'project.manage',
+  // Department boards (PRD 1.1). Separate from project.read so Accounts, who reads projects only for
+  // billing, does not get the delivery boards (decided by Vedika on 22 Dec 2026).
+  'board.read',
   'task.read',
   'task.create',
   'task.update',
@@ -110,6 +113,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'credential.manage': 'OWN_CLIENTS',
     'credential.reveal': 'OWN_CLIENTS',
     'project.read': 'ALL',
+    'board.read': 'ALL',
     'project.manage': 'OWN_CLIENTS',
     // "Create and assign tasks: any team".
     'task.read': 'ALL',
@@ -153,6 +157,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'credential.read': 'ASSIGNED',
     'credential.reveal': 'ASSIGNED',
     'project.read': 'OWN_TEAM',
+    'board.read': 'OWN_TEAM',
     'task.read': 'OWN_TEAM',
     'task.create': 'OWN_TEAM',
     'task.update': 'OWN_TEAM',
@@ -191,6 +196,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'credential.read': 'ASSIGNED',
     'credential.reveal': 'ASSIGNED',
     'project.read': 'ASSIGNED',
+    'board.read': 'ASSIGNED',
     'task.read': 'ASSIGNED',
     // Subtasks of their own tasks only (enforced in the task service).
     'task.create': 'ASSIGNED',

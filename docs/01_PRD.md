@@ -88,6 +88,7 @@ Six roles, enforced on the server. Client contact data and project value are Pro
 | Client contact names, emails, phone numbers | Full | Full | Masked | Masked | Billing contact only | None |
 | Project value, package price, retainer fee | Full | Full | None | None | Amount on billing requests only | None |
 | Website / hosting / ad account credentials | Full | Full | Per-task grant from PM | Per-task grant from PM | None | None |
+| Department boards (added 22 Dec 2026) | All | All | Own team | Own tasks' projects | None | None |
 | Create and edit projects | Yes | Yes | No | No | No | No |
 | Create and assign tasks | Yes | Any team | Own team | No (subtasks only) | No | No |
 | Set priority and weekly plan | Yes | Yes | Own team | No | No | No |

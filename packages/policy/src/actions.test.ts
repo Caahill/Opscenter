@@ -47,6 +47,19 @@ describe('dashboards (PRD 6.1, 6.2)', () => {
   });
 });
 
+describe('department boards (22 Dec 2026)', () => {
+  it('go to delivery roles with their project reach, never to Accounts or HR', () => {
+    expect(scopesFor(['ADMIN'], 'board.read')).toEqual(['ALL']);
+    expect(scopesFor(['PM'], 'board.read')).toEqual(['ALL']);
+    expect(scopesFor(['TEAM_LEADER'], 'board.read')).toEqual(['OWN_TEAM']);
+    expect(scopesFor(['TEAM_MEMBER'], 'board.read')).toEqual(['ASSIGNED']);
+    expect(scopesFor(['ACCOUNTS'], 'board.read')).toEqual([]);
+    expect(scopesFor(['HR'], 'board.read')).toEqual([]);
+    // Accounts still reads projects for billing.
+    expect(scopesFor(['ACCOUNTS'], 'project.read')).toEqual(['BILLING']);
+  });
+});
+
 describe('billing (PRD access matrix: billing requests)', () => {
   it('PMs raise on their own clients, Accounts processes, TL and Members only flag tasks', () => {
     expect(scopesFor(['PM'], 'billing.create')).toEqual(['OWN_CLIENTS']);

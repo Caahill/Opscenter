@@ -86,7 +86,8 @@ const ROUTES: RouteCase[] = [
   // A valid stop body would stop the demo project; scope for stop is covered in work.api.test.
   { method: 'post', path: async (c) => `/api/v1/projects/${await demoSeo(c)}/stop`, allowed: PMS, body: {} },
   { method: 'post', path: async (c) => `/api/v1/projects/${await demoSeo(c)}/handoff`, allowed: ['ADMIN', 'PM_OWN'], hidden: ['PM_OTHER'], body: { targets: [{ department: 'SEO' }] } },
-  { method: 'get', path: '/api/v1/boards/SEO', allowed: NOT_HR },
+  // Delivery boards: not Accounts (they read projects only for billing) and not HR (22 Dec 2026).
+  { method: 'get', path: '/api/v1/boards/SEO', allowed: DELIVERY },
 
   // Tasks
   { method: 'get', path: '/api/v1/tasks', allowed: DELIVERY },
