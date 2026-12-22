@@ -63,6 +63,8 @@ export const UpdateUserInput = z
     name: z.string().trim().min(1).max(120),
     roles: z.array(z.enum(ROLES)).min(1),
     teamId: id.nullable(),
+    /** Teams the person also works in, besides the main team (22 Dec 2026). */
+    extraTeamIds: z.array(id).max(12),
     weeklyCapacityH: z.number().min(0).max(80),
     skills: z.array(z.string().trim().min(1).max(40)).max(20),
     timezone,

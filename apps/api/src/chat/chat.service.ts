@@ -16,6 +16,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import type { IncomingFile } from '../projects/projects.service';
 import { StorageService } from '../storage/storage.service';
 import { ScopeService } from '../policy/scopes';
+import { inTeams } from '../policy/team-membership';
 import { RealtimeService } from '../realtime/realtime.gateway';
 import { scrub } from './scrub';
 import { ChatChannelDto, ChatHistoryDto, ChatMessageDto, MentionOptionDto } from './dtos';
@@ -69,13 +70,13 @@ export class ChatService {
     if (c.kind === 'DIRECT' || c.kind === 'GROUP') return (await this.prisma.chatMember.findMany({ where: { channelId: c.id } })).map((m) => m.userId);
     if (c.kind === 'TEAM') {
       const team = await this.prisma.team.findUnique({ where: { id: c.teamId! } });
-      const users = await this.prisma.user.findMany({ where: { teamId: c.teamId!, active: true }, select: { id: true } });
+      const users = await this.prisma.user.findMany({ where: { AND: [inTeams([c.teamId!]), { active: true }] }, select: { id: true } });
       return [...new Set([...users.map((u) => u.id), ...(team?.leaderId ? [team.leaderId] : [])])];
     }
     const p = await this.prisma.project.findUnique({ where: { id: c.projectId! }, include: { team: { select: { leaderId: true } } } });
     if (!p) return [];
     const [teamUsers, assignees] = await Promise.all([
-      p.teamId ? this.prisma.user.findMany({ where: { teamId: p.teamId, active: true }, select: { id: true } }) : [],
+      p.teamId ? this.prisma.user.findMany({ where: { AND: [inTeams([p.teamId]), { active: true }] }, select: { id: true } }) : [],
       this.prisma.task.findMany({ where: { projectId: p.id, assigneeId: { not: null } }, select: { assigneeId: true }, distinct: ['assigneeId'] }),
     ]);
     return [...new Set([p.pmId, ...(p.team?.leaderId ? [p.team.leaderId] : []), ...teamUsers.map((u) => u.id), ...assignees.map((a) => a.assigneeId!)])];

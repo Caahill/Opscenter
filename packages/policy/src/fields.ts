@@ -49,6 +49,7 @@ export const FIELD_POLICY = {
   'user.name': PUBLIC,
   'user.roles': PUBLIC,
   'user.teamId': PUBLIC,
+  'user.extraTeamIds': PUBLIC,
   'user.weeklyCapacityH': PUBLIC,
   'user.skills': PUBLIC,
   'user.timezone': PUBLIC,

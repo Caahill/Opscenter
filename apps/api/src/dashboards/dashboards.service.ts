@@ -13,6 +13,7 @@ import { MessagesQueries } from '../inbox/messages';
 import { LeaveService } from '../leave/leave.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ScopeService } from '../policy/scopes';
+import { inTeams } from '../policy/team-membership';
 import { TasksQueries } from '../tasks/tasks.queries';
 import { TasksService } from '../tasks/tasks.service';
 import { AccountsDashboardDto, AdminDashboardDto, HrDashboardDto, MeDashboardDto, PmDashboardDto, TlDashboardDto } from './dtos';
@@ -77,7 +78,7 @@ export class DashboardsService {
     const overdue = await this.prisma.task.groupBy({ by: ['teamId'], where: { statusType: OPEN, dueDate: { lt: today() }, teamId: { in: teams.map((t) => t.id) } }, _count: { _all: true } });
     const out = [];
     for (const t of teams) {
-      const members = await this.capacity.members({ OR: [{ teamId: t.id }, ...(t.leaderId ? [{ id: t.leaderId }] : [])] }, week);
+      const members = await this.capacity.members({ OR: [inTeams([t.id]), ...(t.leaderId ? [{ id: t.leaderId }] : [])] }, week);
       if (!members.length) continue;
       const availableH = Math.round(members.reduce((n, m) => n + m.availableH, 0) * 10) / 10;
       const assignedH = Math.round(members.reduce((n, m) => n + m.assignedH, 0) * 10) / 10;
@@ -162,7 +163,7 @@ export class DashboardsService {
     const teamIds = await this.scopes.teamIds(v);
     const week = currentWeek();
     const days = weekDays(week);
-    const memberIds = (await this.prisma.user.findMany({ where: { teamId: { in: teamIds }, active: true }, select: { id: true } })).map((u) => u.id);
+    const memberIds = (await this.prisma.user.findMany({ where: { AND: [inTeams(teamIds), { active: true }] }, select: { id: true } })).map((u) => u.id);
     const [overdue, weekTasks, out] = await Promise.all([
       this.tasks.list(v, ['OWN_TEAM'], { statusType: OPEN, dueDate: { lt: today() }, OR: [{ teamId: { in: teamIds } }, { assigneeId: { in: memberIds } }] }, 20),
       this.prisma.task.findMany({ where: { statusType: OPEN, assigneeId: { in: memberIds }, ...inWeekWhere(week) }, select: { plannedDate: true, dueDate: true, estimateH: true } }),

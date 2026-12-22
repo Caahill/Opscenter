@@ -115,7 +115,7 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
   if (view === 'team') {
     const allTeams = await api<TeamView[]>('/teams').catch(() => [] as TeamView[]);
     const isAdmin = me.roles.includes('ADMIN');
-    const teams = allTeams.filter((t) => isAdmin || t.leaderId === me.id || t.id === me.teamId).sort((a, b) => a.name.localeCompare(b.name));
+    const teams = allTeams.filter((t) => isAdmin || t.leaderId === me.id || t.id === me.teamId || me.extraTeamIds.includes(t.id)).sort((a, b) => a.name.localeCompare(b.name));
     const teamId = teams.some((t) => t.id === q.team) ? q.team! : '';
     const people = await api<TeamPlanPersonView[]>(`/plans?week=${week}${teamId ? `&teamId=${teamId}` : ''}`);
     const groups = [...new Set(people.map((p) => p.teamName ?? 'No team'))].sort();
@@ -356,7 +356,7 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
   const people: Opt[] = users.filter((u) => u.active && u.id !== me.id).map((u) => ({ id: u.id, name: u.name })).sort((a, b) => a.name.localeCompare(b.name));
   const teamOpts: Opt[] = teams.map((t) => ({ id: t.id, name: t.name })).sort((a, b) => a.name.localeCompare(b.name));
   // Loop hands finished work to the Web team; a Web person hands it to anyone.
-  const web = teams.find((t) => t.department === 'WEB_DEV' && t.id !== me.teamId);
+  const web = teams.find((t) => t.department === 'WEB_DEV' && t.id !== me.teamId && !me.extraTeamIds.includes(t.id));
   const webTeam = web ? { id: web.id, name: web.name } : null;
   const done = plan.items.filter((i) => i.statusType === 'DONE').length;
   const pct = plan.items.length ? Math.round((done / plan.items.length) * 100) : 0;

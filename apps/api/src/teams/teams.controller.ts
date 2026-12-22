@@ -14,6 +14,9 @@ import { Errors } from '../common/errors';
 import { ZodPipe } from '../common/zod.pipe';
 import { AckDto, TeamDto } from '../policy/dtos';
 import { PrismaService } from '../prisma/prisma.service';
+import { inTeams } from '../policy/team-membership';
+
+const COUNTS = { _count: { select: { members: { where: { active: true } }, extraMembers: { where: { active: true } } } } } as const;
 
 @Injectable()
 export class TeamsService {
@@ -25,7 +28,7 @@ export class TeamsService {
   list() {
     return this.prisma.team.findMany({
       orderBy: { name: 'asc' },
-      include: { _count: { select: { members: { where: { active: true } } } } },
+      include: COUNTS,
     });
   }
 
@@ -34,7 +37,7 @@ export class TeamsService {
     const team = await this.prisma.team.create({
       data: { name: input.name, department: input.department, leaderId: input.leaderId ?? null },
     });
-    return { ...team, _count: { members: 0 } };
+    return { ...team, _count: { members: 0, extraMembers: 0 } };
   }
 
   async update(actorId: string, id: string, input: UpdateTeam) {
@@ -46,7 +49,7 @@ export class TeamsService {
     });
     return this.prisma.team.findUniqueOrThrow({
       where: { id },
-      include: { _count: { select: { members: { where: { active: true } } } } },
+      include: COUNTS,
     });
   }
 
@@ -55,7 +58,7 @@ export class TeamsService {
     const team = await this.prisma.team.findUnique({ where: { id } });
     if (!team) throw Errors.notFound('Team');
     const [people, projects, tasks, chats] = await Promise.all([
-      this.prisma.user.count({ where: { teamId: id } }),
+      this.prisma.user.count({ where: inTeams([id]) }),
       this.prisma.project.count({ where: { teamId: id } }),
       this.prisma.task.count({ where: { teamId: id } }),
       this.prisma.chatChannel.count({ where: { teamId: id } }),
@@ -76,12 +79,12 @@ export class TeamsService {
   }
 }
 
-const toTeamData = (t: Team & { _count: { members: number } }) => ({
+const toTeamData = (t: Team & { _count: { members: number; extraMembers: number } }) => ({
   id: t.id,
   name: t.name,
   department: t.department,
   leaderId: t.leaderId,
-  memberCount: t._count.members,
+  memberCount: t._count.members + t._count.extraMembers,
 });
 
 @Controller('teams')

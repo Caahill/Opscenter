@@ -180,6 +180,8 @@ model User {
   roles            Role[]
   teamId           String?
   team             Team?          @relation("TeamMembers", fields: [teamId], references: [id])
+  /// Teams the person also belongs to, besides their main team (22 Dec 2026). Hours count under the main team.
+  extraTeams       Team[]         @relation("TeamExtraMembers")
   leads            Team[]         @relation("TeamLeader")
   weeklyCapacityH  Decimal        @default(40)
   skills           String[]
@@ -232,6 +234,8 @@ model Team {
   leaderId   String?
   leader     User?      @relation("TeamLeader", fields: [leaderId], references: [id])
   members    User[]     @relation("TeamMembers")
+  /// People whose main team is elsewhere but who also work in this team.
+  extraMembers User[]   @relation("TeamExtraMembers")
   projects   Project[]
 }
 

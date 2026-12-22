@@ -7,6 +7,7 @@ import type { OpsRequest } from '../common/request';
 import { ACCESS_KEY, type AccessRule } from './access.decorators';
 import { PrismaService } from '../prisma/prisma.service';
 import { SessionService } from './session.service';
+import { teamsOf } from '../policy/team-membership';
 
 /** Action check (TechSpec 5.1 step 1). Global guard; denies when a route has no rule. */
 @Injectable()
@@ -18,11 +19,8 @@ export class AccessGuard implements CanActivate {
   ) {}
 
   /** Departments of the teams a viewer belongs to or leads; only looked up for SEO_TEAMS, SALES_TEAM and SOCIAL_TEAM grants. */
-  private async teamDepartments(userId: string, teamId: string | null): Promise<Department[]> {
-    const teams = await this.prisma.team.findMany({
-      where: { OR: [{ leaderId: userId }, ...(teamId ? [{ id: teamId }] : [])] },
-      select: { department: true },
-    });
+  private async teamDepartments(userId: string): Promise<Department[]> {
+    const teams = await this.prisma.team.findMany({ where: teamsOf(userId), select: { department: true } });
     return teams.map((t) => t.department);
   }
 
@@ -45,7 +43,7 @@ export class AccessGuard implements CanActivate {
     const extra = resolved.viewer.extraAccess;
     let held = scopesFor(resolved.viewer.roles, rule.action, undefined, extra);
     if (held.includes('SEO_TEAMS') || held.includes('SALES_TEAM') || held.includes('SOCIAL_TEAM')) {
-      held = scopesFor(resolved.viewer.roles, rule.action, await this.teamDepartments(resolved.viewer.userId, resolved.viewer.teamId), extra);
+      held = scopesFor(resolved.viewer.roles, rule.action, await this.teamDepartments(resolved.viewer.userId), extra);
     }
     const granted = rule.scopes === 'ANY' ? held : held.filter((s) => rule.scopes.includes(s));
     if (granted.length === 0) throw Errors.forbidden();

@@ -14,6 +14,7 @@ import { TasksQueries } from '../tasks/tasks.queries';
 import { TasksService } from '../tasks/tasks.service';
 import { PlannerDto, PlannerMovesDto, presentMemberCapacity, presentWarning } from '../people/dtos';
 import { CapacityService, currentWeek, inWeekWhere, weekRange } from './capacity.service';
+import { inTeams } from '../policy/team-membership';
 
 const OPEN = { in: [...OPEN_STATUSES] };
 
@@ -38,7 +39,7 @@ export class PlannerService {
 
   /** Active members, plus a leader who is not a member, so the TL can take work too. */
   private async memberIds(team: Team): Promise<string[]> {
-    const members = await this.prisma.user.findMany({ where: { teamId: team.id, active: true }, select: { id: true } });
+    const members = await this.prisma.user.findMany({ where: { AND: [inTeams([team.id]), { active: true }] }, select: { id: true } });
     const ids = members.map((m) => m.id);
     if (team.leaderId && !ids.includes(team.leaderId)) ids.push(team.leaderId);
     return ids;

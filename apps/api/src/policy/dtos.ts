@@ -11,6 +11,7 @@ export const UserDto = defineDto('User', {
   name: 'user.name',
   roles: 'user.roles',
   teamId: 'user.teamId',
+  extraTeamIds: 'user.extraTeamIds',
   weeklyCapacityH: 'user.weeklyCapacityH',
   skills: 'user.skills',
   timezone: 'user.timezone',

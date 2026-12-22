@@ -8,7 +8,7 @@ import { api, getMe } from '@/lib/api';
 export default async function PlannerIndex() {
   const [me, teams] = await Promise.all([getMe(), api<TeamView[]>('/teams')]);
   if (!me.permissions.includes('planner.read')) redirect('/no-access');
-  const own = teams.filter((t) => t.leaderId === me.id || t.id === me.teamId);
+  const own = teams.filter((t) => t.leaderId === me.id || t.id === me.teamId || me.extraTeamIds.includes(t.id));
   const seesAll = me.roles.includes('ADMIN') || me.roles.includes('PM');
   if (!seesAll && own.length === 1) redirect(`/planner/${own[0]!.id}`);
   const list = (seesAll ? teams : own).filter((t) => t.memberCount > 0 || t.leaderId);

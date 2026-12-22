@@ -102,7 +102,7 @@ Six roles, enforced on the server. Client contact data and project value are Pro
 | Ranking dashboard (keyword positions) | All SEO and Advanced SEO clients | All SEO and Advanced SEO clients | Own department's clients, SEO and Advanced SEO teams only | Own department's clients, SEO and Advanced SEO teams only | None | None |
 | Users, roles, pipelines, integrations | Yes | No | No | No | No | No |
 
-A person can hold more than one role (for example PM and Team Leader). Permissions are the union of the roles, but unmasked client data shows only on projects where that person is the assigned PM.
+A person can hold more than one role (for example PM and Team Leader), and can be in more than one team (a main team where their hours count, plus other teams; added 22 Dec 2026). Permissions are the union of the roles, but unmasked client data shows only on projects where that person is the assigned PM.
 
 ## Core data model
 

@@ -12,13 +12,16 @@ import { hashPassword, startingPassword } from '../auth/password';
 
 const OPEN_STATUSES = ['NOT_STARTED', 'ACTIVE', 'WAITING_ON_CLIENT', 'ON_HOLD'] as const;
 
-export function toUserData(u: User) {
+const WITH_TEAMS = { extraTeams: { select: { id: true } } } as const;
+
+export function toUserData(u: User & { extraTeams?: { id: string }[] }) {
   return {
     id: u.id,
     email: u.email,
     name: u.name,
     roles: u.roles,
     teamId: u.teamId,
+    extraTeamIds: (u.extraTeams ?? []).map((t) => t.id),
     weeklyCapacityH: u.weeklyCapacityH,
     skills: u.skills,
     timezone: u.timezone,
@@ -43,13 +46,17 @@ export class UsersService {
   list(includeInactive: boolean) {
     return this.prisma.user.findMany({
       where: includeInactive ? {} : { active: true },
+      include: WITH_TEAMS,
       orderBy: { name: 'asc' },
     });
   }
 
   async me(viewer: AuthedViewer) {
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: viewer.userId }, include: { team: true, leads: { select: { department: true } } } });
-    const departments = [...(user.team ? [user.team.department] : []), ...user.leads.map((t) => t.department)];
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: viewer.userId },
+      include: { team: true, extraTeams: { select: { id: true, department: true } }, leads: { select: { department: true } } },
+    });
+    const departments = [...(user.team ? [user.team.department] : []), ...user.extraTeams.map((t) => t.department), ...user.leads.map((t) => t.department)];
     return { user, teamName: user.team?.name ?? null, permissions: permissionsFor(user.roles as Role[], departments, user.extraAccess) };
   }
 
@@ -68,6 +75,7 @@ export class UsersService {
           timezone: input.timezone,
           location: input.location,
         },
+        include: WITH_TEAMS,
       });
       await this.audit.record(actor.userId, 'USER_CREATED', 'User', user.id, { roles: input.roles }, tx);
       return user;
@@ -75,7 +83,7 @@ export class UsersService {
   }
 
   async update(actor: AuthedViewer, id: string, input: UpdateUserInput) {
-    const before = await this.prisma.user.findUnique({ where: { id } });
+    const before = await this.prisma.user.findUnique({ where: { id }, include: WITH_TEAMS });
     if (!before) throw Errors.notFound('User');
 
     if (id === actor.userId) {
@@ -85,6 +93,12 @@ export class UsersService {
       }
     }
     if (input.teamId) await this.assertTeam(input.teamId);
+    for (const t of input.extraTeamIds ?? []) await this.assertTeam(t);
+    // A person's main team is never also one of their extra teams.
+    const mainTeam = input.teamId === undefined ? before.teamId : input.teamId;
+    const extraBefore = before.extraTeams.map((t) => t.id);
+    const extraAfter = [...new Set(input.extraTeamIds ?? extraBefore)].filter((t) => t !== mainTeam);
+    const extraChanged = extraAfter.length !== extraBefore.length || extraAfter.some((t) => !extraBefore.includes(t));
 
     const deactivating = input.active === false && before.active;
     const reactivating = input.active === true && !before.active;
@@ -100,8 +114,12 @@ export class UsersService {
         active: input.active,
         extraAccess: input.extraAccess,
         team: input.teamId === undefined ? undefined : input.teamId ? { connect: { id: input.teamId } } : { disconnect: true },
+        extraTeams: extraChanged ? { set: extraAfter.map((t) => ({ id: t })) } : undefined,
       };
-      const updated = await tx.user.update({ where: { id }, data });
+      const updated = await tx.user.update({ where: { id }, data, include: WITH_TEAMS });
+      if (extraChanged || (input.teamId !== undefined && input.teamId !== before.teamId)) {
+        await this.audit.record(actor.userId, 'TEAM_CHANGED', 'User', id, { from: { teamId: before.teamId, extraTeamIds: extraBefore }, to: { teamId: mainTeam, extraTeamIds: extraAfter } }, tx);
+      }
 
       if (input.roles && !sameRoles(before.roles, input.roles)) {
         await this.audit.record(actor.userId, 'ROLE_CHANGE', 'User', id, { from: before.roles, to: input.roles }, tx);

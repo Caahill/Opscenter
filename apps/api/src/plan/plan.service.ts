@@ -23,6 +23,7 @@ import { Errors } from '../common/errors';
 import type { AuthedViewer } from '../common/request';
 import { PrismaService } from '../prisma/prisma.service';
 import { ScopeService } from '../policy/scopes';
+import { inTeams } from '../policy/team-membership';
 import { TasksService } from '../tasks/tasks.service';
 import { MyPlanDto, PlanItemDto, TeamPlanPersonDto } from '../work/dtos';
 
@@ -308,9 +309,9 @@ export class PlanService {
     const and: Prisma.UserWhereInput[] = [{ active: true }];
     if (!scopes.includes('ALL')) {
       if (!scopes.includes('OWN_TEAM')) throw Errors.forbidden();
-      and.push({ OR: [{ teamId: { in: await this.scopes.teamIds(v) } }, { id: v.userId }] });
+      and.push({ OR: [inTeams(await this.scopes.teamIds(v)), { id: v.userId }] });
     }
-    if (teamId) and.push({ teamId });
+    if (teamId) and.push(inTeams([teamId]));
     const users = await this.prisma.user.findMany({ where: { AND: and }, select: { id: true, name: true, team: { select: { name: true } } }, orderBy: { name: 'asc' } });
     const items = await this.rows({ userId: { in: users.map((u) => u.id) }, weekOf: dayDate(monday) });
     const mins = await this.minutes(users.map((u) => u.id), monday, items);
