@@ -4,6 +4,7 @@ import { CONTACT_ROLES, CLIENT_STATUSES, DEPARTMENTS, PRIORITIES, PROJECT_TYPES,
 import { ChecklistTemplate, MARKETS, TaskTemplates } from './templates';
 import { REPORT_FREQUENCIES, validReportDay } from './reports';
 import { TimelinePlanInput } from './timeline';
+import { DURATIONS } from './schemas-billing';
 
 const id = z.string().min(1).max(64);
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -33,6 +34,8 @@ export const CreateClientInput = z.object({
   tags: z.array(text(30)).max(10).optional(),
   emailDomains: z.array(z.string().trim().toLowerCase().regex(/^[a-z0-9.-]+\.[a-z]{2,}$/, 'must be a domain like example.com')).max(10).optional(),
   taxId: optionalText(40),
+  /** Printed on invoices. */
+  billingAddress: optionalText(400),
   contractValue: Money.nullable().optional(),
 });
 export type CreateClientInput = z.infer<typeof CreateClientInput>;
@@ -83,6 +86,8 @@ export const CreateProjectInput = z.object({
   cycleDay: z.number().int().min(1).max(31).nullable().optional(),
   value: Money.nullable().optional(),
   billingCycle: optionalText(40),
+  packageDetails: optionalText(2000),
+  duration: z.enum(DURATIONS).nullable().optional(),
 });
 export type CreateProjectInput = z.infer<typeof CreateProjectInput>;
 
@@ -100,7 +105,11 @@ export const UpdateProjectInput = z
     statusType: z.enum(['ACTIVE', 'WAITING_ON_CLIENT', 'ON_HOLD']),
     holdReason: optionalText(200),
     value: Money.nullable(),
+    /** Payment terms (PAYMENT_TERMS), for the invoice. */
     billingCycle: optionalText(40),
+    /** What the package covers, for the invoice (22 Dec 2026). */
+    packageDetails: optionalText(2000),
+    duration: z.enum(DURATIONS).nullable(),
     /** PRD OQ10: Team Members may email this client from a shared mailbox. Off by default. */
     memberSendEnabled: z.boolean(),
     /** Client timeline: how many days the project should take (10, 20, 30, 60 or any). */

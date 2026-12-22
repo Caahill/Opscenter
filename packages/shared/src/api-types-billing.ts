@@ -58,6 +58,8 @@ export interface BillingRequestDetailView extends BillingRequestView {
   messages: BillingMessageView[];
   /** The client's billing contact (Accounts sees it in full; PRD OQ4 default). */
   billingContact: ContactView | null;
+  /** What Accounts needs to make the invoice, from the client and its service (22 Dec 2026). */
+  invoiceDetails: InvoiceDetailsView;
   /**
    * What the viewer may do: PROCESS and UPLOAD (Accounts, Admin); APPROVE (the person who asked, or Admin,
    * while it waits for approval); EDIT and CANCEL (the person who asked or the client's PM, while Requested).
@@ -65,9 +67,25 @@ export interface BillingRequestDetailView extends BillingRequestView {
   can: string[];
 }
 
+export interface InvoiceDetailsView {
+  companyName: string;
+  /** Admin, the client's PM, whoever asked and Accounts. */
+  billingAddress?: string | null;
+  taxId?: string | null;
+  market: string;
+  website: string | null;
+  salesPersonName: string | null;
+  packageName: string | null;
+  packageDetails: string | null;
+  duration: string | null;
+  /** Payment terms (PAYMENT_TERMS or older free text). */
+  paymentTerms?: string | null;
+}
+
 /** Clients and projects someone may raise a billing request on (Pre-Sales: every active client). */
 export interface BillingOptionsView {
-  clients: Array<{ id: string; name: string; projects: Array<{ id: string; department: Department; packageName: string | null }> }>;
+  /** value and currency pre-fill the amount; only for Admin and the client's own PM. */
+  clients: Array<{ id: string; name: string; projects: Array<{ id: string; department: Department; packageName: string | null; value?: string | null; currency?: string }> }>;
 }
 
 export interface RenewalView {

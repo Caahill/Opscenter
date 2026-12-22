@@ -177,6 +177,7 @@ export class ClientsService {
         tags: input.tags ?? [],
         emailDomains: input.emailDomains ?? [],
         taxIdEnc: input.taxId ? (await this.crypto.encrypt(input.taxId, 'pii', `client:${id}`)).ciphertext : null,
+        billingAddressEnc: input.billingAddress ? (await this.crypto.encrypt(input.billingAddress, 'pii', `client:${id}`)).ciphertext : null,
         contractValue: input.contractValue ?? null,
       },
     });
@@ -200,6 +201,12 @@ export class ClientsService {
         emailDomains: input.emailDomains,
         taxIdEnc:
           input.taxId === undefined ? undefined : input.taxId ? (await this.crypto.encrypt(input.taxId, 'pii', `client:${id}`)).ciphertext : null,
+        billingAddressEnc:
+          input.billingAddress === undefined
+            ? undefined
+            : input.billingAddress
+              ? (await this.crypto.encrypt(input.billingAddress, 'pii', `client:${id}`)).ciphertext
+              : null,
         contractValue: input.contractValue,
       },
     });

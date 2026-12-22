@@ -102,6 +102,8 @@ export class ProjectsService {
         cycleDay: input.cycleDay,
         value: input.value,
         billingCycle: input.billingCycle,
+        packageDetails: input.packageDetails,
+        duration: input.duration,
       }),
     );
     return this.detail(v, scopesFor(v.roles, 'project.read'), project.id);

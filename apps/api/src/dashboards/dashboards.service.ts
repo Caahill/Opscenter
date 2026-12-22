@@ -104,7 +104,7 @@ export class DashboardsService {
       this.prisma.project.findMany({ where: { statusType: OPEN_PROJECT, health: { in: ['AT_RISK', 'BLOCKED'] } }, include: PROJECT_REF, orderBy: { stageEnteredAt: 'asc' }, take: 20 }),
       this.prisma.project.findMany({ where: { statusType: 'ON_HOLD' }, include: PROJECT_REF, orderBy: { stageEnteredAt: 'asc' }, take: 20 }),
       this.prisma.activityLog.findMany({ where: { kind: 'PROJECT_STOPPED', at: { gte: monthStart() } }, select: { projectId: true } }),
-      this.prisma.billingRequest.groupBy({ by: ['currency'], where: { status: { in: ['REQUESTED', 'AWAITING_APPROVAL', 'INVOICED'] } }, _sum: { amount: true }, _count: { _all: true } }),
+      this.prisma.billingRequest.groupBy({ by: ['currency'], where: { status: { in: ['REQUESTED', 'AWAITING_APPROVAL', 'APPROVED', 'INVOICED'] } }, _sum: { amount: true }, _count: { _all: true } }),
       this.renewals.list(v, ['ALL'], { within: 30 }),
     ]);
     const stopped = await this.prisma.project.findMany({ where: { id: { in: stoppedIds.map((s) => s.projectId!).filter(Boolean) }, statusType: 'STOPPED' }, include: PROJECT_REF });
@@ -145,7 +145,7 @@ export class DashboardsService {
       this.renewals.list(v, ['OWN_CLIENTS'], { within: 30 }),
       this.prisma.communication.count({ where: { client: { pmId: v.userId }, direction: 'INBOUND', triageState: { in: ['NEW', 'SUGGESTED'] } } }),
       this.tasks.list(v, ['OWN_CLIENTS'], { billable: true, billableConfirmed: false, statusType: OPEN }, 20),
-      this.prisma.billingRequest.count({ where: { client: { pmId: v.userId }, status: { in: ['REQUESTED', 'AWAITING_APPROVAL', 'INVOICED'] } } }),
+      this.prisma.billingRequest.count({ where: { client: { pmId: v.userId }, status: { in: ['REQUESTED', 'AWAITING_APPROVAL', 'APPROVED', 'INVOICED'] } } }),
     ]);
     return present(PmDashboardDto, {
       clients,
@@ -198,7 +198,7 @@ export class DashboardsService {
       this.renewals.list(v, ['BILLING'], { within: 30 }),
       this.prisma.billingRequest.groupBy({ by: ['currency'], where: { status: 'PAID', paidAt: { gte: monthStart() } }, _sum: { amount: true }, _count: { _all: true } }),
     ]);
-    const statuses = ['REQUESTED', 'AWAITING_APPROVAL', 'INVOICED', 'PAID', 'CANCELLED'] as const;
+    const statuses = ['REQUESTED', 'AWAITING_APPROVAL', 'APPROVED', 'INVOICED', 'PAID', 'CANCELLED'] as const;
     return present(AccountsDashboardDto, {
       byStatus: statuses.map((status) => {
         const rows = byStatus.filter((r) => r.status === status);

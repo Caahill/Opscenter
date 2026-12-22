@@ -1,11 +1,11 @@
-import { BILLING_REASON_LABELS, BILLING_STATUS_LABELS, CLIENT_STATUS_LABELS, CONTACT_ROLE_LABELS, DEPARTMENT_LABELS, type Client360View, type ContactRole, type MeView, type NdaView, type PackageView, type TeamView, type UserView } from '@opshub/shared';
+import { BILLING_REASON_LABELS, BILLING_STATUS_LABELS, CLIENT_STATUS_LABELS, CONTACT_ROLE_LABELS, DEPARTMENT_LABELS, DURATION_LABELS, paymentTermsLabel, type Client360View, type Duration, type ContactRole, type MeView, type NdaView, type PackageView, type TeamView, type UserView } from '@opshub/shared';
 import { Card, Chip, Field, Label, Masked, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { api, apiIfAllowed } from '@/lib/api';
 import { ClientNdas } from '@/features/ndas/nda-parts';
 import { HealthChip, PriorityChip, StatusChip } from '@/components/chips';
 import { formatDate, formatMoney, isOverdue } from '@/lib/format';
-import { AddContactForm, EditClientForm, StartProjectForm } from './client-forms';
+import { AddContactForm, EditClientForm, ServiceInvoiceForm, StartProjectForm } from './client-forms';
 import { CredentialsPanel } from './credentials-panel';
 import { ThreadRow } from '@/features/inbox/thread-row';
 
@@ -38,10 +38,10 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             <span>PM: {client.pmName}</span>
           </span>
         }
-        actions={canManage ? <EditClientForm client={client} /> : null}
+        actions={canManage ? <EditClientForm client={client} users={users} /> : null}
       />
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <div className="flex items-center justify-between">
             <Label>Projects</Label>
@@ -56,12 +56,16 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                   </Link>
                   <p className="text-[13px] text-muted">
                     {p.stageName} · {p.packageName ?? 'No package'}
+                    {p.duration ? ` · ${DURATION_LABELS[p.duration as Duration] ?? p.duration}` : ''}
+                    {p.billingCycle ? ` · ${paymentTermsLabel(p.billingCycle)} payments` : ''}
                   </p>
+                  {p.packageDetails ? <p className="mt-1 whitespace-pre-wrap text-[13px]">{p.packageDetails}</p> : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-1">
                   <StatusChip status={p.statusType} />
                   <HealthChip health={p.health} />
                   {p.value ? <Chip tone="muted">{formatMoney(p.value, 'INR')}</Chip> : null}
+                  {canManage ? <ServiceInvoiceForm project={p} /> : null}
                 </div>
               </li>
             ))}
@@ -79,9 +83,13 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             <Field label="Contract value">
               <Masked value={client.contractValue === undefined ? undefined : client.contractValue ? formatMoney(client.contractValue, 'INR') : null} />
             </Field>
-            <Field label="GSTIN / tax id">
+            <Field label="GST number">
               <Masked value={client.taxId} />
             </Field>
+            <Field label="Billing address">
+              <Masked value={client.billingAddress} multiline />
+            </Field>
+            {client.salesOwnerId ? <Field label="Sales person">{users.find((u) => u.id === client.salesOwnerId)?.name ?? 'Set'}</Field> : null}
             <Field label="Email domains">
               <Masked value={client.emailDomains === undefined ? undefined : client.emailDomains.join(', ')} />
             </Field>

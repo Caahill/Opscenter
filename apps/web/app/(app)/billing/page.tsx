@@ -8,7 +8,7 @@ import { formatDate, formatMoney, plural } from '@/lib/format';
 import { RenewalActions } from './renewal-actions';
 import { RequestInvoice } from './request-invoice';
 
-const TONE: Record<BillingStatus, 'accent' | 'warning' | 'success' | 'muted'> = { REQUESTED: 'warning', AWAITING_APPROVAL: 'warning', INVOICED: 'accent', PAID: 'success', CANCELLED: 'muted' };
+const TONE: Record<BillingStatus, 'accent' | 'warning' | 'success' | 'muted'> = { REQUESTED: 'warning', AWAITING_APPROVAL: 'warning', APPROVED: 'accent', INVOICED: 'accent', PAID: 'success', CANCELLED: 'muted' };
 
 /** PRD 4.4 Accounts workspace (and the PM's own requests): billing requests by status, and renewals due. */
 export default async function BillingPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
@@ -32,7 +32,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         description={
           accounts
             ? 'Invoice requests from Sales and PMs, by status. Upload the invoice for approval, record payments, and message whoever asked.'
-            : 'Invoices you asked for. Accounts makes the invoice, you approve it, then it is emailed to the client.'
+            : 'Invoices you asked for. Accounts makes the invoice, you approve it, then Accounts sends it to the client.'
         }
         actions={options ? <RequestInvoice options={options} /> : undefined}
       />

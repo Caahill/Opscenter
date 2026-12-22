@@ -1,11 +1,11 @@
 // Billing triggers (PRD 4.1, 4.2, 4.4; TechSpec 9.4): billable flags on tasks, billing requests
 // raised by the client's PM or Pre-Sales, processed by Accounts through Requested, Waiting for
-// approval (invoice PDF uploaded), Invoiced (approved by whoever asked and emailed to the client's
-// billing contact), Paid or Cancelled, with a message thread per request.
+// approval (invoice PDF uploaded), Approved (by whoever asked), Invoiced (Accounts sent it to the
+// client and marked it sent), Paid or Cancelled, with a message thread per request.
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { BillingRequest, BillingStatus, Prisma } from '@opshub/db';
-import { maskBody, present, scopesFor, type Scope } from '@opshub/policy';
+import { alt, maskBody, present, scopesFor, type Scope } from '@opshub/policy';
 import {
   BILLING_REASON_LABELS,
   BILLING_STATUS_LABELS,
@@ -25,14 +25,13 @@ import { AppError, Errors } from '../common/errors';
 import type { AuthedViewer } from '../common/request';
 import { CryptoService } from '../crypto/crypto.service';
 import { NotifyService } from '../notifications/notify.service';
-import { SendService } from '../inbox/send.service';
 import { AckDto } from '../policy/dtos';
 import { PrismaService } from '../prisma/prisma.service';
 import { ScopeService } from '../policy/scopes';
 import type { IncomingFile } from '../projects/projects.service';
 import { StorageService } from '../storage/storage.service';
 import { presentContact } from '../work/dtos';
-import { BILLING_INCLUDE, BillingOptionsDto, presentBillingDetail, presentBillingRequest, type BillingRow } from './dtos';
+import { BILLING_INCLUDE, BillingOptionsDto, InvoiceDetailsDto, presentBillingDetail, presentBillingRequest, type BillingRow } from './dtos';
 
 const ACTIVE: Prisma.BillingRequestWhereInput = { status: { not: 'CANCELLED' } };
 const day = (s: string | undefined) => (s ? new Date(`${s}T00:00:00.000Z`) : new Date());
@@ -40,8 +39,10 @@ const day = (s: string | undefined) => (s ? new Date(`${s}T00:00:00.000Z`) : new
 /** TechSpec 9.4 state machine. */
 const TRANSITIONS: Record<BillingStatus, BillingStatus[]> = {
   REQUESTED: ['INVOICED', 'CANCELLED'],
-  // Out of Waiting for approval only through approve (emails it) or changes (back to Requested).
+  // Out of Waiting for approval only through approve or changes (back to Requested).
   AWAITING_APPROVAL: ['CANCELLED'],
+  // Out of Approved only through sent (Accounts emailed it to the client).
+  APPROVED: ['CANCELLED'],
   INVOICED: ['PAID', 'CANCELLED'],
   PAID: [],
   CANCELLED: [],
@@ -57,7 +58,6 @@ export class BillingService {
     private readonly notify: NotifyService,
     private readonly crypto: CryptoService,
     private readonly storage: StorageService,
-    private readonly sender: SendService,
   ) {}
 
   private names(rows: BillingRow[], extra: string[] = []) {
@@ -91,34 +91,55 @@ export class BillingService {
   }
 
   /**
-   * Accounts and Admin process and upload the invoice. Whoever asked (Pre-Sales or a PM), the client's
-   * PM and Admin edit or cancel while it is Requested. Whoever asked, or Admin, approves the invoice.
+   * Accounts processes, uploads and sends the invoice; so does Admin, except on a request Admin raised
+   * (then Admin is the one asking and waits for Accounts like anyone else, 22 Dec 2026). Whoever asked
+   * (Pre-Sales or a PM), the client's PM and Admin edit or cancel while it is Requested. Whoever asked,
+   * or Admin, approves the invoice.
    */
   private roles(v: AuthedViewer, r: Pick<BillingRow, 'client' | 'raisedById'>) {
     const admin = v.roles.includes('ADMIN');
-    const processor = admin || v.roles.includes('ACCOUNTS');
     const asker = r.raisedById === v.userId;
+    const processor = v.roles.includes('ACCOUNTS') || (admin && !asker);
     const owner = admin || asker || (v.roles.includes('PM') && r.client.pmId === v.userId);
     return { processor, owner, approver: admin || asker };
   }
 
   async detail(v: AuthedViewer, scopes: Scope[], id: string) {
     const r = await this.require(v, scopes, id);
-    const [tasks, messages, contact, client] = await Promise.all([
+    const [tasks, messages, contact, client, project] = await Promise.all([
       this.prisma.task.findMany({ where: { id: { in: r.taskIds } }, orderBy: { createdAt: 'asc' } }),
       this.prisma.billingMessage.findMany({ where: { requestId: id }, orderBy: { createdAt: 'asc' }, take: 200 }),
-      this.prisma.contact.findFirst({ where: { clientId: r.clientId, role: 'BILLING' } }),
+      this.prisma.contact.findFirst({ where: { clientId: r.clientId, role: 'BILLING' }, orderBy: { id: 'asc' } }),
       this.prisma.client.findUniqueOrThrow({ where: { id: r.clientId } }),
+      this.prisma.project.findUniqueOrThrow({ where: { id: r.projectId }, select: { packageDetails: true, duration: true, billingCycle: true } }),
     ]);
-    const names = await this.names([r], messages.map((m) => m.authorId));
+    const names = await this.names([r], [...messages.map((m) => m.authorId), ...(client.salesOwnerId ? [client.salesOwnerId] : [])]);
+    const ctx = { clientPmId: r.client.pmId, requestedById: r.raisedById, entityId: r.id };
+    const invoiceDetails = present(
+      InvoiceDetailsDto,
+      {
+        companyName: client.companyName,
+        billingAddress: client.billingAddressEnc ? alt({ full: () => this.crypto.decryptWith('pii', client.billingAddressEnc!, `client:${client.id}`) }) : null,
+        taxId: client.taxIdEnc ? alt({ full: () => this.crypto.decryptWith('pii', client.taxIdEnc!, `client:${client.id}`) }) : null,
+        market: client.market,
+        website: client.website,
+        salesPersonName: client.salesOwnerId ? (names.get(client.salesOwnerId) ?? null) : null,
+        packageName: r.project.package?.name ?? null,
+        packageDetails: project.packageDetails,
+        duration: project.duration,
+        paymentTerms: project.billingCycle,
+      },
+      ctx,
+    );
     const { processor, owner, approver } = this.roles(v, r);
     const can = [
       ...(processor && r.status !== 'PAID' && r.status !== 'CANCELLED' ? ['PROCESS'] : []),
       ...(processor && (r.status === 'REQUESTED' || r.status === 'AWAITING_APPROVAL') ? ['UPLOAD'] : []),
       ...(approver && r.status === 'AWAITING_APPROVAL' ? ['APPROVE'] : []),
+      ...(processor && r.status === 'APPROVED' ? ['SEND'] : []),
       ...(owner && r.status === 'REQUESTED' ? ['EDIT', 'CANCEL'] : []),
     ];
-    return presentBillingDetail(r, names, { tasks, messages, billingContact: contact ? presentContact(contact, client, this.crypto) : null, can });
+    return presentBillingDetail(r, names, { tasks, messages, billingContact: contact ? presentContact(contact, client, this.crypto) : null, invoiceDetails, can });
   }
 
   /** Where the viewer may raise a request: their own clients (PM), every active client (Pre-Sales, Admin). */
@@ -128,13 +149,30 @@ export class BillingService {
     const clients = await this.prisma.client.findMany({
       where,
       orderBy: { companyName: 'asc' },
-      select: { id: true, companyName: true, projects: { orderBy: { createdAt: 'asc' }, select: { id: true, department: true, package: { select: { name: true } } } } },
+      select: {
+        id: true,
+        companyName: true,
+        market: true,
+        pmId: true,
+        projects: { orderBy: { createdAt: 'asc' }, select: { id: true, department: true, value: true, package: { select: { name: true } } } },
+      },
       take: 2000,
     });
+    // The project value pre-fills the amount only for those who may see it (Admin, the client's own PM).
+    const seesValue = (pmId: string) => v.roles.includes('ADMIN') || (v.roles.includes('PM') && pmId === v.userId);
     return present(BillingOptionsDto, {
       clients: clients
         .filter((c) => c.projects.length)
-        .map((c) => ({ id: c.id, name: c.companyName, projects: c.projects.map((p) => ({ id: p.id, department: p.department, packageName: p.package?.name ?? null })) })),
+        .map((c) => ({
+          id: c.id,
+          name: c.companyName,
+          projects: c.projects.map((p) => ({
+            id: p.id,
+            department: p.department,
+            packageName: p.package?.name ?? null,
+            ...(seesValue(c.pmId) ? { value: p.value?.toString() ?? null, currency: MARKET_CURRENCY[c.market] ?? 'INR' } : {}),
+          })),
+        })),
     });
   }
 
@@ -281,62 +319,47 @@ export class BillingService {
     }
     await this.notify.notify(
       [r.raisedById],
-      { kind: 'BILLING', title: `Invoice ready for your approval: ${r.client.companyName}`, body: `${INVOICE_TYPE_LABELS[invoiceType]} ${input.invoiceNo}. Check it and approve, and it is emailed to the client.`, link: `/billing/${id}` },
+      { kind: 'BILLING', title: `Invoice ready for your approval: ${r.client.companyName}`, body: `${INVOICE_TYPE_LABELS[invoiceType]} ${input.invoiceNo}. Check it and approve; Accounts then sends it to the client.`, link: `/billing/${id}` },
       v.userId,
     );
     return this.detail(v, scopes, id);
   }
 
   /** The invoice PDF, for Accounts and whoever asked to check before it goes out. */
-  async invoiceFile(v: AuthedViewer, scopes: Scope[], id: string) {
+  async invoiceFile(v: AuthedViewer, scopes: Scope[], id: string, inline = false) {
     const r = await this.require(v, scopes, id);
     if (!r.invoiceFileKey) throw Errors.notFound('Invoice');
-    return this.storage.download(r.invoiceFileKey, r.invoiceFileName ?? 'invoice.pdf');
+    return this.storage.download(r.invoiceFileKey, r.invoiceFileName ?? 'invoice.pdf', inline ? 'inline' : 'attachment');
   }
 
-  /** Whoever asked approves: the invoice is emailed to the client's billing contact, once. */
+  /** Whoever asked approves. Nothing goes to the client yet: Accounts is told to send it (22 Dec 2026). */
   async approveInvoice(v: AuthedViewer, scopes: Scope[], id: string) {
     const r = await this.require(v, scopes, id);
     if (!this.roles(v, r).approver) throw Errors.forbidden('Only the person who asked for this invoice approves it');
     if (r.status !== 'AWAITING_APPROVAL' || !r.invoiceFileKey) throw Errors.invalidState('There is no invoice waiting for approval');
-    const contacts = await this.prisma.contact.findMany({ where: { clientId: r.clientId, role: 'BILLING', emailEnc: { not: null } }, select: { id: true } });
-    if (!contacts.length) throw Errors.invalidState("The client has no billing contact with an email. Ask the client's PM to add one.");
-    // Claim it first so two clicks never send twice.
-    const claimed = await this.prisma.billingRequest.updateMany({ where: { id, status: 'AWAITING_APPROVAL', approvedAt: null }, data: { approvedAt: new Date(), approvedById: v.userId } });
+    const claimed = await this.prisma.billingRequest.updateMany({
+      where: { id, status: 'AWAITING_APPROVAL', approvedAt: null },
+      data: { status: 'APPROVED', approvedAt: new Date(), approvedById: v.userId },
+    });
     if (!claimed.count) throw Errors.invalidState('This invoice was already approved');
-    try {
-      const pdf = await this.storage.read(r.invoiceFileKey);
-      const fileName = r.invoiceFileName ?? 'invoice.pdf';
-      const kind = r.invoiceType ? INVOICE_TYPE_LABELS[r.invoiceType] : 'Invoice';
-      const commId = await this.sender.deliver(
-        v,
-        scopesFor(v.roles, 'inbox.send'),
-        {
-          channel: 'EMAIL',
-          mode: 'NEW',
-          clientId: r.clientId,
-          contactIds: contacts.map((c) => c.id),
-          ccContactIds: [],
-          toSender: false,
-          addresses: [],
-          subject: `${kind} ${r.invoiceNo} from SySpree Digital`,
-          body: `Hello,\n\nPlease find attached ${kind.toLowerCase()} ${r.invoiceNo}.\n\nIf you have any questions, just reply to this email.\n\nThanks,\nAccounts team\nSySpree Digital`,
-          projectId: r.projectId,
-          taskId: null,
-        },
-        [{ originalname: fileName, mimetype: 'application/pdf', size: pdf.length, buffer: pdf }],
-        'billing-approval',
-      );
-      await this.prisma.$transaction(async (tx) => {
-        await tx.billingRequest.update({ where: { id }, data: { status: 'INVOICED', sentAt: new Date(), communicationId: commId } });
-        await this.activity.log({ kind: 'BILLING_STATUS', actorId: v.userId, projectId: r.projectId, from: { status: 'AWAITING_APPROVAL' }, to: { status: 'INVOICED', billingRequestId: id } }, tx);
-      });
-    } catch (err) {
-      await this.prisma.billingRequest.update({ where: { id }, data: { approvedAt: null, approvedById: null } });
-      throw err;
-    }
+    await this.activity.log({ kind: 'BILLING_STATUS', actorId: v.userId, projectId: r.projectId, from: { status: 'AWAITING_APPROVAL' }, to: { status: 'APPROVED', billingRequestId: id } });
     const who = (await this.directory.names([v.userId])).get(v.userId) ?? 'The requester';
-    await this.tellAccounts(r, `Invoice sent: ${r.client.companyName}`, `${who} approved invoice ${r.invoiceNo}; it was emailed to the client's billing contact.`, v.userId);
+    await this.tellAccounts(r, `Invoice approved: ${r.client.companyName}`, `${who} approved invoice ${r.invoiceNo}. Send it to the client, then mark it sent.`, v.userId);
+    return this.detail(v, scopes, id);
+  }
+
+  /** Accounts emailed the approved invoice to the client (from Gmail) and marks it sent. */
+  async markSent(v: AuthedViewer, scopes: Scope[], id: string) {
+    const r = await this.require(v, scopes, id);
+    if (!this.roles(v, r).processor) throw Errors.forbidden('Only Accounts marks an invoice sent');
+    const moved = await this.prisma.billingRequest.updateMany({ where: { id, status: 'APPROVED' }, data: { status: 'INVOICED', sentAt: new Date() } });
+    if (!moved.count) throw Errors.invalidState('Only an approved invoice can be marked sent');
+    await this.activity.log({ kind: 'BILLING_STATUS', actorId: v.userId, projectId: r.projectId, from: { status: 'APPROVED' }, to: { status: 'INVOICED', billingRequestId: id } });
+    await this.notify.notify(
+      [...new Set([r.client.pmId, r.raisedById])].filter((u) => u !== v.userId),
+      { kind: 'BILLING', title: `Invoice sent to the client: ${r.client.companyName}`, body: `${r.invoiceType ? INVOICE_TYPE_LABELS[r.invoiceType] : 'Invoice'} ${r.invoiceNo ?? ''}`.trim(), link: `/billing/${id}` },
+      v.userId,
+    );
     return this.detail(v, scopes, id);
   }
 

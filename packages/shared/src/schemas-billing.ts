@@ -20,6 +20,7 @@ export const BILLING_REASON_LABELS: Record<(typeof BILLING_REASONS)[number], str
 export const BILLING_STATUS_LABELS: Record<(typeof BILLING_STATUSES)[number], string> = {
   REQUESTED: 'Requested',
   AWAITING_APPROVAL: 'Waiting for approval',
+  APPROVED: 'Approved, ready to send',
   INVOICED: 'Invoiced',
   PAID: 'Paid',
   CANCELLED: 'Cancelled',
@@ -34,6 +35,60 @@ export type ConfirmBillableInput = z.infer<typeof ConfirmBillableInput>;
 export const INVOICE_TYPES = ['PROFORMA', 'TAX'] as const;
 export type InvoiceType = (typeof INVOICE_TYPES)[number];
 export const INVOICE_TYPE_LABELS: Record<InvoiceType, string> = { PROFORMA: 'Proforma invoice', TAX: 'Tax invoice' };
+
+/** Contract length on a service (Project.duration), for the invoice. */
+export const DURATIONS = ['MONTHLY', 'THREE_MONTHS', 'SIX_MONTHS', 'TWELVE_MONTHS'] as const;
+export type Duration = (typeof DURATIONS)[number];
+export const DURATION_LABELS: Record<Duration, string> = { MONTHLY: 'Monthly', THREE_MONTHS: '3 months', SIX_MONTHS: '6 months', TWELVE_MONTHS: '12 months' };
+
+/** Payment terms on a service (Project.billingCycle), for the invoice. Older free text shows as typed. */
+export const PAYMENT_TERMS = ['ONE_TIME', 'MONTHLY', 'QUARTERLY', 'YEARLY'] as const;
+export type PaymentTerms = (typeof PAYMENT_TERMS)[number];
+export const PAYMENT_TERMS_LABELS: Record<PaymentTerms, string> = { ONE_TIME: 'One time', MONTHLY: 'Monthly', QUARTERLY: 'Quarterly', YEARLY: 'Yearly' };
+export const paymentTermsLabel = (v: string | null | undefined) => (v ? (PAYMENT_TERMS_LABELS[v as PaymentTerms] ?? v) : null);
+
+/** SySpree's signature on invoice emails Accounts sends (Accounts' own wording, 22 Dec 2026). */
+export const ACCOUNTS_SIGNATURE = `Thanks & Regards,
+TEAM Accounts
+
+SySpree Digital Pvt. Limited
+SySpree Digital PTE. Limited
+India | Singapore
+
+Email: accounts@syspreedigital.com
+Phone: 022 4604 8068
+MSME Regn: UDYAM-MH-33-0171059
+1101-B, 11th Floor, Dev Corpora, 'A' wing,
+Eastern Express Highway, Cadbury Junction,
+Thane (W), 400601 Maharashtra, India.
+www.syspree.com`;
+
+/** The email Accounts sends with an approved invoice. Proforma wording is Accounts' own. */
+export function invoiceEmail(input: { invoiceType: InvoiceType; invoiceNo: string | null; contactName: string | null; service: string }) {
+  const hello = `Hello${input.contactName ? ` ${input.contactName}` : ''},`;
+  const subject = `${INVOICE_TYPE_LABELS[input.invoiceType]}${input.invoiceNo ? ` ${input.invoiceNo}` : ''} - SySpree Digital`;
+  const body =
+    input.invoiceType === 'PROFORMA'
+      ? `${hello}
+
+Please find attached the Proforma Invoice for the ${input.service} services.
+
+Kindly process the payment at your earliest convenience. Once the payment is complete, please share the receipt or a screenshot for our records, and we will share the Tax Invoice.
+
+If you require any clarification, please let us know.
+
+${ACCOUNTS_SIGNATURE}`
+      : `${hello}
+
+Please find attached the Tax Invoice for the ${input.service} services.
+
+Thank you for your payment. Please keep this invoice for your records.
+
+If you require any clarification, please let us know.
+
+${ACCOUNTS_SIGNATURE}`;
+  return { subject, body };
+}
 
 export const CreateBillingRequestInput = z
   .object({

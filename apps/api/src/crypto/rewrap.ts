@@ -108,6 +108,16 @@ export function prismaTables(prisma: PrismaClient): RewrapTable[] {
       update: async (row, values) => (await prisma.client.updateMany({ where: { id: row.id, ...same(row) }, data: values })).count === 1,
     },
     {
+      name: 'Client.billingAddressEnc',
+      purpose: 'pii',
+      page: async (id, take) =>
+        (await prisma.client.findMany({ where: { ...after(id), billingAddressEnc: { not: null } }, orderBy: { id: 'asc' }, take, select: { id: true, billingAddressEnc: true } })).map((r) => ({
+          id: r.id,
+          values: asValues(r, ['billingAddressEnc']),
+        })),
+      update: async (row, values) => (await prisma.client.updateMany({ where: { id: row.id, ...same(row) }, data: values })).count === 1,
+    },
+    {
       name: 'Contact',
       purpose: 'pii',
       page: async (id, take) =>

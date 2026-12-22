@@ -6,34 +6,53 @@ import {
   CONTACT_ROLES,
   DEPARTMENT_LABELS,
   DEPARTMENTS,
+  DURATION_LABELS,
+  DURATIONS,
   MARKETS,
+  PAYMENT_TERMS,
+  PAYMENT_TERMS_LABELS,
   type ClientStatus,
+  type ClientView,
   type Department,
   type PackageView,
   type ProjectDetailView,
+  type ProjectView,
   type TeamView,
+  type UserView,
 } from '@opshub/shared';
-import { Button, Input, Label, NativeSelect } from '@opshub/ui';
+import { Button, Input, Label, NativeSelect, Textarea } from '@opshub/ui';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { send, useAction } from '@/lib/client';
 
 /** Edit the client's details and status. Deactivating keeps every project, task and report. */
-export function EditClientForm({
-  client,
-}: {
-  client: { id: string; companyName?: string | null; website?: string | null; market?: string; status?: ClientStatus };
-}) {
+export function EditClientForm({ client, users }: { client: ClientView; users: UserView[] }) {
   const { run, error, busy } = useAction();
   const [open, setOpen] = useState(false);
-  const initial = { companyName: client.companyName ?? '', website: client.website ?? '', market: client.market ?? 'IN', status: client.status ?? 'ACTIVE' };
+  const initial = {
+    companyName: client.companyName ?? '',
+    website: client.website ?? '',
+    market: client.market ?? 'IN',
+    status: client.status ?? 'ACTIVE',
+    taxId: client.taxId ?? '',
+    billingAddress: client.billingAddress ?? '',
+    salesOwnerId: client.salesOwnerId ?? '',
+  };
   const [form, setForm] = useState(initial);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (form.status !== 'ACTIVE' && initial.status === 'ACTIVE' && !window.confirm(`Set this client to ${CLIENT_STATUS_LABELS[form.status]}? Its projects, tasks and history stay. No new work can start until it is active again.`)) return;
     const ok = await run(() =>
-      send('PATCH', `/clients/${client.id}`, { companyName: form.companyName, website: form.website || null, market: form.market, status: form.status }),
+      send('PATCH', `/clients/${client.id}`, {
+        companyName: form.companyName,
+        website: form.website || null,
+        market: form.market,
+        status: form.status,
+        taxId: form.taxId.trim() || null,
+        billingAddress: form.billingAddress.trim() || null,
+        salesOwnerId: form.salesOwnerId || null,
+      }),
     );
     if (ok) setOpen(false);
   }
@@ -61,6 +80,24 @@ export function EditClientForm({
           </option>
         ))}
       </NativeSelect>
+      <Input aria-label="GST number" placeholder="GST number (domestic clients)" value={form.taxId} onChange={(e) => setForm({ ...form, taxId: e.target.value })} />
+      <NativeSelect value={form.salesOwnerId} onChange={(e) => setForm({ ...form, salesOwnerId: e.target.value })} aria-label="Sales person">
+        <option value="">No sales person</option>
+        {users
+          .filter((u) => u.active)
+          .map((u) => (
+            <option key={u.id} value={u.id}>
+              {u.name}
+            </option>
+          ))}
+      </NativeSelect>
+      <Textarea
+        className="min-h-16 sm:col-span-2"
+        aria-label="Billing address"
+        placeholder="Billing address, as it goes on the invoice"
+        value={form.billingAddress}
+        onChange={(e) => setForm({ ...form, billingAddress: e.target.value })}
+      />
       <div className="flex gap-2 sm:col-span-2">
         <Button type="submit" disabled={busy}>
           Save
@@ -219,6 +256,89 @@ export function StartProjectForm({ clientId, packages, teams }: { clientId: stri
         </Button>
         {error ? <p className="text-[14px] text-error">{error}</p> : null}
       </div>
+    </form>
+  );
+}
+
+/** What Accounts puts on the invoice for one service: amount, package details, duration and payment terms. */
+export function ServiceInvoiceForm({ project }: { project: ProjectView }) {
+  const { run, error, busy } = useAction();
+  const [open, setOpen] = useState(false);
+  const initial = {
+    value: project.value ?? '',
+    packageDetails: project.packageDetails ?? '',
+    duration: project.duration ?? '',
+    billingCycle: project.billingCycle ?? '',
+  };
+  const [form, setForm] = useState(initial);
+  const closed = project.statusType === 'DONE' || project.statusType === 'STOPPED';
+  if (closed) return null;
+  if (!open) {
+    return (
+      <Button variant="tertiary" onClick={() => setOpen(true)} aria-label={`Invoice details for ${project.department ? DEPARTMENT_LABELS[project.department] : 'this service'}`}>
+        Invoice details
+      </Button>
+    );
+  }
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const ok = await run(() =>
+      send('PATCH', `/projects/${project.id}`, {
+        value: form.value.trim() || null,
+        packageDetails: form.packageDetails.trim() || null,
+        duration: form.duration || null,
+        billingCycle: form.billingCycle || null,
+      }),
+    );
+    if (ok) setOpen(false);
+  }
+  return (
+    <form onSubmit={submit} className="mt-2 grid w-full gap-2 rounded-lg border border-border bg-canvas p-3 sm:grid-cols-3" aria-label="Invoice details">
+      <label className="text-[13px] text-muted">
+        Total amount
+        <Input inputMode="decimal" placeholder="e.g. 50000" value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} />
+      </label>
+      <label className="text-[13px] text-muted">
+        Duration
+        <NativeSelect value={form.duration} onChange={(e) => setForm({ ...form, duration: e.target.value })}>
+          <option value="">Not set</option>
+          {DURATIONS.map((d) => (
+            <option key={d} value={d}>
+              {DURATION_LABELS[d]}
+            </option>
+          ))}
+        </NativeSelect>
+      </label>
+      <label className="text-[13px] text-muted">
+        Payment terms
+        <NativeSelect value={form.billingCycle} onChange={(e) => setForm({ ...form, billingCycle: e.target.value })}>
+          <option value="">Not set</option>
+          {PAYMENT_TERMS.map((t) => (
+            <option key={t} value={t}>
+              {PAYMENT_TERMS_LABELS[t]}
+            </option>
+          ))}
+          {form.billingCycle && !(PAYMENT_TERMS as readonly string[]).includes(form.billingCycle) ? <option value={form.billingCycle}>{form.billingCycle}</option> : null}
+        </NativeSelect>
+      </label>
+      <label className="text-[13px] text-muted sm:col-span-3">
+        Package details
+        <Textarea
+          className="min-h-24"
+          placeholder={'Keywords: 100, Backlinks: 200 (per month)\nComplete on-page and off-page optimization\nSEO blogs: 2 per month'}
+          value={form.packageDetails}
+          onChange={(e) => setForm({ ...form, packageDetails: e.target.value })}
+        />
+      </label>
+      <div className="flex gap-2 sm:col-span-3">
+        <Button type="submit" disabled={busy}>
+          Save
+        </Button>
+        <Button type="button" variant="tertiary" onClick={() => { setForm(initial); setOpen(false); }}>
+          Cancel
+        </Button>
+      </div>
+      {error ? <p className="text-[14px] text-error sm:col-span-3">{error}</p> : null}
     </form>
   );
 }

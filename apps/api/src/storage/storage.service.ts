@@ -44,14 +44,15 @@ export class StorageService {
     await writeFile(path, body);
   }
 
-  async download(key: string, fileName: string): Promise<Download> {
+  /** inline: shown in the page (the invoice preview) instead of saved. */
+  async download(key: string, fileName: string, disposition: 'attachment' | 'inline' = 'attachment'): Promise<Download> {
     if (this.s3) {
       const url = await getSignedUrl(
         this.s3,
         new GetObjectCommand({
           Bucket: this.env.S3_BUCKET,
           Key: key,
-          ResponseContentDisposition: `attachment; filename="${fileName.replace(/["\\]/g, '_')}"`,
+          ResponseContentDisposition: `${disposition}; filename="${fileName.replace(/["\\]/g, '_')}"`,
         }),
         { expiresIn: 300 },
       );

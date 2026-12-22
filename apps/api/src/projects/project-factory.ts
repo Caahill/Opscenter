@@ -29,6 +29,8 @@ export interface NewProject {
   cycleDay?: number | null;
   value?: string | null;
   billingCycle?: string | null;
+  packageDetails?: string | null;
+  duration?: string | null;
   parentProjectId?: string | null;
 }
 
@@ -73,6 +75,8 @@ export async function createProject(tx: Tx, actorId: string, input: NewProject) 
       teamId,
       value: input.value ?? null,
       billingCycle: input.billingCycle ?? null,
+      packageDetails: input.packageDetails ?? null,
+      duration: input.duration ?? null,
       parentProjectId: input.parentProjectId ?? null,
     },
   });
