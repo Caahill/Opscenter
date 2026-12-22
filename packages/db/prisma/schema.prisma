@@ -145,6 +145,92 @@ model NdaRequest {
   @@index([status])
 }
 
+/// Quotations (22 Dec 2026, PRD 4.6). One-time (a website) or per month (an SEO retainer).
+enum QuoteUnit {
+  ONE_TIME
+  MONTHLY
+}
+
+enum QuoteStatus {
+  DRAFT
+  SENT
+  REPLIED
+  WON
+  LOST
+  CANCELLED
+}
+
+/// Admin's price list for quotations: a starting price and usual timeline per service and type.
+model QuotePrice {
+  id          String    @id @default(cuid())
+  group       String // "SEO", "Web development"
+  name        String // "SEO + AEO + GEO", "Basic website (with CMS)"
+  description String?
+  unit        QuoteUnit @default(ONE_TIME)
+  /// Starting price; null until Admin fills it in. Shown to people who make quotations.
+  price       Decimal?
+  currency    String    @default("INR")
+  /// [{ phase, weeks }]
+  timeline    Json      @default("[]")
+  active      Boolean   @default(true)
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Quotation {
+  id              String          @id @default(cuid())
+  /// Printed as Q-0001.
+  number          Int             @unique @default(autoincrement())
+  clientId        String
+  client          Client          @relation(fields: [clientId], references: [id])
+  /// The contact it is emailed to (by contact id, never a raw address).
+  contactId       String?
+  contact         Contact?        @relation(fields: [contactId], references: [id])
+  status          QuoteStatus     @default(DRAFT)
+  currency        String
+  /// Masked before storage (maskBody), like billing descriptions.
+  notes           String?
+  validUntil      DateTime        @db.Date
+  /// 18 for GST in India, null for none.
+  gstPercent      Decimal?
+  subtotal        Decimal
+  tax             Decimal
+  total           Decimal
+  createdById     String
+  sentAt          DateTime?
+  sentById        String?
+  communicationId String?
+  /// First email from the client after it was sent.
+  repliedAt       DateTime?
+  lastReminderAt  DateTime?
+  /// Won, lost or cancelled.
+  closedAt        DateTime?
+  lostReason      String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  items           QuotationItem[]
+
+  @@index([clientId])
+  @@index([status])
+}
+
+model QuotationItem {
+  id          String    @id @default(cuid())
+  quotationId String
+  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  sortOrder   Int
+  /// Price list row it started from, if any (not a foreign key: price rows can change later).
+  priceId     String?
+  name        String
+  description String?
+  unit        QuoteUnit
+  price       Decimal
+  timeline    Json      @default("[]")
+
+  @@index([quotationId])
+}
+
 /// Proforma (before payment) or Tax invoice; Accounts picks one when uploading.
 enum InvoiceType {
   PROFORMA
@@ -166,6 +252,8 @@ enum ClientStatus {
   ACTIVE
   PAUSED
   CHURNED
+  /// Not a client yet: a quotation was or will be sent (22 Dec 2026). Winning it makes the client Active.
+  LEAD
 }
 
 enum StopReason {
@@ -263,6 +351,7 @@ model Client {
   createdAt           DateTime               @default(now())
   billingRequests     BillingRequest[]
   ndaRequests         NdaRequest[]
+  quotations          Quotation[]
   rankingChecks       RankingCheck[]
   rankingSettings     RankingClientSetting[]
   rankingRuns         RankingRun[]
@@ -280,6 +369,7 @@ model Contact {
   clientId    String
   client      Client       @relation(fields: [clientId], references: [id])
   ndaRequests NdaRequest[]
+  quotations  Quotation[]
   role        String // DECISION_MAKER, MARKETING, BILLING, TECHNICAL
   label       String // safe display label, e.g. "Marketing contact"
   nameEnc     Bytes

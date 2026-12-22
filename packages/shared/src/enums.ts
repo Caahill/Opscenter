@@ -73,10 +73,11 @@ export type BillingReason = (typeof BILLING_REASONS)[number];
 export const BILLING_STATUSES = values('REQUESTED', 'AWAITING_APPROVAL', 'APPROVED', 'INVOICED', 'PAID', 'CANCELLED');
 export type BillingStatus = (typeof BILLING_STATUSES)[number];
 
-export const CLIENT_STATUSES = values('ACTIVE', 'PAUSED', 'CHURNED');
+// LEAD: not a client yet; a quotation was or will be sent (22 Dec 2026). Won makes it Active.
+export const CLIENT_STATUSES = values('ACTIVE', 'PAUSED', 'CHURNED', 'LEAD');
 export type ClientStatus = (typeof CLIENT_STATUSES)[number];
 /** What staff see: Paused reads as On hold, Churned as Inactive. Deactivating never deletes data. */
-export const CLIENT_STATUS_LABELS: Record<ClientStatus, string> = { ACTIVE: 'Active', PAUSED: 'On hold', CHURNED: 'Inactive' };
+export const CLIENT_STATUS_LABELS: Record<ClientStatus, string> = { ACTIVE: 'Active', PAUSED: 'On hold', CHURNED: 'Inactive', LEAD: 'Lead' };
 
 export const STOP_REASONS = values(
   'CLIENT_PAUSED',
@@ -153,11 +154,12 @@ export const CONTACT_ROLE_LABELS: Record<ContactRole, string> = {
  * Access Admin can give one person on top of their roles (Content Tracker, PRD 1.5). Each is an action
  * in packages/policy actions.ts; holding it grants that action with scope ALL.
  */
-export const EXTRA_ACCESS = ['content.tracker', 'social.tracker', 'mis.read', 'nda.make'] as const;
+export const EXTRA_ACCESS = ['content.tracker', 'social.tracker', 'mis.read', 'nda.make', 'quote.followup'] as const;
 export type ExtraAccess = (typeof EXTRA_ACCESS)[number];
 export const EXTRA_ACCESS_LABELS: Record<ExtraAccess, string> = {
   'content.tracker': 'Content Tracker',
   'social.tracker': 'Social Media Tracker',
   'mis.read': 'Whole MIS (every team)',
   'nda.make': 'Makes NDAs',
+  'quote.followup': 'Gets quotation reminders',
 };

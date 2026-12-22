@@ -89,13 +89,20 @@ export const ACTIONS = [
   'nda.read',
   'nda.request',
   'nda.make',
+  // Quotations (PRD 4.6, 22 Dec 2026): Admin, PMs on their own clients and the Pre-Sales team make and
+  // send them. quote.prices edits the price list (Admin only). quote.followup is the 3-day no-reply
+  // reminder, given by Admin as Extra access ("Gets quotation reminders"); it also lists every quotation.
+  'quote.read',
+  'quote.create',
+  'quote.prices',
+  'quote.followup',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
 type Grants = Partial<Record<Action, Scope>>;
 
 /** Actions an extra access also grants, so the person can see what they work on. */
-const EXTRA_IMPLIES: Partial<Record<string, Action[]>> = { 'nda.make': ['nda.read'] };
+const EXTRA_IMPLIES: Partial<Record<string, Action[]>> = { 'nda.make': ['nda.read'], 'quote.followup': ['quote.read'] };
 
 /** PRD access matrix, translated into action -> scope per role. */
 export const ROLE_GRANTS: Record<Role, Grants> = {
@@ -137,6 +144,9 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'billing.create': 'OWN_CLIENTS',
     'billing.update': 'OWN_CLIENTS',
     'renewal.read': 'OWN_CLIENTS',
+    // Quotations for their own clients and leads (PRD 4.6).
+    'quote.read': 'OWN_CLIENTS',
+    'quote.create': 'OWN_CLIENTS',
     // Social Media Tracker (PRD 1.5): their own clients' posts, to chase client approvals.
     'social.tracker': 'OWN_CLIENTS',
     // Dashboards (PRD 6.2): one per role, each built from that role's own scope.
@@ -188,6 +198,9 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     // Pre-Sales (the sales team) asks Accounts for invoices and approves them (PRD 4.4).
     'billing.read': 'SALES_TEAM',
     'billing.create': 'SALES_TEAM',
+    // The Pre-Sales team makes quotations for leads and clients (PRD 4.6).
+    'quote.read': 'SALES_TEAM',
+    'quote.create': 'SALES_TEAM',
   },
   TEAM_MEMBER: {
     'user.read': 'ALL',
@@ -220,6 +233,9 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'social.tracker': 'SOCIAL_TEAM',
     'billing.read': 'SALES_TEAM',
     'billing.create': 'SALES_TEAM',
+    // The Pre-Sales team makes quotations for leads and clients (PRD 4.6).
+    'quote.read': 'SALES_TEAM',
+    'quote.create': 'SALES_TEAM',
   },
   ACCOUNTS: {
     'user.read': 'ALL',

@@ -1,7 +1,7 @@
 // Shared inbox plumbing: loading and presenting messages within the viewer's scope (MessagesQueries)
 // and storing new ones with their follow-up jobs (IngestService).
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '@opshub/db';
+import { markQuoteReplies, type Prisma } from '@opshub/db';
 import { scopesFor, type Presentable, type Scope } from '@opshub/policy';
 import { DirectoryService } from '../common/directory.service';
 import type { AuthedViewer } from '../common/request';
@@ -152,6 +152,8 @@ export class IngestService {
     }
     // Live updates and the PM's alert for messages arriving now (not imported history).
     if (result.created && input.direction === 'INBOUND' && !input.importId) await this.jobs.enqueue('inbox.announce', { id: result.id }, `announce:${result.id}`);
+    // A reply from a client with a sent quotation marks it replied (PRD 4.6).
+    if (result.created && result.clientId && input.direction === 'INBOUND') await markQuoteReplies(this.prisma, result.clientId);
     return result;
   }
 
@@ -193,6 +195,7 @@ export class IngestService {
     const ids = await relink(this.prisma, where, link);
     const inbound = await this.prisma.communication.findMany({ where: { id: { in: ids }, direction: 'INBOUND' }, select: { id: true } });
     for (const r of inbound) await this.jobs.enqueue('triage.classify', { id: r.id }, `triage:${r.id}`);
+    if (inbound.length) await markQuoteReplies(this.prisma, link.clientId);
     return ids;
   }
 }

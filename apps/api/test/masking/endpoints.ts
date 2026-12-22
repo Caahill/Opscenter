@@ -30,6 +30,28 @@ const waThread = async (ctx: TestContext) =>
 const demoBilling = async (ctx: TestContext) =>
   (await ctx.prisma.billingRequest.findFirstOrThrow({ where: { client: { companyName: 'Demo Co' }, reason: 'ADDITIONAL_TASK' }, orderBy: { createdAt: 'asc' } })).id;
 
+// A Demo Co quotation by its PM: 38475.50 plus GST 18% (6925.59) is 45401.09 (quotes.api.test covers the flow).
+const demoQuote = async (ctx: TestContext) => {
+  const found = await ctx.prisma.quotation.findFirst({ where: { client: { companyName: 'Demo Co' } } });
+  if (found) return found.id;
+  const client = await ctx.prisma.client.findFirstOrThrow({ where: { companyName: 'Demo Co' } });
+  const pm = await ctx.prisma.user.findFirstOrThrow({ where: { email: 'pm@dev.local' } });
+  const q = await ctx.prisma.quotation.create({
+    data: {
+      clientId: client.id,
+      currency: 'INR',
+      validUntil: new Date('2031-01-31T00:00:00Z'),
+      gstPercent: '18',
+      subtotal: '38475.50',
+      tax: '6925.59',
+      total: '45401.09',
+      createdById: pm.id,
+      items: { create: [{ sortOrder: 0, name: 'SEO + AEO + GEO', unit: 'MONTHLY', price: '38475.50', timeline: [{ phase: 'Audit', weeks: 2 }] }] },
+    },
+  });
+  return q.id;
+};
+
 // A Demo Co NDA request (made here so the crawler has a row; nda.api.test covers the flow).
 const demoNda = async (ctx: TestContext) => {
   const found = await ctx.prisma.ndaRequest.findFirst({ where: { client: { companyName: 'Demo Co' } } });
@@ -211,6 +233,11 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
   { route: '/api/v1/billing-requests/options' },
   { route: '/api/v1/ndas' },
   { route: '/api/v1/ndas/:id', url: async (c) => `/api/v1/ndas/${await demoNda(c)}` },
+  { route: '/api/v1/quote-prices' },
+  { route: '/api/v1/quote-clients' },
+  { route: '/api/v1/quotes', url: async (c) => (await demoQuote(c), '/api/v1/quotes') },
+  { route: '/api/v1/quotes', url: async (c) => `/api/v1/quotes?clientId=${await demoClient(c)}` },
+  { route: '/api/v1/quotes/:id', url: async (c) => `/api/v1/quotes/${await demoQuote(c)}` },
   { route: '/api/v1/renewals' },
   { route: '/api/v1/renewals', url: async () => '/api/v1/renewals?within=365' },
 
@@ -232,6 +259,7 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
 export const MASKING_EXEMPT: Record<string, string> = {
   '/api/v1/billing-requests/:id/invoice': 'invoice PDF download; same row scope as /billing-requests/:id (invoice.api.test)',
   '/api/v1/ndas/:id/file': 'NDA PDF download; same row scope as /ndas/:id (nda.api.test)',
+  '/api/v1/quotes/:id/pdf': 'quotation PDF; only Admin, the client PM and whoever made it (quotes.api.test)',
   '/healthz': 'static status',
   '/api/v1/auth/google': 'redirect to Google',
   '/api/v1/auth/callback': 'redirect after sign-in',

@@ -10,6 +10,8 @@ import { BillingController } from './billing/billing.controller';
 import { BillingService } from './billing/billing.service';
 import { NdaController } from './nda/nda.controller';
 import { NdaService } from './nda/nda.service';
+import { QuotesController } from './quotes/quotes.controller';
+import { QuotesService } from './quotes/quotes.service';
 import { RenewalsService } from './billing/renewals.service';
 import { BoardsController } from './boards/boards.controller';
 import { CapacityController } from './capacity/capacity.controller';
@@ -114,6 +116,7 @@ export class AppModule {
         WebhooksController,
         BillingController,
         NdaController,
+        QuotesController,
         ChatController,
         DashboardsController,
         WorkLogController,
@@ -178,6 +181,7 @@ export class AppModule {
         NudgeService,
         BillingService,
         NdaService,
+        QuotesService,
         RenewalsService,
         RouteCatalog,
         RouteAudit,
