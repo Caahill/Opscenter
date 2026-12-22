@@ -80,7 +80,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ key: st
           {thread.messages.map((m) => (
             <MessageCard key={m.id} m={m} timezone={me.timezone}>
               {can('inbox.triage') && clientId && m.direction === 'INBOUND' && (m.triageState === 'NEW' || m.triageState === 'SUGGESTED') ? (
-                <TriageCard message={m} projects={openProjects} tasksByProject={tasksByProject} users={users.filter((u) => u.active)} />
+                <TriageCard message={m} projects={openProjects} tasksByProject={tasksByProject} users={users.filter((u) => u.active)} aiOff={settings.aiMode === 'off'} />
               ) : null}
             </MessageCard>
           ))}

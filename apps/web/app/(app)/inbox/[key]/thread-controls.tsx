@@ -32,8 +32,20 @@ const PRIMARY: Record<TriageAction, string> = {
   NONE: 'Confirm, no action',
 };
 
-/** PRD 2.4: the suggestion, pre-filled; one click confirms it as is, or after edits. */
-export function TriageCard({ message, projects, tasksByProject, users }: { message: MessageView; projects: ProjectView[]; tasksByProject: Record<string, TaskView[]>; users: UserView[] }) {
+/** PRD 2.4: the suggestion, pre-filled; one click confirms it as is, or after edits. With AI off there is no suggestion and the person chooses. */
+export function TriageCard({
+  message,
+  projects,
+  tasksByProject,
+  users,
+  aiOff = false,
+}: {
+  message: MessageView;
+  projects: ProjectView[];
+  tasksByProject: Record<string, TaskView[]>;
+  users: UserView[];
+  aiOff?: boolean;
+}) {
   const { run, error, busy } = useAction();
   const s = message.triage?.suggestion ?? null;
   const [editing, setEditing] = useState(!s);
@@ -72,14 +84,14 @@ export function TriageCard({ message, projects, tasksByProject, users }: { messa
   return (
     <section className="mt-4 rounded-lg border border-pale-purple bg-pale-purple/40 p-3" aria-label="Triage" data-testid="triage-card">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono text-[12px] uppercase text-accent-pressed">Suggested</span>
+        <span className="font-mono text-[12px] uppercase text-accent-pressed">{s ? 'Suggested' : 'Triage'}</span>
         {s ? (
           <>
             <Chip tone="accent" className="px-2 py-0 text-[11px]">{TRIAGE_CATEGORY_LABELS[s.category]}</Chip>
             <span className="font-mono text-[12px] text-muted">{Math.round(s.confidence * 100)}% sure · {message.triage?.model}</span>
           </>
         ) : (
-          <span className="text-[13px] text-muted">{message.triageState === 'NEW' ? 'Working on a suggestion. Refresh in a moment, or triage it yourself.' : 'No suggestion; choose below.'}</span>
+          <span className="text-[13px] text-muted">{aiOff ? 'Choose what to do with this message.' : message.triageState === 'NEW' ? 'Working on a suggestion. Refresh in a moment, or triage it yourself.' : 'No suggestion; choose below.'}</span>
         )}
       </div>
       {s && !editing ? (

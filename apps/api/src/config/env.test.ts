@@ -138,6 +138,11 @@ describe('KMS_MODE=env', () => {
     expect(loadEnv(production() as NodeJS.ProcessEnv).KMS_MODE).toBe('env');
   });
 
+  it('accepts AI off in production, without an Anthropic key', () => {
+    expect(problems(production({ AI_MODE: 'off', ANTHROPIC_API_KEY: undefined }))).toBe('');
+    expect(problems(production({ AI_MODE: 'live', ANTHROPIC_API_KEY: undefined }))).toContain('ANTHROPIC_API_KEY');
+  });
+
   it('accepts password sign-in in production, without Google sign-in settings', () => {
     expect(problems(production({ AUTH_MODE: 'password', GOOGLE_ALLOWED_DOMAINS: undefined }))).toBe('');
   });

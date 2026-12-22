@@ -10,6 +10,8 @@ Why this is needed: the ClickUp import, real client emails and WhatsApp only wor
 
 Production starts with `WHATSAPP_MODE=off` (decided by Vedika on 21 Dec 2026). While it is off, the Inbox shows WhatsApp as not connected, sending a WhatsApp message says so, and the WhatsApp webhook refuses every call. When Meta approves the business number, do section 4 and switch it to `live`.
 
+Production also starts with `AI_MODE=off` (decided by Vedika on 23 Dec 2026), because there is no Anthropic key yet. Messages arrive as normal and staff triage them by hand; there are no AI suggestions. When there is a key, add `ANTHROPIC_API_KEY` and switch `AI_MODE` to `live`.
+
 ## Decide first (5 minutes)
 
 - [ ] Production web address, for example `ops.syspreedigital.com`. Used below as `<APP>`.
@@ -110,7 +112,7 @@ Ignore `LOCAL_PII_KEY`, `LOCAL_VAULT_KEY` and `STAGING_PASSWORD`; they are for l
 | `WHATSAPP_MODE` | `off` for now; `live` once section 4 is done |
 | `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | from section 4, later (leave unset while off) |
 | `WHATSAPP_TEMPLATES` | later: the approved template names, for example `approval_request:en` |
-| `AI_MODE` | `live` |
+| `AI_MODE` | `off` until there is an Anthropic key, then `live` with `ANTHROPIC_API_KEY` |
 | `ANTHROPIC_API_KEY` | from section 5 |
 | `MAIL_MODE` | `smtp` |
 | `SMTP_URL` | from section 3 |
