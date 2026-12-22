@@ -524,6 +524,7 @@ REST, JSON, versioned under `/api/v1`. OpenAPI generated from NestJS decorators.
 | Area | Endpoints |
 | --- | --- |
 | Auth | `GET /auth/google`, `GET /auth/callback`, `POST /auth/logout`, `GET /me` |
+| Teams | `GET/POST /teams`, `PATCH /teams/:id` (name, department, leader), `DELETE /teams/:id` (Admin; refused while the team has any member, project, task or team chat). Members are set on the user (`PATCH /users/:id` `teamId`). Added 22 Dec 2026. |
 | Clients | `GET/POST /clients`, `GET/PATCH /clients/:id`, `GET /clients/:id/overview` (client 360) |
 | Contacts | `GET/POST /clients/:id/contacts`, `PATCH/DELETE /contacts/:id` |
 | Credentials | `GET/POST /clients/:id/credentials`, `POST /credentials/:id/reveal`, `POST /credentials/:id/grants`, `DELETE /grants/:id` |

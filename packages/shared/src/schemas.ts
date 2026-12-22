@@ -84,6 +84,7 @@ export type CreateTeamInput = z.infer<typeof CreateTeamInput>;
 export const UpdateTeamInput = z
   .object({
     name: z.string().trim().min(1).max(80),
+    department: z.enum(DEPARTMENTS),
     leaderId: id.nullable(),
   })
   .partial()

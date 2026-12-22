@@ -127,6 +127,45 @@ describe('teams', () => {
       .expect(201);
     expect(ok.body).toMatchObject({ name: 'Content', department: 'SEO', memberCount: 0 });
   });
+
+  it('renames a team and changes its department, with an audit row', async () => {
+    const made = await ctx.http().post('/api/v1/teams').set('Cookie', admin).send({ name: 'Rename me', department: 'SEO' }).expect(201);
+    const res = await ctx
+      .http()
+      .patch(`/api/v1/teams/${made.body.id}`)
+      .set('Cookie', admin)
+      .send({ name: 'Paid Ads', department: 'GOOGLE_ADS' })
+      .expect(200);
+    expect(res.body).toMatchObject({ id: made.body.id, name: 'Paid Ads', department: 'GOOGLE_ADS' });
+    const audit = await ctx.prisma.auditLog.findFirstOrThrow({ where: { action: 'TEAM_CHANGED', entityId: made.body.id } });
+    expect(audit.meta).toEqual({ fields: ['name', 'department'] });
+    await ctx.http().patch('/api/v1/teams/not-a-team').set('Cookie', admin).send({ name: 'X' }).expect(404);
+  });
+
+  it('adds and removes members through the user, and deletes only an empty team', async () => {
+    const made = await ctx.http().post('/api/v1/teams').set('Cookie', admin).send({ name: 'Short lived', department: 'CONTENT' }).expect(201);
+    const memberId = await ctx.userId(AS.TEAM_MEMBER);
+    const before = (await ctx.prisma.user.findUniqueOrThrow({ where: { id: memberId } })).teamId;
+
+    await ctx.http().patch(`/api/v1/users/${memberId}`).set('Cookie', admin).send({ teamId: made.body.id }).expect(200);
+    const list = await ctx.http().get('/api/v1/teams').set('Cookie', admin).expect(200);
+    expect(list.body.find((t: { id: string }) => t.id === made.body.id).memberCount).toBe(1);
+
+    const refused = await ctx.http().delete(`/api/v1/teams/${made.body.id}`).set('Cookie', admin).expect(422);
+    expect(refused.body.error.code).toBe('INVALID_STATE');
+
+    await ctx.http().patch(`/api/v1/users/${memberId}`).set('Cookie', admin).send({ teamId: before }).expect(200);
+    const gone = await ctx.http().delete(`/api/v1/teams/${made.body.id}`).set('Cookie', admin).expect(200);
+    expect(gone.body).toEqual({ ok: true });
+    expect(await ctx.prisma.team.findUnique({ where: { id: made.body.id } })).toBeNull();
+    expect(await ctx.prisma.auditLog.count({ where: { action: 'TEAM_DELETED', entityId: made.body.id } })).toBe(1);
+  });
+
+  it('will not delete a team that has projects', async () => {
+    const seo = await ctx.prisma.team.findFirstOrThrow({ where: { name: 'SEO', department: 'SEO' } });
+    const res = await ctx.http().delete(`/api/v1/teams/${seo.id}`).set('Cookie', admin).expect(422);
+    expect(res.body.error.code).toBe('INVALID_STATE');
+  });
 });
 
 describe('audit log', () => {

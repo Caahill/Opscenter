@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Injectable, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Injectable, Param, Patch, Post } from '@nestjs/common';
 import type { Team } from '@opshub/db';
 import { present } from '@opshub/policy';
 import {
@@ -7,15 +7,20 @@ import {
   type CreateTeamInput as CreateTeam,
   type UpdateTeamInput as UpdateTeam,
 } from '@opshub/shared';
-import { Requires } from '../auth/access.decorators';
+import { AuditService } from '../audit/audit.service';
+import { CurrentViewer, Requires } from '../auth/access.decorators';
+import type { AuthedViewer } from '../common/request';
 import { Errors } from '../common/errors';
 import { ZodPipe } from '../common/zod.pipe';
-import { TeamDto } from '../policy/dtos';
+import { AckDto, TeamDto } from '../policy/dtos';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class TeamsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   list() {
     return this.prisma.team.findMany({
@@ -32,12 +37,34 @@ export class TeamsService {
     return { ...team, _count: { members: 0 } };
   }
 
-  async update(id: string, input: UpdateTeam) {
+  async update(actorId: string, id: string, input: UpdateTeam) {
+    if (!(await this.prisma.team.findUnique({ where: { id } }))) throw Errors.notFound('Team');
     if (input.leaderId) await this.assertLeader(input.leaderId);
-    await this.prisma.team.update({ where: { id }, data: { name: input.name, leaderId: input.leaderId } });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.team.update({ where: { id }, data: { name: input.name, department: input.department, leaderId: input.leaderId } });
+      await this.audit.record(actorId, 'TEAM_CHANGED', 'Team', id, { fields: Object.keys(input) }, tx);
+    });
     return this.prisma.team.findUniqueOrThrow({
       where: { id },
       include: { _count: { select: { members: { where: { active: true } } } } },
+    });
+  }
+
+  /** Only an unused team can go, so no person, project, task or chat is left pointing at nothing. */
+  async remove(actorId: string, id: string) {
+    const team = await this.prisma.team.findUnique({ where: { id } });
+    if (!team) throw Errors.notFound('Team');
+    const [people, projects, tasks, chats] = await Promise.all([
+      this.prisma.user.count({ where: { teamId: id } }),
+      this.prisma.project.count({ where: { teamId: id } }),
+      this.prisma.task.count({ where: { teamId: id } }),
+      this.prisma.chatChannel.count({ where: { teamId: id } }),
+    ]);
+    if (people) throw Errors.invalidState(`Move its ${people === 1 ? 'member' : `${people} members`} to another team first (inactive people count too).`);
+    if (projects || tasks || chats) throw Errors.invalidState('This team has projects, tasks or a team chat. Rename it instead.');
+    await this.prisma.$transaction(async (tx) => {
+      await tx.team.delete({ where: { id } });
+      await this.audit.record(actorId, 'TEAM_DELETED', 'Team', id, {}, tx);
     });
   }
 
@@ -75,7 +102,14 @@ export class TeamsController {
 
   @Patch(':id')
   @Requires('team.manage', 'ALL')
-  async update(@Param('id') id: string, @Body(new ZodPipe(UpdateTeamInput)) body: UpdateTeam) {
-    return present(TeamDto, toTeamData(await this.teams.update(id, body)));
+  async update(@CurrentViewer() v: AuthedViewer, @Param('id') id: string, @Body(new ZodPipe(UpdateTeamInput)) body: UpdateTeam) {
+    return present(TeamDto, toTeamData(await this.teams.update(v.userId, id, body)));
+  }
+
+  @Delete(':id')
+  @Requires('team.manage', 'ALL')
+  async remove(@CurrentViewer() v: AuthedViewer, @Param('id') id: string) {
+    await this.teams.remove(v.userId, id);
+    return present(AckDto, { ok: true });
   }
 }

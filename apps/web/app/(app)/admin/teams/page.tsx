@@ -12,8 +12,8 @@ export default async function TeamsPage() {
 
   return (
     <>
-      <PageHeader title="Teams" description="One team per department to start. The leader gets the weekly planner and leave alerts for the team." />
-      <TeamsAdmin teams={teams} leaders={leaders} />
+      <PageHeader title="Teams" description="Rename a team, change its department, pick its leader and add or remove members. The leader gets the weekly planner and leave alerts for the team." />
+      <TeamsAdmin teams={teams} users={users} leaders={leaders} />
     </>
   );
 }

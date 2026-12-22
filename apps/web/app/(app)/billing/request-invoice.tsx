@@ -59,6 +59,7 @@ export function RequestInvoice({ options }: { options: BillingOptionsView }) {
                 setProjectId(c?.projects.length === 1 ? c.projects[0]!.id : '');
               }}
               placeholder="Choose a client"
+              emptyText={options.clients.length ? 'No matches' : 'No clients with a project yet. A client shows here once it has a project.'}
             />
           </div>
           <div className="grid gap-1">
