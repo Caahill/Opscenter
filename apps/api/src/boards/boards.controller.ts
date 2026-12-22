@@ -23,7 +23,7 @@ export class BoardsController {
   ) {}
 
   @Get(':department')
-  @Requires('project.read')
+  @Requires('board.read')
   async board(
     @CurrentViewer() v: AuthedViewer,
     @GrantedScopes() s: Scope[],

@@ -27,7 +27,9 @@ export type AuditAction =
   | 'HOLIDAY_CHANGED'
   | 'MAILBOX_CONNECTED'
   | 'MAILBOX_DISCONNECTED'
-  | 'WHATSAPP_IMPORT';
+  | 'WHATSAPP_IMPORT'
+  | 'TEAM_CHANGED'
+  | 'TEAM_DELETED';
 
 type Tx = Pick<PrismaService, 'auditLog'>;
 

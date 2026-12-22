@@ -12,13 +12,15 @@ const PMS: Who[] = ['ADMIN', 'PM_OWN', 'PM_OTHER'];
 const DELIVERY: Who[] = ['ADMIN', 'PM_OWN', 'PM_OTHER', 'TEAM_LEADER', 'TEAM_MEMBER'];
 
 interface RouteCase {
-  method: 'get' | 'post' | 'patch' | 'put';
+  method: 'get' | 'post' | 'patch' | 'put' | 'delete';
   path: string | ((ctx: TestContext) => Promise<string>);
   /** Past the guard: 200, 201, or 400 for an empty body. */
   allowed: Who[];
   /** Past the guard but outside the role's row scope: 404. Everyone else: 403. */
   hidden?: Who[];
   body?: object;
+  /** Statuses that mean "past the guard" when 200, 201 and 400 do not fit. */
+  ok?: number[];
 }
 
 const memberPath = async (ctx: TestContext) => `/api/v1/users/${await ctx.userId(AS.TEAM_MEMBER)}`;
@@ -55,6 +57,8 @@ const ROUTES: RouteCase[] = [
   { method: 'get', path: '/api/v1/teams', allowed: EVERYONE },
   { method: 'post', path: '/api/v1/teams', allowed: ADMIN_ONLY, body: {} },
   { method: 'patch', path: teamPath, allowed: ADMIN_ONLY, body: {} },
+  // The SEO team has members, so even Admin is refused (422), never 403.
+  { method: 'delete', path: teamPath, allowed: ADMIN_ONLY, ok: [422] },
   { method: 'get', path: '/api/v1/audit-log', allowed: ADMIN_ONLY },
   { method: 'get', path: '/api/v1/dev/policy-preview', allowed: EVERYONE },
 
@@ -86,7 +90,8 @@ const ROUTES: RouteCase[] = [
   // A valid stop body would stop the demo project; scope for stop is covered in work.api.test.
   { method: 'post', path: async (c) => `/api/v1/projects/${await demoSeo(c)}/stop`, allowed: PMS, body: {} },
   { method: 'post', path: async (c) => `/api/v1/projects/${await demoSeo(c)}/handoff`, allowed: ['ADMIN', 'PM_OWN'], hidden: ['PM_OTHER'], body: { targets: [{ department: 'SEO' }] } },
-  { method: 'get', path: '/api/v1/boards/SEO', allowed: NOT_HR },
+  // Delivery boards: not Accounts (they read projects only for billing) and not HR (22 Dec 2026).
+  { method: 'get', path: '/api/v1/boards/SEO', allowed: DELIVERY },
 
   // Tasks
   { method: 'get', path: '/api/v1/tasks', allowed: DELIVERY },
@@ -182,7 +187,7 @@ describe.each(ROUTES)('$method $path', (route) => {
     const cookie = await ctx.cookieFor(AS[who]);
     const res = await ctx.http()[route.method](path).set('Cookie', cookie).send(route.body);
     if (route.allowed.includes(who)) {
-      expect([200, 201, 400], JSON.stringify(res.body)).toContain(res.status);
+      expect(route.ok ?? [200, 201, 400], JSON.stringify(res.body)).toContain(res.status);
     } else if (route.hidden?.includes(who)) {
       expect(res.status).toBe(404);
       expect(res.body.error.code).toBe('NOT_FOUND');

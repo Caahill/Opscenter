@@ -524,11 +524,12 @@ REST, JSON, versioned under `/api/v1`. OpenAPI generated from NestJS decorators.
 | Area | Endpoints |
 | --- | --- |
 | Auth | `GET /auth/google`, `GET /auth/callback`, `POST /auth/logout`, `GET /me` |
+| Teams | `GET/POST /teams`, `PATCH /teams/:id` (name, department, leader), `DELETE /teams/:id` (Admin; refused while the team has any member, project, task or team chat). Members are set on the user (`PATCH /users/:id` `teamId`). Added 22 Dec 2026. |
 | Clients | `GET/POST /clients`, `GET/PATCH /clients/:id`, `GET /clients/:id/overview` (client 360) |
 | Contacts | `GET/POST /clients/:id/contacts`, `PATCH/DELETE /contacts/:id` |
 | Credentials | `GET/POST /clients/:id/credentials`, `POST /credentials/:id/reveal`, `POST /credentials/:id/grants`, `DELETE /grants/:id` |
 | Projects | `GET/POST /projects`, `GET/PATCH /projects/:id`, `POST /projects/:id/move-stage`, `POST /projects/:id/handoff`, `POST /projects/:id/stop` |
-| Boards | `GET /boards/:department?view=board|list|calendar&filters=` |
+| Boards | `GET /boards/:department?view=board|list|calendar&filters=` (action `board.read`: Admin, PM, Team Leader, Team Member; not Accounts or HR, 22 Dec 2026) |
 | Tasks | `GET/POST /tasks`, `GET/PATCH /tasks/:id`, `POST /tasks/:id/comments`, `POST /tasks/:id/attachments`, `POST /tasks/:id/flag-billable`, `POST /tasks/:id/confirm-billable` |
 | My work | `GET /me/tasks?range=today|week` |
 | Planner | `GET /planner/:teamId?week=2026-W44`, `POST /planner/:teamId/moves` (batch reassign or reschedule) |

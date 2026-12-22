@@ -6,7 +6,6 @@ import {
   PRIORITY_LABELS,
   type BoardView,
   type Department,
-  type MeView,
   type PackageView,
   type TaskView,
   type UserView,
@@ -14,7 +13,8 @@ import {
 import { Button, Chip, NativeSelect, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { api } from '@/lib/api';
+import { api, getMe } from '@/lib/api';
+import { NoAccess } from '@/components/no-access';
 import { AutoFilterForm } from '@/features/filters/auto-filter-form';
 import { BoardColumns } from './board-columns';
 import { BoardCalendar } from './board-calendar';
@@ -38,6 +38,8 @@ export default async function BoardPage({ params, searchParams }: { params: Prom
   const { department } = await params;
   if (!(DEPARTMENTS as readonly string[]).includes(department)) notFound();
   const dept = department as Department;
+  const me = await getMe();
+  if (!me.permissions.includes('board.read')) return <NoAccess title="Boards" />;
   const search = await searchParams;
   const view = search.view === 'list' || search.view === 'calendar' ? search.view : 'board';
 
@@ -45,8 +47,7 @@ export default async function BoardPage({ params, searchParams }: { params: Prom
   for (const f of FILTERS) if (search[f]) filterQs.set(f, search[f]!);
   const { month, from, to } = monthRange(search.month);
 
-  const [me, board, users, packages, calendarTasks] = await Promise.all([
-    api<MeView>('/me'),
+  const [board, users, packages, calendarTasks] = await Promise.all([
     api<BoardView>(`/boards/${dept}?${filterQs}`),
     api<UserView[]>('/users'),
     api<PackageView[]>(`/packages?department=${dept}`),
