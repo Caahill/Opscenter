@@ -8,6 +8,7 @@ import { present, scopesFor, type Presentable, type Scope } from '@opshub/policy
 import type { TriageDecisionInput } from '@opshub/shared';
 import { ActivityService } from '../common/activity.service';
 import { Errors } from '../common/errors';
+import { ENV, type Env } from '../config/env';
 import type { AuthedViewer } from '../common/request';
 import { JobsService } from '../jobs/jobs.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -29,8 +30,12 @@ export class TriageService {
     private readonly activity: ActivityService,
     jobs: JobsService,
     @Inject(CLASSIFIER) private readonly classifier: Classifier,
+    @Inject(ENV) private readonly env: Env,
   ) {
-    jobs.register('triage.classify', async (data) => classifyCommunication(this.prisma, this.classifier, String(data.id)));
+    // AI_MODE=off: no suggestion is made and nothing leaves Ops Hub; the message waits for a person.
+    jobs.register('triage.classify', async (data) =>
+      this.env.AI_MODE === 'off' ? ('skipped' as const) : classifyCommunication(this.prisma, this.classifier, String(data.id)),
+    );
   }
 
   async decide(v: AuthedViewer, scopes: Scope[], id: string, input: TriageDecisionInput) {

@@ -69,7 +69,7 @@ export function sanitize(out: TriageOutput, input: TriageInput): TriageOutput {
 }
 
 export interface Classifier {
-  readonly mode: 'live' | 'fake';
+  readonly mode: 'live' | 'fake' | 'off';
   classify(input: TriageInput): Promise<TriageResult>;
 }
 

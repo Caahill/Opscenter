@@ -9,6 +9,7 @@ import {
   LiveGmailClient,
   LivePubSubVerifier,
   LiveWhatsAppClient,
+  type Classifier,
   type GoogleOAuthConfig,
 } from '@opshub/integrations';
 import { Errors } from '../common/errors';
@@ -62,8 +63,16 @@ export const INTEGRATION_PROVIDERS: Provider[] = [
   {
     provide: CLASSIFIER,
     inject: [ENV],
-    useFactory: (env: Env) =>
-      env.AI_MODE === 'live' ? new LiveClassifier(env.ANTHROPIC_API_KEY!, { triage: env.AI_TRIAGE_MODEL, fallback: env.AI_FALLBACK_MODEL }) : new FakeClassifier(),
+    useFactory: (env: Env): Classifier =>
+      env.AI_MODE === 'live'
+        ? new LiveClassifier(env.ANTHROPIC_API_KEY!, { triage: env.AI_TRIAGE_MODEL, fallback: env.AI_FALLBACK_MODEL })
+        : env.AI_MODE === 'off'
+          ? {
+              // Never reached: triage.classify skips every message while AI is off.
+              mode: 'off',
+              classify: () => Promise.reject(new Error('AI is off (AI_MODE=off)')),
+            }
+          : new FakeClassifier(),
   },
 ];
 
