@@ -32,7 +32,8 @@ const demoBilling = async (ctx: TestContext) =>
 
 // A Demo Co quotation by its PM: 38475.50 plus GST 18% (6925.59) is 45401.09 (quotes.api.test covers the flow).
 const demoQuote = async (ctx: TestContext) => {
-  const found = await ctx.prisma.quotation.findFirst({ where: { client: { companyName: 'Demo Co' } } });
+  // Matched by its total: the API tests make other Demo Co quotations in the same database in CI.
+  const found = await ctx.prisma.quotation.findFirst({ where: { client: { companyName: 'Demo Co' }, total: '45401.09' } });
   if (found) return found.id;
   const client = await ctx.prisma.client.findFirstOrThrow({ where: { companyName: 'Demo Co' } });
   const pm = await ctx.prisma.user.findFirstOrThrow({ where: { email: 'pm@dev.local' } });
