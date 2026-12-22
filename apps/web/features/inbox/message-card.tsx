@@ -1,10 +1,37 @@
-import { splitQuotedText, TRIAGE_CATEGORY_LABELS, type MessageView } from '@opshub/shared';
+import { emailParts, emailPreview, splitQuotedText, TRIAGE_CATEGORY_LABELS, type MessageView } from '@opshub/shared';
 import { Chip, Masked } from '@opshub/ui';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { formatDateTime } from '@/lib/format';
 
 const list = (v: string[] | string | undefined) => (Array.isArray(v) ? v.join(', ') : v);
+
+/**
+ * Email text as a mail app shows it: long "<https://...>" tracking links become a short link with
+ * the site's name, and "[image: Alt]" shows the alt text. Masked tokens still render as labels.
+ */
+function EmailText({ value }: { value: unknown }) {
+  if (typeof value !== 'string' || !value) return <Masked value={value} multiline />;
+  return (
+    <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+      {emailParts(value).map((p, i) =>
+        p.kind === 'link' ? (
+          <a key={i} href={p.href} target="_blank" rel="noreferrer noopener nofollow" title={p.href} className="text-link underline underline-offset-2">
+            {p.label}
+          </a>
+        ) : p.kind === 'image' ? (
+          p.alt ? (
+            <span key={i} className="rounded bg-surface-alt px-1 text-[13px] text-muted">
+              {p.alt}
+            </span>
+          ) : null
+        ) : p.text ? (
+          <Masked key={i} value={p.text} />
+        ) : null,
+      )}
+    </span>
+  );
+}
 
 /**
  * One message as the API served it: real addresses and the original body for the client's PM and
@@ -16,7 +43,7 @@ export function MessageCard({ m, timezone, collapsed = false, children }: { m: M
   const body = m.body ?? m.snippet;
   const { main, quoted } = typeof body === 'string' ? splitQuotedText(body) : { main: body, quoted: null };
   // The folded row previews only what this email says, not the history it quotes.
-  const preview = typeof main === 'string' ? main.replace(/\s+/g, ' ').trim() : m.snippet;
+  const preview = typeof main === 'string' ? emailPreview(main) : m.snippet;
   return (
     <details
       open={!collapsed}
@@ -57,7 +84,7 @@ export function MessageCard({ m, timezone, collapsed = false, children }: { m: M
       <div className="px-4 pb-4">
         {m.subject ? <p className="mt-2 font-semibold">{m.subject}</p> : null}
         <div className="mt-2 text-[15px] leading-relaxed" data-testid="message-body">
-          <Masked value={main} multiline />
+          <EmailText value={main} />
         </div>
         {quoted ? (
           <details className="mt-2">
@@ -66,7 +93,7 @@ export function MessageCard({ m, timezone, collapsed = false, children }: { m: M
               <span className="sr-only">Show quoted text</span>
             </summary>
             <div className="mt-2 border-l-2 border-border pl-3 text-[14px] leading-relaxed text-muted">
-              <Masked value={quoted} multiline />
+              <EmailText value={quoted} />
             </div>
           </details>
         ) : null}

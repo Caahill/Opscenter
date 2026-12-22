@@ -1,4 +1,4 @@
-import type { ThreadSummaryView } from '@opshub/shared';
+import { emailPreview, type ThreadSummaryView } from '@opshub/shared';
 import { Chip, Masked } from '@opshub/ui';
 import Link from 'next/link';
 import { formatDateTime } from '@/lib/format';
@@ -22,7 +22,7 @@ export function ThreadRow({ t, timezone }: { t: ThreadSummaryView; timezone: str
             {t.subject ? <Masked value={t.subject} /> : <span className="text-muted">{t.channel === 'WHATSAPP' ? 'WhatsApp chat' : '(no subject)'}</span>}
             {t.messageCount > 1 ? <span className="ml-1 font-mono text-[12px] text-muted">({t.messageCount})</span> : null}
           </p>
-          <p className="truncate text-[13px] text-muted">{t.snippet}</p>
+          <p className="truncate text-[13px] text-muted">{emailPreview(t.snippet)}</p>
           <div className="mt-1 flex flex-wrap gap-1">
             <Chip tone="muted" className="px-2 py-0 text-[11px]">
               {t.channel === 'WHATSAPP' ? 'WhatsApp' : 'Email'}
