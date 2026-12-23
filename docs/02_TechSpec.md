@@ -638,6 +638,7 @@ As built (Phase 1D):
 - Clients live in `packages/integrations/src/gmail`. The live one calls the Gmail REST API through `google-auth-library` with each mailbox's refresh token. The fake keeps mailboxes in memory, and the inbox simulator delivers into it.
 - The Pub/Sub push is checked for its OIDC token (audience `GMAIL_PUBSUB_AUDIENCE`, default the webhook URL, and the service account `GMAIL_PUBSUB_SERVICE_ACCOUNT`) before anything else.
 - Linking order is contact hash, then domain, then a linked message in the same thread. Webmail domains never link by domain.
+- A message Gmail lists but no longer has (deleted mail, drafts) is skipped, so it cannot stop the sync or the history import. When the stored `historyId` is too old for Gmail, the sync searches all mail since `lastSyncAt`, every page.
 - Mail where every party is SySpree (allowed domains and connected mailboxes) is not stored.
 - Outbound mail carries `In-Reply-To` and the Gmail `threadId`, so replies thread on both sides.
 

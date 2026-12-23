@@ -20,6 +20,16 @@ import { GMAIL, googleOAuth } from './providers';
 const domainOf = (a: string) => a.split('@')[1]?.toLowerCase() ?? '';
 const DAY_MS = 86_400_000;
 
+/** Null when Gmail no longer has it: drafts and deleted mail stay in the history list after they are gone. */
+const orGone = async <T>(p: Promise<T>): Promise<T | null> => {
+  try {
+    return await p;
+  } catch (err) {
+    if (err instanceof GmailApiError && err.status === 404) return null;
+    throw err;
+  }
+};
+
 @Injectable()
 export class GmailService {
   private readonly log = new Logger('Gmail');
@@ -179,8 +189,15 @@ export class GmailService {
       if (page.expired) {
         // History older than Gmail keeps: catch up with a search since the last sync.
         const since = Math.floor((mb.lastSyncAt ?? new Date(Date.now() - 7 * DAY_MS)).getTime() / 1000);
-        ids = (await this.client.list(creds, `after:${since}`)).ids;
+        // The new history id is read first, so mail that arrives during the search is picked up next time.
         historyId = (await this.client.profile(creds)).historyId;
+        ids = [];
+        let pageToken: string | null = null;
+        do {
+          const found: { ids: string[]; nextPageToken: string | null } = await this.client.list(creds, `after:${since}`, pageToken);
+          ids.push(...found.ids);
+          pageToken = found.nextPageToken;
+        } while (pageToken);
       }
       let stored = 0;
       for (const id of ids) if (await this.ingestOne(mb, creds, id)) stored++;
@@ -215,10 +232,11 @@ export class GmailService {
     return new Set([...this.env.GOOGLE_ALLOWED_DOMAINS, ...boxes.map((b) => domainOf(b.address))]);
   }
 
-  /** Stores one Gmail message unless it is a draft, spam or purely internal mail. */
+  /** Stores one Gmail message unless it is gone, a draft, spam or purely internal mail. */
   private async ingestOne(mb: Mailbox, creds: MailboxCredentials, id: string): Promise<boolean> {
     if (await this.prisma.communication.findUnique({ where: { externalId: id }, select: { id: true } })) return false;
-    const msg: ParsedEmail = await this.client.get(creds, id);
+    const msg: ParsedEmail | null = await orGone(this.client.get(creds, id));
+    if (!msg) return false; // one deleted message must not stop the rest of the mailbox
     if (msg.labelIds.some((l) => l === 'DRAFT' || l === 'SPAM' || l === 'TRASH')) return false;
     const from = msg.from?.address ?? '';
     const internal = await this.internalDomains();
@@ -228,7 +246,7 @@ export class GmailService {
     const attachments = [];
     for (const a of msg.attachments) {
       if (a.size > this.env.MAX_UPLOAD_MB * 1024 * 1024) continue;
-      const data = a.data ?? (a.attachmentId ? await this.client.attachment(creds, id, a.attachmentId) : null);
+      const data = a.data ?? (a.attachmentId ? await orGone(this.client.attachment(creds, id, a.attachmentId)) : null);
       if (data) attachments.push({ fileName: a.fileName, contentType: a.contentType, data });
     }
     const r = await this.ingest.ingest({

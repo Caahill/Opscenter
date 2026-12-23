@@ -7,12 +7,13 @@ import {
   FAKE_PUBSUB_TOKEN,
   FakeGmailClient,
   FakeWhatsAppClient,
+  GmailApiError,
   mimeToGmailPayload,
   parseGmailMessage,
   signWhatsAppPayload,
   whatsAppWebhookBody,
 } from '@opshub/integrations';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GMAIL, WHATSAPP } from '../src/inbox/providers';
 import { JobsService } from '../src/jobs/jobs.service';
 import { DEMO_MAILBOX } from '../src/seed/inbox-demo';
@@ -90,6 +91,46 @@ describe('Gmail push and sync (TechSpec 7.1)', () => {
     expect(await deliver('someone.new@demo.example.com', `Domain ${RUN}`, 'Hello')).toMatchObject({ clientId: demoId, linkMethod: 'DOMAIN', contactId: null });
     expect(await deliver(`ravi.${RUN}@gmail.com`, `Webmail ${RUN}`, 'Hello')).toMatchObject({ clientId: null, triageState: 'UNMATCHED' });
     expect(await deliver('colleague@syspree.example', `Internal ${RUN}`, 'Lunch?')).toBeNull();
+  });
+
+  const message = (subject: string) => ({ from: { name: null, address: 'priya@demo.example.com' }, to: [{ name: null, address: DEMO_MAILBOX.address }], subject, text: 'Hello' });
+  const box = () => ctx.prisma.mailbox.findUniqueOrThrow({ where: { address: DEMO_MAILBOX.address } });
+
+  it('a message deleted in Gmail does not stop the sync or the history import', async () => {
+    const gone = gmail.deliver(DEMO_MAILBOX.address, message(`Deleted ${RUN}`));
+    gmail.remove(DEMO_MAILBOX.address, gone.id);
+    const before = await box();
+    expect(await deliver('priya@demo.example.com', `After deleted ${RUN}`, 'Hello')).toMatchObject({ clientId: demoId });
+    const after = await box();
+    expect(after.syncError).toBeNull();
+    expect(Number(after.historyId)).toBeGreaterThan(Number(before.historyId));
+
+    const kept = gmail.deliver(DEMO_MAILBOX.address, message(`History ${RUN}`));
+    const list = vi.spyOn(gmail, 'list').mockResolvedValueOnce({ ids: [gone.id, kept.id], nextPageToken: null });
+    await ctx.prisma.mailbox.update({ where: { id: after.id }, data: { backfillDoneAt: null, backfillPageToken: null } });
+    expect(await ctx.app.get(JobsService).run('gmail.backfill', { mailboxId: after.id })).toEqual({ stored: 1, done: true });
+    list.mockRestore();
+  });
+
+  it('other Gmail errors still fail the sync, so it is tried again and nothing is lost', async () => {
+    const before = await box();
+    const failing = vi.spyOn(gmail, 'get').mockRejectedValueOnce(new GmailApiError(500, 'REQUEST_FAILED'));
+    gmail.deliver(DEMO_MAILBOX.address, message(`Retry ${RUN}`));
+    const jobs = ctx.app.get(JobsService);
+    await expect(jobs.run('gmail.sync', { mailboxId: before.id })).rejects.toThrow('REQUEST_FAILED');
+    expect(await box()).toMatchObject({ syncError: 'REQUEST_FAILED', historyId: before.historyId });
+    failing.mockRestore();
+    expect(await jobs.run('gmail.sync', { mailboxId: before.id })).toEqual({ stored: 1 });
+    expect((await box()).syncError).toBeNull();
+  });
+
+  it('after a long gap it catches up on every page, not only the first', async () => {
+    const [a, b] = [gmail.deliver(DEMO_MAILBOX.address, message(`Gap one ${RUN}`)), gmail.deliver(DEMO_MAILBOX.address, message(`Gap two ${RUN}`))];
+    const history = vi.spyOn(gmail, 'history').mockResolvedValueOnce({ messageIds: [], historyId: '1', expired: true });
+    const list = vi.spyOn(gmail, 'list').mockResolvedValueOnce({ ids: [a.id], nextPageToken: 'next' }).mockResolvedValueOnce({ ids: [b.id], nextPageToken: null });
+    expect(await ctx.app.get(JobsService).run('gmail.sync', { mailboxId: (await box()).id })).toEqual({ stored: 2 });
+    history.mockRestore();
+    list.mockRestore();
   });
 
   it("keeps unmatched mail in a PM's own mailbox private to that PM", async () => {
