@@ -22,7 +22,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Icon } from '@/components/icons';
 import { dayMonth, monthName, shiftMonth } from '@/features/content/content-parts';
-import { send, useAction } from '@/lib/client';
+import { send, upload, useAction } from '@/lib/client';
 import { SocialForm } from './social-form';
 
 type Tab = 'all' | 'work' | 'reports';
@@ -87,7 +87,74 @@ export function BackDialog({ post, onClose }: { post: SocialPostView | null; onC
   );
 }
 
-export function PostCard({ p, month, today, onEdit, onBack }: { p: SocialPostView; month: string; today: string; onEdit: () => void; onBack: () => void }) {
+const fileSize = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`);
+
+/** Files shared on the post between the designer and the reviewer (23 Dec 2026). */
+function PostFiles({ p, meId }: { p: SocialPostView; meId: string }) {
+  const { run, busy, error } = useAction();
+  return (
+    <div className="grid gap-1" data-testid="social-files">
+      {p.files.map((f) => (
+        <div key={f.id} className="flex items-center gap-1 text-[13px]">
+          <Icon name="paperclip" size={13} />
+          <a href={`/api/v1/social/files/${f.id}`} className="min-w-0 flex-1 truncate text-link" title={`${f.fileName} · ${fileSize(f.size)}${f.uploadedByName ? ` · ${f.uploadedByName}` : ''}`}>
+            {f.fileName}
+          </a>
+          <span className="shrink-0 text-[11px] text-muted">{f.uploadedByName?.split(' ')[0] ?? ''}</span>
+          {f.uploadedById === meId ? (
+            <button
+              type="button"
+              aria-label={`Remove ${f.fileName}`}
+              disabled={busy}
+              className="rounded px-1 text-muted hover:text-error"
+              onClick={() => run(() => send('DELETE', `/social/files/${f.id}`))}
+            >
+              ×
+            </button>
+          ) : null}
+        </div>
+      ))}
+      <label className="inline-flex cursor-pointer items-center gap-1 justify-self-start text-[12px] text-muted hover:text-body">
+        <Icon name="paperclip" size={13} />
+        {busy ? 'Uploading...' : 'Add file'}
+        <input
+          type="file"
+          className="sr-only"
+          disabled={busy}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (file) void run(() => upload(`/social/${p.id}/files`, file));
+          }}
+        />
+      </label>
+      {error ? (
+        <p className="text-[12px] text-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** moves false: no move buttons (the designer's Sent column: the reviewer moves it from there). */
+export function PostCard({
+  p,
+  month,
+  today,
+  meId,
+  moves = true,
+  onEdit,
+  onBack,
+}: {
+  p: SocialPostView;
+  month: string;
+  today: string;
+  meId: string;
+  moves?: boolean;
+  onEdit: () => void;
+  onBack: () => void;
+}) {
   const { run, busy, error } = useAction();
   const rule = SOCIAL_MOVES[p.step];
   const labels = moveLabels(p);
@@ -145,13 +212,19 @@ export function PostCard({ p, month, today, onEdit, onBack }: { p: SocialPostVie
         </a>
       ) : null}
       {p.note ? <p className="whitespace-pre-line text-[13px]">{p.note}</p> : null}
+      {!moves ? (
+        <p className="text-[12px] text-muted" data-testid="social-now">
+          Now: {p.step === 'INTERNAL_REVIEW' ? `with ${p.reviewerName?.split(' ')[0] ?? 'the reviewer'}` : p.step === 'CREATIVE_APPROVAL' ? 'with the client' : p.step === 'APPROVED' ? 'approved by the client' : 'done'}
+        </p>
+      ) : null}
+      <PostFiles p={p} meId={meId} />
       <div className="mt-1 flex flex-wrap gap-1.5">
-        {rule.next ? (
+        {moves && rule.next ? (
           <Button size="sm" disabled={busy} onClick={() => run(() => send('POST', `/social/${p.id}/move`, { to: rule.next }))}>
             {labels.next}
           </Button>
         ) : null}
-        {rule.back ? (
+        {moves && rule.back ? (
           <Button size="sm" variant="tertiary" disabled={busy} onClick={onBack}>
             {labels.back}
           </Button>
@@ -181,7 +254,7 @@ export function PostCard({ p, month, today, onEdit, onBack }: { p: SocialPostVie
   );
 }
 
-function Columns({ steps, posts, month, today, onEdit, onBack }: { steps: SocialStep[]; posts: SocialPostView[]; month: string; today: string; onEdit: (p: SocialPostView) => void; onBack: (p: SocialPostView) => void }) {
+function Columns({ steps, posts, month, today, meId, onEdit, onBack }: { steps: SocialStep[]; posts: SocialPostView[]; month: string; today: string; meId: string; onEdit: (p: SocialPostView) => void; onBack: (p: SocialPostView) => void }) {
   return (
     <div className="flex gap-3 overflow-x-auto pb-4">
       {steps.map((step) => {
@@ -194,7 +267,7 @@ function Columns({ steps, posts, month, today, onEdit, onBack }: { steps: Social
             </header>
             <div className="flex flex-col gap-2">
               {here.map((p) => (
-                <PostCard key={p.id} p={p} month={month} today={today} onEdit={() => onEdit(p)} onBack={() => onBack(p)} />
+                <PostCard key={p.id} p={p} month={month} today={today} meId={meId} onEdit={() => onEdit(p)} onBack={() => onBack(p)} />
               ))}
             </div>
           </section>
@@ -409,6 +482,7 @@ export function SocialTracker({ view, meId, today }: { view: SocialMonthView; me
           posts={posts}
           month={view.month}
           today={today}
+          meId={meId}
           onEdit={setEditing}
           onBack={setBackOf}
         />

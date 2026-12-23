@@ -101,14 +101,11 @@ export const DESIGN_REQUEST_KINDS: readonly SocialKind[] = ['AD_CREATIVE', 'BANN
  * Design Tracker (asked for by Vedika on 23 Dec 2026): the designer's board. New content is a post
  * that reached Design for the first time; Changes is one sent back to Design with a note.
  */
+/** The designer's three columns (Vedika, 23 Dec 2026): approved content in, changes in, sent to the reviewer. */
 export const DESIGN_COLUMNS = [
-  { key: 'COMING', label: 'Coming up' },
-  { key: 'NEW', label: 'New content' },
+  { key: 'NEW', label: 'Content approved' },
   { key: 'CHANGES', label: 'Changes' },
-  { key: 'REVIEW', label: 'With reviewer' },
-  { key: 'CLIENT', label: 'With client' },
-  { key: 'APPROVED', label: 'Approved' },
-  { key: 'DONE', label: 'Sent forward' },
+  { key: 'SENT', label: 'Sent to reviewer' },
 ] as const;
 export type DesignColumn = (typeof DESIGN_COLUMNS)[number]['key'];
 
@@ -119,20 +116,18 @@ export function socialSentBack<M extends { from: SocialStep; to: SocialStep }>(p
   return SOCIAL_MOVES[last.from].back === last.to ? last : null;
 }
 
-export function designColumn(p: { step: SocialStep; history: Array<{ from: SocialStep; to: SocialStep }> }): DesignColumn {
+/** Where a post sits on the designer's board; null while the content is not approved yet (not shown). */
+export function designColumn(p: { step: SocialStep; history: Array<{ from: SocialStep; to: SocialStep }> }): DesignColumn | null {
   switch (p.step) {
     case 'DESIGN':
       return socialSentBack(p) ? 'CHANGES' : 'NEW';
     case 'INTERNAL_REVIEW':
-      return 'REVIEW';
     case 'CREATIVE_APPROVAL':
-      return 'CLIENT';
     case 'APPROVED':
-      return 'APPROVED';
     case 'POSTED':
-      return 'DONE';
+      return 'SENT';
     default:
-      return 'COMING';
+      return null;
   }
 }
 
@@ -192,6 +187,16 @@ export interface SocialMoveView {
   note: string | null;
 }
 
+/** A file shared on a post between the designer and the reviewer. */
+export interface SocialFileView {
+  id: string;
+  fileName: string;
+  size: number;
+  uploadedById: string;
+  uploadedByName: string | null;
+  createdAt: string;
+}
+
 export interface SocialPostView {
   id: string;
   month: string;
@@ -215,6 +220,7 @@ export interface SocialPostView {
   clientRequestAt: string | null;
   /** Every move, newest last. */
   history: SocialMoveView[];
+  files: SocialFileView[];
 }
 
 export interface SocialReportView {

@@ -735,6 +735,8 @@ export const FIELD_POLICY = {
   'social.note': MASKED_TEXT,
   // Steps, times and names; each move's note gets the social.note rule in the service.
   'social.history': PUBLIC,
+  // Files shared between the designer and the reviewer (23 Dec 2026): names can carry client names.
+  'social.files': CLIENT_DIRECTORY,
   // What the client asked for; stored masked, shown like the post note (21 Dec 2026).
   'social.clientRequest': MASKED_TEXT,
   'social.clientRequestAt': PUBLIC,

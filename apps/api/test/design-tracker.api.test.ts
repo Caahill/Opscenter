@@ -131,3 +131,44 @@ describe('design tracker: daily reminders for each other', () => {
     expect((await today(reviewerId)).body).toContain(`Waiting post ${RUN} - with Bee Design since 3 Jun`);
   });
 });
+
+describe('design tracker: files shared on a post', () => {
+  it('lets the designer and the reviewer share files, tells the other one, and keeps them to who can see the post', async () => {
+    const p = await newPost(`Diwali post ${RUN}`);
+    const up = async (who: string, name: string) =>
+      ctx.http().post(`/api/v1/social/${p.id}/files`).set('Cookie', await cookie(who)).attach('file', Buffer.from(`design ${RUN}`), name);
+
+    // The reviewer adds the brief: only the designer hears.
+    const brief = await up(REVIEWER, 'brief.txt');
+    expect(brief.status, JSON.stringify(brief.body)).toBe(201);
+    const withBrief = brief.body as SocialPostView;
+    expect(withBrief.files.map((f) => [f.fileName, f.uploadedByName])).toEqual([['brief.txt', 'Sam Review']]);
+    expect((await handovers(designerId)).at(-1)).toMatchObject({ title: `New file: Demo Co design ${RUN} - Diwali post ${RUN}`, body: 'Sam Review added brief.txt.', link: `/design?month=${MONTH}` });
+
+    // The designer adds the design: the reviewer hears, and both see both files on the month view.
+    expect((await up(DESIGNER, 'diwali-v1.png')).status).toBe(201);
+    expect((await handovers(reviewerId)).at(-1)?.body).toBe('Bee Design added diwali-v1.png.');
+    const view = (await get(DESIGNER, `/api/v1/social?month=${MONTH}`)).body as SocialMonthView;
+    const files = view.posts.find((x) => x.id === p.id)!.files;
+    expect(files.map((f) => f.fileName)).toEqual(['brief.txt', 'diwali-v1.png']);
+
+    // Download: the PM of the client can, a PM of another client cannot even find it.
+    const fileId = files[0]!.id;
+    const dl = await get('PM_OWN', `/api/v1/social/files/${fileId}`);
+    expect(dl.status).toBe(200);
+    expect(String(dl.headers['content-disposition'])).toContain('brief.txt');
+    expect((await get('PM_OTHER', `/api/v1/social/files/${fileId}`)).status).toBe(404);
+    expect((await get('TEAM_MEMBER', `/api/v1/social/files/${fileId}`)).status).toBe(403);
+
+    // No file: 400. Only the one who added a file (or the Social Media team) takes it off.
+    expect((await ctx.http().post(`/api/v1/social/${p.id}/files`).set('Cookie', await cookie(DESIGNER))).status).toBe(400);
+    expect((await ctx.http().delete(`/api/v1/social/files/${fileId}`).set('Cookie', await cookie('PM_OWN'))).status).toBe(403);
+    expect((await ctx.http().delete(`/api/v1/social/files/${fileId}`).set('Cookie', await cookie(REVIEWER))).status).toBe(200);
+    const after = (await get(REVIEWER, `/api/v1/social?month=${MONTH}`)).body as SocialMonthView;
+    expect(after.posts.find((x) => x.id === p.id)!.files.map((f) => f.fileName)).toEqual(['diwali-v1.png']);
+
+    // Deleting the post takes its files with it.
+    expect((await ctx.http().delete(`/api/v1/social/${p.id}`).set('Cookie', await cookie(REVIEWER))).status).toBe(200);
+    expect(await ctx.prisma.socialAttachment.count({ where: { postId: p.id } })).toBe(0);
+  });
+});

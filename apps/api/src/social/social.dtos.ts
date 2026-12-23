@@ -22,6 +22,7 @@ export const SocialPostDto = defineDto('SocialPost', {
   clientRequest: 'social.clientRequest',
   clientRequestAt: 'social.clientRequestAt',
   history: 'social.history',
+  files: 'social.files',
 });
 
 export const SocialReminderDto = defineDto('SocialReminder', {

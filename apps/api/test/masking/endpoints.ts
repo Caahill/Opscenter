@@ -288,6 +288,7 @@ export const MASKING_EXEMPT: Record<string, string> = {
   '/api/v1/team-dashboard/export': 'Excel download; same people and data as /team-dashboard (team-dash.api.test)',
   '/api/v1/attachments/:id': 'file download; access checked per task or project (tasks.api.test)',
   '/api/v1/chat/attachments/:id': 'file download; channel members only (collab.api.test)',
+  '/api/v1/social/files/:fileId': 'file download; scoped to clients the viewer sees (design-tracker.api.test)',
   '/api/v1/inbox/messages/:id/attachments/:index': 'file download; access checked per message (inbox.api.test)',
   '/api/v1/webhooks/whatsapp': "Meta's subscription check; echoes the challenge only",
   '/api/v1/mailboxes/connect': 'redirect to Google consent',

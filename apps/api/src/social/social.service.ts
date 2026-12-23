@@ -2,6 +2,8 @@
 // time (SOCIAL_MOVES). Admin, the Social Media team and people given social.tracker see every client;
 // a PM sees only their own clients, filtered in the query. Design Tracker (23 Dec 2026): each
 // handover between the designer and the reviewer alerts the other one at once.
+import { randomUUID } from 'node:crypto';
+import { extname } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@opshub/db';
 import { maskBody, present, resolveVisibility, type Scope } from '@opshub/policy';
@@ -20,12 +22,15 @@ import { Errors } from '../common/errors';
 import type { AuthedViewer } from '../common/request';
 import { NotifyService } from '../notifications/notify.service';
 import { PrismaService } from '../prisma/prisma.service';
+import type { IncomingFile } from '../projects/projects.service';
+import { StorageService } from '../storage/storage.service';
 import { SocialMonthDto, SocialPostDto, SocialReminderDto } from './social.dtos';
 
 const include = {
   client: { select: { companyName: true } },
   designer: { select: { name: true } },
   reviewer: { select: { name: true } },
+  files: { orderBy: { createdAt: 'asc' } },
 } satisfies Prisma.SocialPostInclude;
 type Row = Prisma.SocialPostGetPayload<{ include: typeof include }>;
 
@@ -69,6 +74,14 @@ function view(r: Row, names: Map<string, string>, noteRule: string): SocialPostV
     history: movesOf(r.history).map(
       (m): SocialMoveView => ({ from: m.from, to: m.to, at: m.at, byName: names.get(m.byId) ?? null, note: note(m.note) }),
     ),
+    files: r.files.map((f) => ({
+      id: f.id,
+      fileName: f.fileName,
+      size: f.size,
+      uploadedById: f.uploadedById,
+      uploadedByName: names.get(f.uploadedById) ?? null,
+      createdAt: f.createdAt.toISOString(),
+    })),
   };
 }
 
@@ -84,6 +97,7 @@ export class SocialService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notify: NotifyService,
+    private readonly storage: StorageService,
   ) {}
 
   /** A client request was logged: the designer, the reviewer and the Social Media Team Leaders hear. */
@@ -139,7 +153,7 @@ export class SocialService {
   }
 
   private async names(rows: Row[]) {
-    const ids = [...new Set(rows.flatMap((r) => movesOf(r.history).map((m) => m.byId)))];
+    const ids = [...new Set(rows.flatMap((r) => [...movesOf(r.history).map((m) => m.byId), ...r.files.map((f) => f.uploadedById)]))];
     const users = ids.length ? await this.prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : [];
     return new Map(users.map((u) => [u.id, u.name]));
   }
@@ -267,6 +281,51 @@ export class SocialService {
     if (done.count === 0) throw Errors.conflict('Someone else moved this post; refresh to see where it is');
     await this.tellMove(v, before, to, move.note);
     return (await this.present(v, [await this.load(v, scopes, id)]))[0];
+  }
+
+  /**
+   * A file for the other one (the design, the brief, a reference): the designer adds it and the
+   * reviewer hears, or the other way round. Anyone else who adds one tells both.
+   */
+  async addFile(v: AuthedViewer, scopes: Scope[], id: string, file: IncomingFile | undefined) {
+    if (!file) throw Errors.validation('file: required');
+    const r = await this.load(v, scopes, id);
+    const key = `social/${r.id}/${randomUUID()}${extname(file.originalname).slice(0, 12)}`;
+    const contentType = file.mimetype || 'application/octet-stream';
+    await this.storage.put(key, file.buffer, contentType);
+    const f = await this.prisma.socialAttachment.create({
+      data: { postId: r.id, storageKey: key, fileName: file.originalname.slice(0, 200), contentType, size: file.size, uploadedById: v.userId },
+    });
+    const to = v.userId === r.designerId ? [r.reviewerId] : v.userId === r.reviewerId ? [r.designerId] : [r.designerId, r.reviewerId];
+    const toDesigner = to.length === 1 && to[0] === r.designerId;
+    await this.notify.notify(
+      to,
+      {
+        kind: 'SOCIAL_HANDOVER',
+        title: `New file: ${r.client.companyName} - ${r.title}`,
+        body: `${v.name} added ${f.fileName}.`,
+        link: toDesigner ? `/design?month=${r.month}` : `/social?month=${r.month}`,
+        dedupeKey: `social-file:${f.id}`,
+      },
+      v.userId,
+    );
+    return (await this.present(v, [await this.load(v, scopes, id)]))[0];
+  }
+
+  /** The stored file, for someone who can see its post (scoped in the query). */
+  async fileFor(v: AuthedViewer, scopes: Scope[], fileId: string) {
+    const f = await this.prisma.socialAttachment.findFirst({ where: { id: fileId, post: { client: clientWhere(v, scopes) } } });
+    if (!f) throw Errors.notFound('File');
+    return f;
+  }
+
+  /** Whoever added it, or someone who sees every client, can take a file off. */
+  async removeFile(v: AuthedViewer, scopes: Scope[], fileId: string) {
+    const f = await this.fileFor(v, scopes, fileId);
+    if (f.uploadedById !== v.userId && !scopes.includes('ALL') && !scopes.includes('SOCIAL_TEAM')) {
+      throw Errors.forbidden('Only the person who added this file can remove it');
+    }
+    await this.prisma.socialAttachment.delete({ where: { id: f.id } });
   }
 
   async remove(v: AuthedViewer, scopes: Scope[], id: string) {
