@@ -25,7 +25,8 @@ export function DesignTracker({ view, meId, today }: { view: SocialMonthView; me
       (!designerId || p.designerId === designerId) &&
       (!clientId || p.clientId === clientId) &&
       // Done work only for the month shown; earlier months' open work stays on the board.
-      (p.step !== 'POSTED' || p.month === view.month),
+      (p.step !== 'POSTED' || p.month === view.month) &&
+      designColumn(p) !== null,
   );
   const byColumn = (c: DesignColumn) => posts.filter((p) => designColumn(p) === c);
   const fresh = byColumn('NEW').length;
@@ -34,6 +35,10 @@ export function DesignTracker({ view, meId, today }: { view: SocialMonthView; me
   const prev = shiftMonth(view.month, -1);
   const next = shiftMonth(view.month, 1);
   const mine = designerId === meId;
+  // "Sent to Steeve" when every card here has the same reviewer, else "Sent to reviewer".
+  const reviewers = [...new Set(posts.map((p) => p.reviewerId).filter((id): id is string => !!id))];
+  const reviewerFirst = reviewers.length === 1 ? view.people.find((u) => u.id === reviewers[0])?.name.split(' ')[0] : undefined;
+  const columnLabel = (key: DesignColumn, label: string) => (key === 'SENT' && reviewerFirst ? `Sent to ${reviewerFirst}` : label);
 
   return (
     <div className="grid gap-3">
@@ -81,27 +86,28 @@ export function DesignTracker({ view, meId, today }: { view: SocialMonthView; me
       {posts.length === 0 ? (
         <EmptyState
           title={mine ? 'Nothing for you to design yet' : `No design work in ${monthName(view.month)} yet`}
-          hint="Posts show here once they have a designer. New content and changes come with an alert."
+          hint="Posts show here once the content is approved and sent to you. New content and changes come with an alert."
           action={<Button onClick={() => setAsking(true)}>Ask for a design</Button>}
         />
       ) : (
         <div className="flex gap-3 overflow-x-auto pb-4">
           {DESIGN_COLUMNS.map((col) => {
             const here = byColumn(col.key);
+            const label = columnLabel(col.key, col.label);
             return (
               <section
                 key={col.key}
-                aria-label={col.label}
+                aria-label={label}
                 data-testid="design-column"
                 className="flex w-64 shrink-0 flex-col rounded-xl border border-border bg-surface-alt p-2"
               >
                 <header className="mb-2 flex items-center justify-between px-1">
-                  <h2 className="text-[14px] font-semibold">{col.label}</h2>
+                  <h2 className="text-[14px] font-semibold">{label}</h2>
                   <span className="font-mono text-[12px] text-muted">{here.length}</span>
                 </header>
                 <div className="flex flex-col gap-2">
                   {here.map((p) => (
-                    <PostCard key={p.id} p={p} month={view.month} today={today} onEdit={() => setEditing(p)} onBack={() => setBackOf(p)} />
+                    <PostCard key={p.id} p={p} month={view.month} today={today} meId={meId} moves={col.key !== 'SENT'} onEdit={() => setEditing(p)} onBack={() => setBackOf(p)} />
                   ))}
                 </div>
               </section>

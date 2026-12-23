@@ -1374,10 +1374,26 @@ model SocialPost {
   createdById       String
   createdAt         DateTime   @default(now())
   updatedAt         DateTime   @updatedAt
+  files             SocialAttachment[]
 
   @@index([month])
   @@index([clientId])
   @@index([step])
+}
+
+/// A file on a social post or design request, shared between the designer and the reviewer (23 Dec 2026).
+model SocialAttachment {
+  id           String     @id @default(cuid())
+  postId       String
+  post         SocialPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  storageKey   String
+  fileName     String
+  contentType  String
+  size         Int
+  uploadedById String
+  createdAt    DateTime   @default(now())
+
+  @@index([postId])
 }
 
 /// The client's monthly report for social media, ticked when sent (PRD 1.5).

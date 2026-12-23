@@ -1,6 +1,8 @@
 // Social Media Tracker routes (PRD 1.5): Admin, PMs on their own clients, the Social Media team, and
 // people Admin gave social.tracker to (Admin > Users > Extra access).
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
 import { present, type Scope } from '@opshub/policy';
 import {
   CreateSocialPostInput,
@@ -20,11 +22,17 @@ import { CurrentViewer, GrantedScopes, Requires } from '../auth/access.decorator
 import type { AuthedViewer } from '../common/request';
 import { ZodPipe } from '../common/zod.pipe';
 import { AckDto } from '../policy/dtos';
+import { uploadLimits } from '../projects/projects.controller';
+import type { IncomingFile } from '../projects/projects.service';
+import { StorageService } from '../storage/storage.service';
 import { monthOf, SocialService } from './social.service';
 
 @Controller('social')
 export class SocialController {
-  constructor(private readonly social: SocialService) {}
+  constructor(
+    private readonly social: SocialService,
+    private readonly storage: StorageService,
+  ) {}
 
   @Get()
   @Requires('social.tracker')
@@ -56,6 +64,35 @@ export class SocialController {
   @Requires('social.tracker')
   report(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Body(new ZodPipe(SocialReportInput)) body: ReportInput) {
     return this.social.report(v, s, body.clientId, body.month, body.sent);
+  }
+
+  /** Download a post's file: streams locally or redirects to a 5-minute presigned link. */
+  @Get('files/:fileId')
+  @Requires('social.tracker')
+  async file(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('fileId') fileId: string, @Res() res: Response) {
+    const f = await this.social.fileFor(v, s, fileId);
+    const d = await this.storage.download(f.storageKey, f.fileName);
+    if (d.kind === 'redirect') return res.redirect(d.url);
+    res.setHeader('Content-Type', 'application/octet-stream');
+    res.setHeader('Content-Disposition', `attachment; filename="${f.fileName.replace(/["\\\r\n]/g, '_')}"`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Length', String(d.size));
+    d.stream.pipe(res);
+  }
+
+  @Delete('files/:fileId')
+  @Requires('social.tracker')
+  async removeFile(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('fileId') fileId: string) {
+    await this.social.removeFile(v, s, fileId);
+    return present(AckDto, { ok: true });
+  }
+
+  /** Add a file to a post (multipart field "file"); the other one of designer and reviewer hears. */
+  @Post(':id/files')
+  @Requires('social.tracker')
+  @UseInterceptors(FileInterceptor('file', { limits: uploadLimits() }))
+  addFile(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string, @UploadedFile() file: IncomingFile | undefined) {
+    return this.social.addFile(v, s, id, file);
   }
 
   @Patch(':id')

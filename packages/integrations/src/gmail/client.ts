@@ -204,6 +204,11 @@ export class FakeGmailClient implements GmailClient {
     return { id: this.store(mailbox, raw, threadId, ['INBOX'], m.date ?? new Date()), threadId };
   }
 
+  /** Deleted for good in Gmail: the history still lists the id, as Gmail's does. */
+  remove(mailbox: string, id: string) {
+    this.box(mailbox).messages.delete(id);
+  }
+
   async profile(mb: MailboxCredentials) {
     return { emailAddress: mb.address, historyId: String(this.box(mb.address).historyId) };
   }
