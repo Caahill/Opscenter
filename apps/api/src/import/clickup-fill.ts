@@ -4,6 +4,10 @@
 import type { Department, Prisma, PrismaClient, Priority } from '@opshub/db';
 import type { ImportSource, SourceTask } from './clickup-writer';
 
+/** Older ClickUp dates on open tasks were never kept up to date (decided by Vedika, 23 Dec 2026). */
+const OLDEST_OPEN_DUE = new Date('2026-01-01T00:00:00.000Z');
+export const isStaleDue = (due: Date | null | undefined, open: boolean): boolean => open && !!due && due < OLDEST_OPEN_DUE;
+
 export interface TaskFill {
   id: string;
   department: Department;
@@ -31,6 +35,8 @@ export interface FillPlan {
   stays: Array<{ client: string; reason: string }>;
   /** Tasks where ClickUp has another value but someone set or cleared it in Ops Hub. */
   kept: number;
+  /** Open tasks whose ClickUp due date is too old to be useful: the date stays blank. */
+  oldDueDates: number;
 }
 
 const FROM: Department = 'SEO';
@@ -52,7 +58,7 @@ function importedTasks(source: ImportSource, links: ReadonlyMap<string, string>)
 
 export async function planFill(prisma: PrismaClient, source: ImportSource, links: ReadonlyMap<string, string>, assigneeFor: (names: string[]) => string | null): Promise<FillPlan> {
   const imported = importedTasks(source, links);
-  const plan: FillPlan = { tasks: [], moves: [], stays: [], kept: 0 };
+  const plan: FillPlan = { tasks: [], moves: [], stays: [], kept: 0, oldDueDates: 0 };
 
   for (const ids of chunks([...imported.keys()])) {
     const [rows, logs] = await Promise.all([
@@ -71,7 +77,10 @@ export async function planFill(prisma: PrismaClient, source: ImportSource, links
       const fill: TaskFill = { id: row.id, department: row.project.department, open: row.statusType !== 'DONE' && row.statusType !== 'STOPPED' };
       let kept = false;
       if (src.dueDate) {
-        if (row.dueDate === null && !touched.has('dueDate')) fill.dueDate = src.dueDate;
+        if (row.dueDate === null && !touched.has('dueDate')) {
+          if (isStaleDue(src.dueDate, fill.open)) plan.oldDueDates++;
+          else fill.dueDate = src.dueDate;
+        }
         else if (row.dueDate?.getTime() !== src.dueDate.getTime()) kept = true;
       }
       if (src.priority && src.priority !== row.priority) {

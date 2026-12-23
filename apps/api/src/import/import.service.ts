@@ -175,6 +175,7 @@ export class ImportService {
       dueDates: due.length,
       dueDatesOpen: due.filter((t) => t.open).length,
       overdue: due.filter((t) => t.open && t.dueDate! < today).length,
+      oldDueDates: plan.oldDueDates,
       priorities: priorities.length,
       prioritiesOpen: priorities.filter((t) => t.open).length,
       assignees: plan.tasks.filter((t) => t.assigneeId).length,

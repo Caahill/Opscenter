@@ -330,7 +330,7 @@ P0 ships in v1, P1 follows soon after, P2 is designed for but not built. Each re
 ### 7. Admin and migration
 
 1. **P0 Users and roles.** Invite users, assign roles and teams, deactivate leavers. Deactivating a user reassigns their open tasks to the Team Leader.
-2. **P0 ClickUp import.** Import clients, tasks, statuses, comments, attachments and activity from the ClickUp workspace, mapping each list to its new pipeline and stage. Importing again (23 Dec 2026) fills due dates, priorities and assignees that are still blank and never replaces anything changed in Ops Hub; Advanced SEO clients go to their own board. The preview shows every change before it is saved.
+2. **P0 ClickUp import.** Import clients, tasks, statuses, comments, attachments and activity from the ClickUp workspace, mapping each list to its new pipeline and stage. Importing again (23 Dec 2026) fills due dates, priorities and assignees that are still blank and never replaces anything changed in Ops Hub; due dates from before 2026 are left blank on open tasks; Advanced SEO clients go to their own board. The preview shows every change before it is saved.
 3. **P0 Credential extraction.** During import, detect usernames and passwords in task descriptions, move them into the encrypted vault and remove them from the text.
 4. **P0 Audit log.** Every view of unmasked contact data, project value or credentials, and every role change, is logged with user and time.
 
