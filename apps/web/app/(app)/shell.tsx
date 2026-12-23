@@ -84,6 +84,7 @@ const ADMIN: NavItem[] = [
   { href: '/admin/quote-prices', label: 'Quotation prices', icon: 'billing', needs: 'quote.prices' },
   { href: '/admin/mailboxes', label: 'Mailboxes', icon: 'mail', needs: 'mailbox.manage' },
   { href: '/admin/import', label: 'Import', icon: 'upload', needs: 'data.import' },
+  { href: '/admin/duplicates', label: 'Duplicate clients', icon: 'users', needs: 'client.merge' },
   { href: '/admin/audit', label: 'Audit log', icon: 'audit', needs: 'audit.read' },
 ];
 

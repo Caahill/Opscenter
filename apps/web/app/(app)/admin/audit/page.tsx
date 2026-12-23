@@ -23,6 +23,7 @@ const ACTION_LABELS: Record<string, string> = {
   CREDENTIAL_GRANT_REVOKED: 'Removed credential access',
   ROLE_CHANGE: 'Changed role',
   ACCESS_CHANGE: 'Changed extra access',
+  CLIENT_MERGED: 'Merged two clients',
   USER_CREATED: 'Added a user',
   USER_DEACTIVATED: 'Deactivated a user',
   USER_REACTIVATED: 'Reactivated a user',

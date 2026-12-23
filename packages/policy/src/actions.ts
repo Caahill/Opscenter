@@ -84,6 +84,8 @@ export const ACTIONS = [
   'content.import',
   /** Admin > Import: staff list, ClickUp export and Loop files on one screen (Admin only, via ALL). */
   'data.import',
+  /** Admin > Duplicates: merge two records of one client (Admin only, via ALL). */
+  'client.merge',
   // Social Media Tracker (PRD 1.5): posts through plan, client approval, design, review and posting.
   // Admin, PMs on their own clients, the Social Media team, and people Admin gives it to (EXTRA_ACCESS).
   'social.tracker',

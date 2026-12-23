@@ -68,6 +68,7 @@ const demoChannel = async (ctx: TestContext) =>
   (await ctx.prisma.chatChannel.findUniqueOrThrow({ where: { projectId: await demoProject(ctx, 'SEO') } })).id;
 
 export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
+  { route: '/api/v1/admin/client-duplicates' },
   // Daily Log and MIS (PRD 1.5 daily log).
   { route: '/api/v1/me/mis/options' },
   // Weekly Plan (PRD 1.5 weekly plan).
