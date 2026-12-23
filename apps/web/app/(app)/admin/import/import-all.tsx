@@ -246,6 +246,7 @@ function ClickUpChanges({ c }: { c: ClickUpImportChanges }) {
         </li>
         <li>
           Due dates: {c.dueDates} filled in, {c.dueDatesOpen} of them on open tasks. {n(c.overdue, 'open task')} will show as overdue.
+          {c.oldDueDates ? ` ${n(c.oldDueDates, 'open task')} with a date from before 2026 left blank.` : ''}
         </li>
         <li>
           Priorities: {c.priorities} filled in, {c.prioritiesOpen} of them on open tasks.

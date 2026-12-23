@@ -37,6 +37,8 @@ export interface ClickUpImportChanges {
   dueDatesOpen: number;
   /** Open tasks that will show as overdue once they get their ClickUp date. */
   overdue: number;
+  /** Open tasks left without a date because ClickUp's is from before 2026. */
+  oldDueDates: number;
   priorities: number;
   prioritiesOpen: number;
   assignees: number;

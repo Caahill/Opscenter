@@ -8,7 +8,7 @@ import { PROJECT_TYPE_BY_DEPARTMENT } from '@opshub/db';
 import { findSensitive, maskBody } from '@opshub/policy';
 import { MARKET_CALLING_CODES } from '@opshub/shared';
 import type { CryptoService } from '../crypto/crypto.service';
-import { applyFill, planFill } from './clickup-fill';
+import { applyFill, isStaleDue, planFill } from './clickup-fill';
 
 export const SOURCE = 'clickup';
 
@@ -240,7 +240,7 @@ export async function writeImport(prisma: PrismaClient, crypto: CryptoService, s
             type: p.taskType,
             description,
             assigneeId: assigneeFor(src.assignees),
-            dueDate: src.dueDate ?? null,
+            dueDate: isStaleDue(src.dueDate, !closed) ? null : (src.dueDate ?? null),
             priority: src.priority ?? 'NORMAL',
             teamId: project.teamId,
             statusType,
@@ -270,7 +270,7 @@ export async function writeImport(prisma: PrismaClient, crypto: CryptoService, s
               type: p.taskType,
               description: opts.scramble ? null : maskBody(sub.text).trim() || null,
               assigneeId: assigneeFor(sub.assignees),
-              dueDate: sub.dueDate ?? null,
+              dueDate: isStaleDue(sub.dueDate, !subClosed) ? null : (sub.dueDate ?? null),
               priority: sub.priority ?? 'NORMAL',
               teamId: project.teamId,
               statusType: sub.statusType,

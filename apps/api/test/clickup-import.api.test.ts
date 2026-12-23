@@ -140,6 +140,20 @@ describe('ClickUp import, write mode', () => {
     expect((await run(base(true))).filled).toEqual({ dueDates: 0, priorities: 0, assignees: 0, moved: 0 });
   });
 
+  it('leaves due dates from before 2026 blank on open tasks, old and new', async () => {
+    const old = new Date('2025-12-31T00:00:00.000Z');
+    const src = (names: string[], dated: boolean): ImportSource => ({
+      clients: [{ key: `stale ${RUN}`, kind: 'name', name: `Stale ${RUN}` }],
+      projects: names.map((n) => ({ taskId: id(n), department: 'SEO', stage: 'Backlinks', statusType: n.endsWith('done') ? 'DONE' : 'ACTIVE', clientKey: `stale ${RUN}`, taskType: 'DELIVERABLE' })),
+      tasks: names.map((n) => ({ id: id(n), name: `${n} ${RUN}`, text: '', createdAt: null, assignees: [], parentId: null, statusType: n.endsWith('done') ? 'DONE' : 'ACTIVE', dueDate: dated ? (n === 'edge' ? new Date('2026-01-01T00:00:00.000Z') : old) : null })),
+    });
+    const run = (s: ImportSource) => writeImport(ctx.prisma, crypto, s, { actorId: adminId, pmId: adminId, staffDomains: [], scramble: false });
+    await run(src(['old', 'old-done', 'edge'], false));
+    expect((await run(src(['old', 'old-done', 'edge', 'new', 'new-done'], true))).filled.dueDates).toBe(2);
+    const due = async (n: string) => (await ctx.prisma.task.findFirstOrThrow({ where: { title: `${n} ${RUN}` } })).dueDate?.toISOString().slice(0, 10) ?? null;
+    expect([await due('old'), await due('old-done'), await due('edge'), await due('new'), await due('new-done')]).toEqual([null, '2025-12-31', '2026-01-01', null, '2025-12-31']);
+  });
+
   it('moves Advanced SEO work off the SEO board as the same project', async () => {
     const adv = (department: 'SEO' | 'ADVANCED_SEO'): ImportSource => ({
       clients: [{ key: `adv ${RUN}`, kind: 'name', name: `Adv ${RUN}` }],
