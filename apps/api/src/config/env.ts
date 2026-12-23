@@ -86,6 +86,7 @@ const EnvSchema = z
     /** off: no AI suggestions and nothing sent to Anthropic; people sort each message themselves. */
     AI_MODE: z.enum(['live', 'fake', 'off']).default('fake'),
     // Ranking tools (PRD 6.4). The worker calls them; the API only shows which mode is on (Rankings Status).
+    RANK_PROVIDER: z.enum(['serper', 'dataforseo', 'fake', '']).optional(),
     DATAFORSEO_MODE: z.enum(['live', 'fake']).default('fake'),
     SERP_CONSOLE_MODE: z.enum(['live', 'fake']).default('fake'),
     ANTHROPIC_API_KEY: z.string().optional(),

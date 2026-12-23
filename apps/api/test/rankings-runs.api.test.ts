@@ -4,6 +4,8 @@
 import type { RankingQueueDetailView, RankingQueueRunView, RankingRunCreatedView, RankingSlotStartView, RankingStatusView } from '@opshub/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildReportXlsx, ReportSheet } from '../src/worklog/report-xlsx';
+import type { Env } from '../src/config/env';
+import { RankingRunsService } from '../src/rankings/ranking-runs.service';
 import { AS, RUN, startApp, type TestContext } from './helpers';
 
 type Who = keyof typeof AS;
@@ -42,6 +44,16 @@ beforeAll(async () => {
 });
 
 afterAll(async () => ctx?.close());
+
+describe('without a rank source in production', () => {
+  it('refuses runs, so invented ranks never reach a client', async () => {
+    const service = (env: Partial<Env>) => new RankingRunsService(ctx.prisma as never, {} as never, env as Env);
+    await expect(service({ NODE_ENV: 'production', DATAFORSEO_MODE: 'fake' }).create({} as never, [], { clientId: demoId, department: 'SEO' }, undefined)).rejects.toThrow(/not connected/);
+    await expect(service({ NODE_ENV: 'production', DATAFORSEO_MODE: 'fake' }).startSlot({} as never, [], 'x')).rejects.toThrow(/not connected/);
+    const st = await service({ NODE_ENV: 'production', RANK_PROVIDER: 'serper' }).status();
+    expect((st as unknown as { data: object }).data).toMatchObject({ rankProvider: 'serper', canRun: true });
+  });
+});
 
 describe('new run', () => {
   let run: RankingQueueRunView;
@@ -152,7 +164,7 @@ describe('rankings status (Admin only)', () => {
     const res = await get('ADMIN', '/api/v1/rankings/status');
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     const st = res.body as RankingStatusView;
-    expect(st).toMatchObject({ dataForSeoMode: 'fake', serpConsoleMode: 'fake', running: 0, stuck: true });
+    expect(st).toMatchObject({ rankProvider: 'fake', canRun: true, serpConsoleMode: 'fake', running: 0, stuck: true });
     expect(st.queued).toBeGreaterThanOrEqual(1);
     expect(st.serpConsoleRuns).toBeGreaterThan(0);
     expect(st.week.keywordsFailed).toBeGreaterThanOrEqual(1);

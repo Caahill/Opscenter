@@ -21,10 +21,12 @@ async function uploadRun(clientId: string, department: RankingDepartment, file: 
   return body as RankingRunCreatedView;
 }
 
-export function NewRunForm({ teams }: { teams: Team[] }) {
-  const [department, setDepartment] = useState<RankingDepartment>(teams[0]!.department);
+/** `startTeam` and `startClient` come from a "Start a run" link; ones the viewer does not have are ignored. */
+export function NewRunForm({ teams, startTeam, startClient }: { teams: Team[]; startTeam?: string; startClient?: string }) {
+  const first = teams.find((t) => t.department === startTeam) ?? teams[0]!;
+  const [department, setDepartment] = useState<RankingDepartment>(first.department);
   const team = teams.find((t) => t.department === department) ?? teams[0]!;
-  const [clientId, setClientId] = useState('');
+  const [clientId, setClientId] = useState(first.clients.some((c) => c.id === startClient) ? startClient! : '');
   const [file, setFile] = useState<File | null>(null);
   const [done, setDone] = useState<RankingRunCreatedView | null>(null);
   const input = useRef<HTMLInputElement>(null);

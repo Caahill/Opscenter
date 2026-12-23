@@ -2,10 +2,21 @@
 // account's login; fake mode answers from the keyword itself so runs work locally and in tests without
 // calling (or paying for) DataForSEO. AGENTS.md: tests never call the real service.
 import { createHash } from 'node:crypto';
+import { LiveSerper } from './serper';
 import { buildLiveRequest, mapLiveResponse, normalizeMatchDomain, type RankResult, type RankRow } from './rank-check';
+
+/** Where ranks come from: serper (as SERP Console), dataforseo, or fake (invented, local and tests only). */
+export type RankProvider = 'serper' | 'dataforseo' | 'fake';
+
+/** RANK_PROVIDER decides; without it the older DATAFORSEO_MODE does. */
+export function rankProviderOf(env: { RANK_PROVIDER?: string; DATAFORSEO_MODE?: string }): RankProvider {
+  if (env.RANK_PROVIDER === 'serper' || env.RANK_PROVIDER === 'dataforseo' || env.RANK_PROVIDER === 'fake') return env.RANK_PROVIDER;
+  return env.DATAFORSEO_MODE === 'live' ? 'dataforseo' : 'fake';
+}
 
 export interface DataForSeoClient {
   readonly mode: 'live' | 'fake';
+  readonly provider?: RankProvider;
   /** One keyword's rank for the client's site. */
   rank(row: RankRow): Promise<RankResult>;
 }
@@ -65,9 +76,11 @@ export class FakeDataForSeo implements DataForSeoClient {
   }
 }
 
-export function dataForSeoFromEnv(env: { DATAFORSEO_MODE?: string; DATAFORSEO_LOGIN?: string; DATAFORSEO_PASSWORD?: string }): DataForSeoClient {
-  if (env.DATAFORSEO_MODE === 'live') {
-    if (!env.DATAFORSEO_LOGIN || !env.DATAFORSEO_PASSWORD) throw new Error('DATAFORSEO_MODE=live needs DATAFORSEO_LOGIN and DATAFORSEO_PASSWORD');
+export function dataForSeoFromEnv(env: { RANK_PROVIDER?: string; SERPER_API_KEY?: string; DATAFORSEO_MODE?: string; DATAFORSEO_LOGIN?: string; DATAFORSEO_PASSWORD?: string }): DataForSeoClient {
+  const provider = rankProviderOf(env);
+  if (provider === 'serper') return new LiveSerper({ apiKey: env.SERPER_API_KEY?.trim() ?? '' });
+  if (provider === 'dataforseo') {
+    if (!env.DATAFORSEO_LOGIN || !env.DATAFORSEO_PASSWORD) throw new Error('DataForSEO needs DATAFORSEO_LOGIN and DATAFORSEO_PASSWORD');
     return new LiveDataForSeo({ login: env.DATAFORSEO_LOGIN, password: env.DATAFORSEO_PASSWORD });
   }
   return new FakeDataForSeo();

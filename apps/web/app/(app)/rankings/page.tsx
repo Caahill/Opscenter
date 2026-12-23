@@ -1,6 +1,6 @@
 // Rankings > Overview (PRD 6.4, like SERP Console's Overall Overview): totals over each client's
 // latest run, keyword movement per run date and the most recent runs. Pick a client to narrow it.
-import type { RankingOverviewView, RankingSummaryView } from '@opshub/shared';
+import type { RankingOverviewView, RankingClientView, RankingSummaryView } from '@opshub/shared';
 import { Card, CardTitle } from '@opshub/ui';
 import Link from 'next/link';
 import { NoAccess } from '@/components/no-access';
@@ -11,9 +11,9 @@ import { clientOptions, rankDay, ReportChip, Stat, teamLabel } from '@/features/
 
 export default async function RankingsOverviewPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const q = await searchParams;
-  const list = await apiIfAllowed<RankingSummaryView[]>('/rankings');
+  const [list, tracked] = await Promise.all([apiIfAllowed<RankingSummaryView[]>('/rankings'), apiIfAllowed<RankingClientView[]>('/rankings/manage')]);
   if (!list) return <NoAccess title="Rankings" />;
-  const clients = clientOptions(list);
+  const clients = clientOptions([...(tracked ?? []), ...list]);
   const client = clients.some((c) => c.id === q.client) ? q.client! : '';
   const o = (await apiIfAllowed<RankingOverviewView>(`/rankings/overview${client ? `?clientId=${client}` : ''}`))!;
 

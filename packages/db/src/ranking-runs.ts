@@ -18,6 +18,19 @@ export type RankChecker = (row: RankCheckRow) => Promise<RankCheckResult>;
 
 export const RUN_MAX_TRIES = 3;
 /** Keywords match by name: trimmed, lower case, single spaces (as SERP Console). */
+export const RECHECK_DELAY_MS = 15_000;
+/** Share of a run's keywords an earlier check must hold to count as the same keyword list (as SERP Console). */
+const SAME_LIST_SHARE = 0.6;
+
+/**
+ * A drop worth asking Google again (as SERP Console, on Serper's advice): it ranked last time and is now
+ * missing, or fell 10 or more places to at least twice its old position.
+ */
+export function isSharpDrop(previous: number | null | undefined, now: number | null): boolean {
+  if (previous == null) return false;
+  return now === null || (now - previous >= 10 && now >= previous * 2);
+}
+
 const norm = (k: string) => k.trim().toLowerCase().replace(/\s+/g, ' ');
 
 /** Calendar day in India for a run's date (runs are a business day, like SERP Console's). */
@@ -26,8 +39,24 @@ function istDay(at: Date): Date {
   return new Date(`${ymd}T00:00:00.000Z`);
 }
 
+/**
+ * The check a run is compared with: the client's newest one holding most of the same keywords, so a client
+ * with two keyword lists compares each with its own. Without a good match, the newest one.
+ */
+async function previousCheck(prisma: PrismaClient, clientId: string, department: Department, keywords: string[]) {
+  const recent = await prisma.rankingCheck.findMany({
+    where: { clientId, department },
+    orderBy: [{ checkedOn: 'desc' }, { syncedAt: 'desc' }],
+    take: 12,
+    include: { keywords: true },
+  });
+  const wanted = new Set(keywords.map(norm));
+  const same = recent.find((c) => new Set(c.keywords.map((k) => norm(k.keyword)).filter((k) => wanted.has(k))).size >= wanted.size * SAME_LIST_SHARE);
+  return same ?? recent[0] ?? null;
+}
+
 /** Works on the oldest running or queued run for up to `maxRows` keywords or until `deadline`. */
-export async function processRankingRuns(prisma: PrismaClient, check: RankChecker, opts: { now?: () => Date; maxRows?: number; deadline?: number } = {}) {
+export async function processRankingRuns(prisma: PrismaClient, check: RankChecker, opts: { now?: () => Date; maxRows?: number; deadline?: number; parallel?: number; recheckDelayMs?: number } = {}) {
   const now = opts.now ?? (() => new Date());
   const maxRows = opts.maxRows ?? 40;
   const deadline = opts.deadline ?? Date.now() + 50_000;
@@ -41,20 +70,38 @@ export async function processRankingRuns(prisma: PrismaClient, check: RankChecke
     if (!claimed.count) return { runId: run.id, checked: 0 };
   }
   const rows = await prisma.rankingRunRow.findMany({ where: { runId: run.id, status: 'PENDING' }, orderBy: { rowNumber: 'asc' }, take: maxRows });
+  const all = await prisma.rankingRunRow.findMany({ where: { runId: run.id }, select: { keyword: true } });
+  const before = await previousCheck(prisma, run.clientId, run.department, all.map((r) => r.keyword));
+  const last = new Map((before?.keywords ?? []).map((k) => [norm(k.keyword), k.position]));
   let checked = 0;
-  for (const row of rows) {
-    if (Date.now() > deadline) break;
-    const r = await check(row);
+  const one = async (row: (typeof rows)[number]) => {
+    let r = await check(row);
     checked++;
+    if (r.ok && isSharpDrop(last.get(norm(row.keyword)), r.position)) {
+      // Google sometimes answers automated searches badly: ask once more and keep the better place.
+      await new Promise((done) => setTimeout(done, opts.recheckDelayMs ?? RECHECK_DELAY_MS));
+      const again = await check(row);
+      if (again.ok && again.position !== null && (r.position === null || again.position < r.position)) r = again;
+    }
     if (r.ok) {
       await prisma.rankingRunRow.update({ where: { id: row.id }, data: { status: 'DONE', position: r.position, display: r.display, rankingUrl: r.rankingUrl, attempts: { increment: 1 }, lastError: null } });
     } else {
       const tries = row.attempts + 1;
       const final = !r.retryable || tries >= RUN_MAX_TRIES;
-      // The message is DataForSEO's status text, never keyword data or credentials.
+      // The message is the rank source's status text, never keyword data or credentials.
       await prisma.rankingRunRow.update({ where: { id: row.id }, data: { status: final ? 'FAILED' : 'PENDING', attempts: tries, lastError: r.error.slice(0, 300) } });
     }
-  }
+  };
+  const waiting = [...rows];
+  await Promise.all(
+    Array.from({ length: Math.max(1, opts.parallel ?? 1) }, async () => {
+      while (Date.now() <= deadline) {
+        const row = waiting.shift();
+        if (!row) return;
+        await one(row);
+      }
+    }),
+  );
   const left = await prisma.rankingRunRow.count({ where: { runId: run.id, status: 'PENDING' } });
   if (left === 0) await finishRankingRun(prisma, run.id, now());
   return { runId: run.id, checked, left };
@@ -73,7 +120,7 @@ export async function finishRankingRun(prisma: PrismaClient, runId: string, at: 
   const department = run.department as Department;
   const checkedOn = istDay(at);
   const [previous, first, uploaded] = await Promise.all([
-    prisma.rankingCheck.findFirst({ where: { clientId: run.clientId, department }, orderBy: [{ checkedOn: 'desc' }, { syncedAt: 'desc' }], include: { keywords: true } }),
+    previousCheck(prisma, run.clientId, department, done.map((r) => r.keyword)),
     prisma.rankingCheck.findFirst({ where: { clientId: run.clientId, department }, orderBy: [{ checkedOn: 'asc' }, { syncedAt: 'asc' }], include: { keywords: true } }),
     // An uploaded previous ranking wins over the first run (newest date, then newest upload).
     prisma.rankingBaseline.findFirst({ where: { clientId: run.clientId, department }, orderBy: [{ baselineOn: 'desc' }, { createdAt: 'desc' }], include: { rows: true } }),

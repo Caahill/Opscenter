@@ -739,8 +739,9 @@ export const FIELD_POLICY = {
   'socialMonth.clients': CLIENT_DIRECTORY,
   'socialMonth.people': PUBLIC,
   'contentCopy.month': PUBLIC,
-  // Rankings Status (PRD 6.4, Admin only): modes and counts; problem runs by client name and DataForSEO's error text.
-  'rankingStatus.dataForSeoMode': PUBLIC,
+  // Rankings Status (PRD 6.4, Admin only): modes and counts; problem runs by client name and the rank source's error text.
+  'rankingStatus.rankProvider': PUBLIC,
+  'rankingStatus.canRun': PUBLIC,
   'rankingStatus.serpConsoleMode': PUBLIC,
   'rankingStatus.serpConsoleLastSyncAt': PUBLIC,
   'rankingStatus.serpConsoleRuns': PUBLIC,

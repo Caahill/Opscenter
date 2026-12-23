@@ -293,7 +293,10 @@ export interface RankingSlotStartView {
 
 /** Rankings Status (PRD 6.4, Admin only): is the ranking tooling working. */
 export interface RankingStatusView {
-  dataForSeoMode: 'live' | 'fake';
+  /** Where Ops Hub runs get their ranks; fake is invented positions, for local use only. */
+  rankProvider: 'serper' | 'dataforseo' | 'fake';
+  /** False in production until a rank source is set: runs are refused. */
+  canRun: boolean;
   serpConsoleMode: 'live' | 'fake';
   /** The newest run copied from SERP Console, and how many there are. */
   serpConsoleLastSyncAt: string | null;

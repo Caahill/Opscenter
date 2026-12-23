@@ -1,6 +1,5 @@
 // Rankings > Runs (PRD 6.4, like SERP Console's Ranking Runs): every finished run, newest first.
-// Starting a new run still happens in SERP Console until runs move over.
-import type { RankingRunView, RankingSummaryView } from '@opshub/shared';
+import type { RankingRunView, RankingClientView, RankingSummaryView } from '@opshub/shared';
 import { EmptyState, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
 import Link from 'next/link';
 import { NoAccess } from '@/components/no-access';
@@ -10,9 +9,9 @@ import { clientOptions, rankDay, ReportChip, teamLabel } from '@/features/rankin
 
 export default async function RankingRunsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const q = await searchParams;
-  const list = await apiIfAllowed<RankingSummaryView[]>('/rankings');
+  const [list, tracked] = await Promise.all([apiIfAllowed<RankingSummaryView[]>('/rankings'), apiIfAllowed<RankingClientView[]>('/rankings/manage')]);
   if (!list) return <NoAccess title="Rankings" />;
-  const clients = clientOptions(list);
+  const clients = clientOptions([...(tracked ?? []), ...list]);
   const client = clients.some((c) => c.id === q.client) ? q.client! : '';
   const runs = (await apiIfAllowed<RankingRunView[]>(`/rankings/runs${client ? `?clientId=${client}` : ''}`)) ?? [];
   const name = clients.find((c) => c.id === client)?.name;
@@ -28,7 +27,7 @@ export default async function RankingRunsPage({ searchParams }: { searchParams: 
         </p>
       </div>
       {runs.length === 0 ? (
-        <EmptyState title="No runs yet" hint="Runs appear here after SERP Console finishes a check for a client whose website matches the client in Ops Hub." />
+        <EmptyState title="No runs yet" hint="Start one from New run. Runs from SERP Console also show here when the client's website or name matches the one in Ops Hub." />
       ) : (
         <Table aria-label="Runs">
           <TableHeader>

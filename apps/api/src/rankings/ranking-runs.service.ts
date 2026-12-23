@@ -1,10 +1,10 @@
 // New run (PRD 6.4, like SERP Console's): the team uploads its keyword Excel for a client and the
-// worker's rankings.run job checks each keyword with DataForSEO, one run at a time in upload order.
+// worker's rankings.run job checks each keyword with Serper, one run at a time in upload order.
 // A finished run becomes a RankingCheck, so it shows on Overview, Runs, Reports and Clients.
 // "Start all" on a run slot queues each of the slot's clients again with its last keyword list.
 import { Inject, Injectable } from '@nestjs/common';
 import { slotClientWhere, type RankingRun } from '@opshub/db';
-import { KeywordExcelError, readKeywordExcel } from '@opshub/integrations';
+import { KeywordExcelError, rankProviderOf, readKeywordExcel } from '@opshub/integrations';
 import { present, type Scope } from '@opshub/policy';
 import type { CreateRankingRunInput, RankingDepartment } from '@opshub/shared';
 import { Errors } from '../common/errors';
@@ -27,12 +27,21 @@ export class RankingRunsService {
     @Inject(ENV) private readonly env: Env,
   ) {}
 
+  /** In production a run without a rank source would sit in line or get invented ranks, so it is refused. */
+  private notConnected() {
+    return this.env.NODE_ENV === 'production' && rankProviderOf(this.env) === 'fake';
+  }
+
+  private assertConnected() {
+    if (this.notConnected()) throw Errors.invalidState('Rank checks are not connected yet. Ask the Ops Hub Admin to set up Serper.');
+  }
+
   private async views(runs: Array<RankingRun & { client: { companyName: string } }>) {
     const ids = runs.map((r) => r.id);
     const [counts, users, line] = await Promise.all([
       this.prisma.rankingRunRow.groupBy({ by: ['runId', 'status'], where: { runId: { in: ids } }, _count: { _all: true } }),
       this.prisma.user.findMany({ where: { id: { in: [...new Set(runs.map((r) => r.createdById))] } }, select: { id: true, name: true } }),
-      // The whole queue, every team: runs share one DataForSEO line.
+      // The whole queue, every team: runs share one line.
       this.prisma.rankingRun.findMany({ where: { status: { in: ACTIVE } }, orderBy: [{ startedAt: { sort: 'asc', nulls: 'last' } }, { queuedAt: 'asc' }], select: { id: true } }),
     ]);
     const count = (id: string, status: string) => counts.find((c) => c.runId === id && c.status === status)?._count._all ?? 0;
@@ -102,6 +111,7 @@ export class RankingRunsService {
   }
 
   async create(v: AuthedViewer, scopes: Scope[], input: CreateRankingRunInput, file: IncomingFile | undefined) {
+    this.assertConnected();
     await this.assertClient(v, scopes, input.department, input.clientId);
     if (!file) throw Errors.validation('file: add the keyword Excel (.xlsx)');
     let parsed: ReturnType<typeof readKeywordExcel>;
@@ -137,6 +147,7 @@ export class RankingRunsService {
 
   /** Start all: queues each of the slot's clients with the keyword list of its last run. */
   async startSlot(v: AuthedViewer, scopes: Scope[], slotId: string) {
+    this.assertConnected();
     const mine = await this.rankings.departments(v, scopes);
     const slot = await this.prisma.rankingSlot.findFirst({ where: { id: slotId, department: { in: mine } } });
     if (!slot) throw Errors.notFound('Run slot');
@@ -166,7 +177,7 @@ export class RankingRunsService {
     return present(RankingSlotStartDto, { started, skipped });
   }
 
-  /** Rankings Status (Admin only, every team): is DataForSEO, SERP Console and the run queue working. */
+  /** Rankings Status (Admin only, every team): is the rank source, SERP Console and the run queue working. */
   async status() {
     const now = Date.now();
     const week = new Date(now - 7 * DAY);
@@ -188,7 +199,8 @@ export class RankingRunsService {
     ]);
     const rowCount = (status: string) => rows.find((r) => r.status === status)?._count._all ?? 0;
     return present(RankingStatusDto, {
-      dataForSeoMode: this.env.DATAFORSEO_MODE,
+      rankProvider: rankProviderOf(this.env),
+      canRun: !this.notConnected(),
       serpConsoleMode: this.env.SERP_CONSOLE_MODE,
       serpConsoleLastSyncAt: sync._max.syncedAt?.toISOString() ?? null,
       serpConsoleRuns: serpRuns,

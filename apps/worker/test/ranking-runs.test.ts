@@ -1,7 +1,7 @@
 // rankings.run (PRD 6.4 New run): works through a queued run with the fake DataForSEO, retries a
 // failed keyword, and turns the finished run into a RankingCheck with previous and baseline positions.
 import { randomBytes } from 'node:crypto';
-import { PrismaClient, seedBase } from '@opshub/db';
+import { importRankingRuns, isSharpDrop, PrismaClient, processRankingRuns, seedBase } from '@opshub/db';
 import { FakeDataForSeo } from '@opshub/integrations';
 import { afterAll, beforeAll, describe, expect, it, inject } from 'vitest';
 import { JOBS, type JobContext } from '../src/jobs';
@@ -62,6 +62,48 @@ describe('rankings.run', () => {
     await JOBS['rankings.run'].run({ prisma, now: () => new Date(), dataForSeo: refusing } as JobContext, {});
     expect(await prisma.rankingRun.findUniqueOrThrow({ where: { id: run.id } })).toMatchObject({ status: 'FAILED', checkId: null });
     expect(await prisma.rankingRunRow.findFirst({ where: { runId: run.id } })).toMatchObject({ status: 'FAILED', attempts: 1 });
+  });
+
+  it('asks a sharp drop once more and keeps the better place', async () => {
+    expect([isSharpDrop(1, 45), isSharpDrop(8, null), isSharpDrop(7, 11), isSharpDrop(30, 45), isSharpDrop(null, null)]).toEqual([true, true, false, false, false]);
+    const other = (await prisma.client.create({ data: { companyName: `Drop Co ${RUN}`, market: 'IN', pmId: userId } })).id;
+    await prisma.rankingCheck.create({ data: { externalId: `drop:${RUN}`, clientId: other, department: 'SEO', checkedOn: new Date('2033-02-01'), keywords: { create: [{ keyword: 'fell', position: 2 }, { keyword: 'steady', position: 5 }, { keyword: 'gone', position: 6 }] } } });
+    // A newer check of a different keyword list is not what this run compares with.
+    await prisma.rankingCheck.create({ data: { externalId: `drop2:${RUN}`, clientId: other, department: 'SEO', checkedOn: new Date('2033-02-15'), keywords: { create: [{ keyword: 'local list', position: 1 }] } } });
+    const run = await prisma.rankingRun.create({ data: { clientId: other, department: 'SEO', sourceFilename: 'k.xlsx', totalRows: 3, createdById: userId, rows: { create: [kw('fell', 2), kw('steady', 3), kw('gone', 4)] } } });
+    const answers: Record<string, Array<number | null>> = { fell: [48, 3], steady: [7], gone: [null, null] };
+    const check = async (r: { keyword: string }) => {
+      const position = answers[r.keyword]!.shift()!;
+      return { ok: true as const, position, display: String(position), rankingUrl: null };
+    };
+    expect(await processRankingRuns(prisma, check, { parallel: 3, recheckDelayMs: 1 })).toMatchObject({ checked: 3, left: 0 });
+    expect(answers).toEqual({ fell: [], steady: [], gone: [] });
+    const done = await prisma.rankingRun.findUniqueOrThrow({ where: { id: run.id } });
+    const keywords = await prisma.rankingKeyword.findMany({ where: { checkId: done.checkId! }, orderBy: { keyword: 'asc' }, select: { keyword: true, position: true, previousPosition: true } });
+    expect(keywords).toEqual([
+      { keyword: 'fell', position: 3, previousPosition: 2 },
+      { keyword: 'gone', position: null, previousPosition: 6 },
+      { keyword: 'steady', position: 7, previousPosition: 5 },
+    ]);
+  });
+
+  it('leaves runs waiting while no rank source is connected', async () => {
+    const run = await prisma.rankingRun.create({ data: { clientId, department: 'SEO', sourceFilename: 'w.xlsx', totalRows: 1, createdById: userId, rows: { create: [kw('demo widgets', 2)] } } });
+    expect(await JOBS['rankings.run'].run({ prisma, now: () => new Date(), dataForSeo: null } as JobContext, {})).toEqual({ mode: 'off', checked: 0 });
+    expect((await prisma.rankingRun.findUniqueOrThrow({ where: { id: run.id } })).status).toBe('QUEUED');
+    await prisma.rankingRun.delete({ where: { id: run.id } });
+  });
+
+  it('matches SERP Console runs by website, then by a name only one client has', async () => {
+    const make = (companyName: string, website?: string) => prisma.client.create({ data: { companyName, website, market: 'IN', pmId: userId } });
+    const site = await make(`Site Co ${RUN}`, `https://www.site-${RUN}.example.com/`);
+    const named = await make(`Named Co ${RUN} Pvt. Ltd.`);
+    await make(`Twin Co ${RUN}`);
+    await make(`Twin Co ${RUN} Pty Ltd`);
+    const feed = (id: string, domain: string, clientName: string) => ({ runId: `${id}:${RUN}`, domain, clientName, department: 'SEO' as const, checkedOn: '2033-01-05', baselineOn: null, reportSentAt: null, keywords: [{ keyword: 'demo', position: 4, previousPosition: null, baselinePosition: null, rankingUrl: null }] });
+    expect(await importRankingRuns(prisma, [feed('a', `site-${RUN}.example.com`, 'Another name'), feed('b', 'unknown.example.com', `NAMED CO ${RUN}`), feed('c', '', `Twin Co ${RUN}`), feed('d', '', '')])).toEqual({ imported: 2, unmatched: 2 });
+    expect(await prisma.rankingCheck.count({ where: { clientId: site.id } })).toBe(1);
+    expect(await prisma.rankingCheck.count({ where: { clientId: named.id } })).toBe(1);
   });
 
   it('compares with an uploaded previous ranking instead of the first run, matching keywords by name', async () => {

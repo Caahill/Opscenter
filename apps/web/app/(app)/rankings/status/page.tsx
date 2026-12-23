@@ -30,11 +30,15 @@ export default async function RankingStatusPage() {
   return (
     <div className="grid gap-5">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card title="DataForSEO">
+        <Card title="Rank checks">
           <div>
-            <Mode mode={st.dataForSeoMode} />
+            <Mode mode={st.rankProvider === 'fake' ? 'fake' : 'live'} />
           </div>
-          <p className="text-[13px] text-muted">{st.dataForSeoMode === 'live' ? 'Runs check Google for real.' : 'Runs use made up positions. Set DATAFORSEO_MODE=live on the worker.'}</p>
+          <p className="text-[13px] text-muted">{st.rankProvider !== 'fake'
+              ? `Runs check Google with ${st.rankProvider === 'serper' ? 'Serper' : 'DataForSEO'}.`
+              : st.canRun
+                ? 'Runs use made up positions.'
+                : 'Not connected, so runs cannot start. Set RANK_PROVIDER=serper on the api and the worker, and SERPER_API_KEY on the worker.'}</p>
         </Card>
         <Card title="SERP Console sync">
           <div>

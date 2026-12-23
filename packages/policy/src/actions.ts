@@ -73,9 +73,9 @@ export const ACTIONS = [
   'rankings.book',
   // Client management (PRD 6.4): pause tracking and set each client's report defaults.
   'rankings.manage',
-  // New run (PRD 6.4): upload a keyword file and run it through DataForSEO; Start all for a run slot.
+  // New run (PRD 6.4): upload a keyword file and check its Google ranks; Start all for a run slot.
   'rankings.run',
-  // Rankings Status (PRD 6.4): DataForSEO and SERP Console modes, the run queue and failures. Admin only.
+  // Rankings Status (PRD 6.4): the rank source, SERP Console mode, the run queue and failures. Admin only.
   'rankings.status',
   // Content Tracker (PRD 1.5, from Loop): monthly blog and page requests from SEO and Advanced SEO to the
   // Content team. SEO teams by role; anyone else only when Admin gives it to them (EXTRA_ACCESS).

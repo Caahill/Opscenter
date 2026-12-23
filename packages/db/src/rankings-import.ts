@@ -1,6 +1,6 @@
 // rankings.sync (PRD 6.4): copy finished SERP Console runs into Ops Hub. Idempotent by SERP Console's
-// run id, so a rerun replaces that check instead of adding a second one. Runs whose domain matches no
-// Ops Hub client's website are skipped and counted.
+// run id, so a rerun replaces that check instead of adding a second one. A run belongs to
+// the client with its website, or else the only client with its name; others are skipped and counted.
 import { bareDomain, type SerpConsoleRun } from '@opshub/shared';
 import type { PrismaClient } from '@prisma/client';
 
@@ -9,18 +9,32 @@ export interface RankingImportResult extends Record<string, unknown> {
   unmatched: number;
 }
 
+/** "Demo Co Pty Ltd." and "demo co" are the same company; an empty name matches nothing. */
+const nameKey = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\b(pvt|private|pty|ltd|limited|llc|llp|inc)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim() || name;
+
 const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
 export async function importRankingRuns(prisma: PrismaClient, runs: readonly SerpConsoleRun[]): Promise<RankingImportResult> {
   if (!runs.length) return { imported: 0, unmatched: 0 };
-  const clients = await prisma.client.findMany({ where: { website: { not: null } }, select: { id: true, website: true } });
+  const clients = await prisma.client.findMany({ select: { id: true, website: true, companyName: true } });
   const byDomain = new Map<string, string>();
   for (const c of clients) if (c.website) byDomain.set(bareDomain(c.website), c.id);
+
+  // Null marks a name two clients share: never guessed.
+  const byName = new Map<string, string | null>();
+  for (const c of clients) byName.set(nameKey(c.companyName), byName.has(nameKey(c.companyName)) ? null : c.id);
 
   let imported = 0;
   let unmatched = 0;
   for (const run of runs) {
-    const clientId = byDomain.get(bareDomain(run.domain));
+    const clientId = (run.domain && byDomain.get(bareDomain(run.domain))) || (run.clientName && byName.get(nameKey(run.clientName)));
     if (!clientId) {
       unmatched += 1;
       continue;

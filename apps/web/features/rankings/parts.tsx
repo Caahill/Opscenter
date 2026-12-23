@@ -1,5 +1,5 @@
 // Ranking dashboard pieces shared by the list and the client page (PRD 6.4).
-import { DEPARTMENT_LABELS, type RankingDepartment, type RankingSummaryView } from '@opshub/shared';
+import { DEPARTMENT_LABELS, type RankingDepartment, type RankingClientView, type RankingSummaryView } from '@opshub/shared';
 import { Card, Chip, Label } from '@opshub/ui';
 import type { ReactNode } from 'react';
 import { formatDate } from '@/lib/format';
@@ -43,7 +43,7 @@ export function ReportChip({ sentAt }: { sentAt: string | null }) {
   return sentAt ? <Chip tone="success">Sent {formatDate(sentAt)}</Chip> : <Chip tone="warning">Not sent</Chip>;
 }
 
-/** Clients for the picker, once each, by name. */
-export function clientOptions(list: RankingSummaryView[]): Array<{ id: string; name: string }> {
+/** Clients for the picker, once each, by name: every client of the teams, with or without a run yet. */
+export function clientOptions(list: Array<Pick<RankingSummaryView | RankingClientView, 'clientId' | 'clientName'>>): Array<{ id: string; name: string }> {
   return [...new Map(list.map((r) => [r.clientId, r.clientName])).entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
 }

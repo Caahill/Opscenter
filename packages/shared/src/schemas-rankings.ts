@@ -10,7 +10,9 @@ const position = z.number().int().min(1).max(100).nullable();
 export const SerpConsoleRun = z.object({
   runId: z.string().trim().min(1).max(100),
   /** The client's website; matched to an Ops Hub client by domain. */
-  domain: z.string().trim().min(1).max(200),
+  domain: z.string().trim().max(200),
+  /** Used when no client has that website: matched to the company name. */
+  clientName: z.string().trim().max(200).optional(),
   department: z.enum(RANKING_DEPARTMENTS),
   checkedOn: z.string().date(),
   baselineOn: z.string().date().nullable(),
@@ -29,7 +31,8 @@ export const SerpConsoleRun = z.object({
 });
 export type SerpConsoleRun = z.infer<typeof SerpConsoleRun>;
 
-export const SerpConsoleFeed = z.object({ runs: z.array(SerpConsoleRun).max(1000) });
+/** One page of the feed; nextPage is null (or left out) on the last one. */
+export const SerpConsoleFeed = z.object({ runs: z.array(SerpConsoleRun).max(1000), nextPage: z.number().int().positive().nullable().optional() });
 export type SerpConsoleFeed = z.infer<typeof SerpConsoleFeed>;
 
 export const ListRankingsQuery = z.object({

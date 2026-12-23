@@ -315,7 +315,7 @@ export class RankingsController {
     return this.queue.startSlot(v, s, id);
   }
 
-  /** Status tab (PRD 6.4, Admin only): DataForSEO and SERP Console modes, the queue and failures. */
+  /** Status tab (PRD 6.4, Admin only): rank source and SERP Console mode, the queue and failures. */
   @Get('status')
   @Requires('rankings.status')
   status() {

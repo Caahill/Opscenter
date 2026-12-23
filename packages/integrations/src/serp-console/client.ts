@@ -5,8 +5,8 @@
 
 export interface SerpConsoleClient {
   readonly mode: 'live' | 'fake';
-  /** Raw feed `{ runs: [...] }` of runs finished since `since` (all when null). */
-  finishedRuns(since: Date | null): Promise<unknown>;
+  /** One raw page `{ runs: [...], nextPage }` of runs finished since `since` (all when null). */
+  finishedRuns(since: Date | null, page?: number): Promise<unknown>;
 }
 
 export interface SerpConsoleLiveConfig {
@@ -19,12 +19,13 @@ export class LiveSerpConsole implements SerpConsoleClient {
   readonly mode = 'live' as const;
   constructor(private readonly cfg: SerpConsoleLiveConfig) {}
 
-  async finishedRuns(since: Date | null): Promise<unknown> {
+  async finishedRuns(since: Date | null, page = 1): Promise<unknown> {
     const url = new URL('/api/ops-hub/ranking-runs', this.cfg.baseUrl);
     if (since) url.searchParams.set('since', since.toISOString());
+    if (page > 1) url.searchParams.set('page', String(page));
     const res = await (this.cfg.fetchImpl ?? fetch)(url, {
       headers: { authorization: `Bearer ${this.cfg.token}`, accept: 'application/json' },
-      signal: AbortSignal.timeout(30_000),
+      signal: AbortSignal.timeout(60_000),
     });
     // Status only: the body may hold client keywords and is not logged.
     if (!res.ok) throw new Error(`SERP Console feed failed with HTTP ${res.status}`);

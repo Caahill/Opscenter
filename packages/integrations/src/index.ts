@@ -7,5 +7,6 @@ export * from './notify/senders';
 export * from './serp-console/client';
 export * from './dataforseo/rank-check';
 export * from './dataforseo/client';
+export * from './dataforseo/serper';
 export * from './dataforseo/keyword-excel';
 export * from './dataforseo/baseline-excel';

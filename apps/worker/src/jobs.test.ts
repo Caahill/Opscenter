@@ -33,6 +33,19 @@ describe('rankings.sync (PRD 6.4)', () => {
     expect(findMany).not.toHaveBeenCalled();
   });
 
+  it('reads every page, everything at first and once a night, and ignores runs made in Ops Hub', async () => {
+    const aggregate = vi.fn().mockResolvedValue({ _max: { syncedAt: new Date('2026-12-20T00:00:00Z') } });
+    const finishedRuns = vi.fn(async (_since: Date | null, page?: number) => ({ runs: [], nextPage: page === 1 ? 2 : null }));
+    const at = (iso: string) => ({ prisma: { rankingCheck: { aggregate } }, now: () => new Date(iso), serpConsole: { mode: 'live', finishedRuns } }) as unknown as JobContext;
+    await JOBS['rankings.sync'].run(at('2026-12-21T06:00:00Z'), {});
+    expect(finishedRuns.mock.calls).toEqual([[new Date('2026-12-18T00:00:00Z'), 1], [new Date('2026-12-18T00:00:00Z'), 2]]);
+    expect(aggregate).toHaveBeenCalledWith(expect.objectContaining({ where: { NOT: { externalId: { startsWith: 'ops-run:' } } } }));
+    finishedRuns.mockClear();
+    await JOBS['rankings.sync'].run(at('2026-12-21T21:30:00Z'), {}); // 03:00 IST
+    expect(finishedRuns.mock.calls[0]).toEqual([null, 1]);
+    expect(await JOBS['rankings.sync'].run({ serpConsole: null } as unknown as JobContext, {})).toEqual({ mode: 'off', imported: 0 });
+  });
+
   it('runs every 30 minutes', () => {
     expect(JOBS['rankings.sync'].cron).toBe('*/30 * * * *');
   });

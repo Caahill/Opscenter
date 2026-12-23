@@ -1,7 +1,8 @@
 // Ranking checks (PRD 6.4 New run): the same matching rules as SERP Console, and the keyword Excel.
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { FakeDataForSeo, LiveDataForSeo } from './client';
+import { dataForSeoFromEnv, FakeDataForSeo, LiveDataForSeo } from './client';
+import { LiveSerper, resultKey, serperCountry } from './serper';
 import { normalizeKeyword, parseDateLabel, readBaselineExcel } from './baseline-excel';
 import { readKeywordExcel, KeywordExcelError } from './keyword-excel';
 import { buildLiveRequest, mapLiveResponse, normalizeMatchDomain, normalizeSeDomain, urlFromBreadcrumb, type RankRow } from './rank-check';
@@ -73,6 +74,56 @@ describe('DataForSEO answer', () => {
     expect(await fake.rank({ ...row, keyword: 'missing widgets' })).toMatchObject({ ok: true, position: null });
     expect(await fake.rank({ ...row, keyword: 'flaky widgets' })).toMatchObject({ ok: false, retryable: true });
     expect(await fake.rank({ ...row, keyword: 'flaky widgets' })).toMatchObject({ ok: true });
+  });
+});
+
+describe('Serper (the rank source, as in SERP Console)', () => {
+  /** 10 links a page; the client's site at overall place `at` (null = nowhere). Google runs out after `pages`. */
+  function serper(at: number | null, opts: { pages?: number; repeat?: boolean; status?: number; body?: object } = {}) {
+    const sent: Array<Record<string, unknown>> = [];
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(init.body as string) as { page: number };
+      sent.push(body);
+      if (opts.status || opts.body) return new Response(JSON.stringify(opts.body ?? { message: 'Not enough credits' }), { status: opts.status ?? 200 });
+      const organic = body.page > (opts.pages ?? 10) ? [] : Array.from({ length: 10 }, (_, i) => (body.page - 1) * 10 + i + 1).map((n) => ({ link: n === at ? 'https://www.demo.example.com/widgets' : `https://other${n}.example.net/` }));
+      if (opts.repeat && body.page === 2) organic.unshift({ link: 'https://www.other1.example.net/?srsltid=abc' });
+      return new Response(JSON.stringify({ organic }));
+    }) as unknown as typeof fetch;
+    return { client: new LiveSerper({ apiKey: 'test-key', fetchImpl }), sent };
+  }
+
+  it('asks by country and language only, page by page, and stops where the client shows up', async () => {
+    const { client, sent } = serper(14);
+    expect(await client.rank(row)).toEqual({ ok: true, position: 14, display: '14', rankingUrl: 'https://www.demo.example.com/widgets' });
+    expect(sent).toEqual([1, 2].map((page) => ({ q: 'demo widgets', gl: 'in', hl: 'en', page })));
+    expect([serperCountry('google.com'), serperCountry('Google.co.uk'), serperCountry('google.com.au'), serperCountry('google.ae')]).toEqual(['us', 'gb', 'au', 'ae']);
+  });
+
+  it('does not give a repeated address a second place', async () => {
+    expect(await serper(14, { repeat: true }).client.rank(row)).toMatchObject({ position: 14 });
+    expect(resultKey('https://www.Demo.example.com/a/?utm_source=x')).toBe('demo.example.com/a');
+  });
+
+  it('says not in 100 only after reading everything Google has', async () => {
+    const all = serper(null);
+    expect(await all.client.rank(row)).toMatchObject({ ok: true, position: null, display: 'Not in 100' });
+    expect(all.sent).toHaveLength(10);
+    const short = serper(null, { pages: 3 });
+    expect(await short.client.rank(row)).toMatchObject({ ok: true, position: null });
+    expect(short.sent).toHaveLength(4);
+  });
+
+  it('explains a refused key or no credits, and retries only what can recover', async () => {
+    expect(await serper(1, { status: 400 }).client.rank(row)).toEqual({ ok: false, retryable: false, error: 'Serper answered 400: Not enough credits' });
+    expect(await serper(1, { status: 429 }).client.rank(row)).toMatchObject({ ok: false, retryable: true });
+    expect(await serper(1, { body: { surprise: true } }).client.rank(row)).toMatchObject({ ok: false, retryable: true });
+    expect(await new LiveSerper({ apiKey: '' }).rank(row)).toMatchObject({ ok: false, retryable: false });
+  });
+
+  it('is picked by RANK_PROVIDER, which wins over the older switch', () => {
+    expect(dataForSeoFromEnv({ RANK_PROVIDER: 'serper', SERPER_API_KEY: 'k', DATAFORSEO_MODE: 'live' })).toBeInstanceOf(LiveSerper);
+    expect(dataForSeoFromEnv({ RANK_PROVIDER: '', DATAFORSEO_MODE: 'live', DATAFORSEO_LOGIN: 'a', DATAFORSEO_PASSWORD: 'b' })).toBeInstanceOf(LiveDataForSeo);
+    expect(dataForSeoFromEnv({}).mode).toBe('fake');
   });
 });
 
