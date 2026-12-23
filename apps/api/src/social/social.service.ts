@@ -1,6 +1,7 @@
 // Social Media Tracker (PRD 1.5): each post moves through the Social Media team's flow one step at a
 // time (SOCIAL_MOVES). Admin, the Social Media team and people given social.tracker see every client;
-// a PM sees only their own clients, filtered in the query.
+// a PM sees only their own clients, filtered in the query. Design Tracker (23 Dec 2026): each
+// handover between the designer and the reviewer alerts the other one at once.
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@opshub/db';
 import { maskBody, present, resolveVisibility, type Scope } from '@opshub/policy';
@@ -52,6 +53,7 @@ function view(r: Row, names: Map<string, string>, noteRule: string): SocialPostV
     clientName: r.client.companyName,
     title: r.title,
     kind: r.kind,
+    designRequest: r.designRequest,
     step: r.step,
     stepAt: r.stepAt.toISOString(),
     designerId: r.designerId,
@@ -94,6 +96,35 @@ export class SocialService {
       { kind: 'SOCIAL_CLIENT_REQUEST', title: `Client request: ${r.client.companyName} - ${r.title}`, body: r.clientRequest, link: `/social?month=${r.month}` },
       v.userId,
     );
+  }
+
+  /**
+   * A post changed hands: the designer or the reviewer hears at once (only those two, decided by
+   * Vedika on 23 Dec 2026). The note is what to change; notify() masks it.
+   */
+  private async tellMove(v: AuthedViewer, r: Row, to: SocialStep, note: string | null) {
+    const what = `${r.client.companyName} - ${r.title}`;
+    const design = `/design?month=${r.month}`;
+    const social = `/social?month=${r.month}`;
+    const key = `social-move:${r.id}:${movesOf(r.history).length}`;
+    const tell = (userId: string | null, title: string, body: string | null, link: string) =>
+      this.notify.notify([userId], { kind: 'SOCIAL_HANDOVER', title, body, link, dedupeKey: key }, v.userId);
+    const by = v.name;
+    if (to === 'DESIGN' && r.step === 'INTERNAL_REVIEW') {
+      await tell(r.designerId, `Changes for you: ${what}`, note ? `${by}: ${note}` : null, design);
+    } else if (to === 'DESIGN') {
+      await tell(r.designerId, `New content for you: ${what}`, `${by} sent it for design.`, design);
+    } else if (to === 'INTERNAL_REVIEW' && r.step === 'DESIGN') {
+      const again = movesOf(r.history).some((m) => m.from === 'INTERNAL_REVIEW' && m.to === 'DESIGN');
+      await tell(r.reviewerId, again ? `Changes done: ${what}` : `Design ready for you: ${what}`, `${by} sent it to you.`, social);
+    } else if (to === 'INTERNAL_REVIEW' && r.step === 'CREATIVE_APPROVAL') {
+      await tell(r.reviewerId, `Client asked for changes: ${what}`, `${note ?? ''}\nSend it to ${r.designer?.name ?? 'the designer'} with the changes.`.trim(), social);
+    } else if (to === 'CREATIVE_APPROVAL') {
+      await tell(r.designerId, `Sent to the client: ${what}`, `${by} sent your design to the client.`, design);
+    } else if (to === 'APPROVED') {
+      await tell(r.reviewerId, `Client approved: ${what}`, 'Send it forward today.', social);
+      await tell(r.designerId, `Client approved your design: ${what}`, null, design);
+    }
   }
 
   /** Each person's own reminder time. */
@@ -167,6 +198,9 @@ export class SocialService {
         clientId: input.clientId,
         title: input.title,
         kind: input.kind ?? 'STATIC',
+        // Design work that is not a post skips the content plan and goes straight to the designer.
+        designRequest: input.designRequest ?? false,
+        step: input.designRequest ? 'DESIGN' : 'CONTENT_PLAN',
         designerId: input.designerId ?? null,
         reviewerId: input.reviewerId ?? null,
         // No due date given: the last day of the planning window (January posts: 31 Dec).
@@ -180,6 +214,13 @@ export class SocialService {
       include,
     });
     await this.tellClientRequest(v, r);
+    if (r.designRequest) {
+      await this.notify.notify(
+        [r.designerId],
+        { kind: 'SOCIAL_HANDOVER', title: `New design request: ${r.client.companyName} - ${r.title}`, body: `${v.name} asked for it.`, link: `/design?month=${r.month}`, dedupeKey: `social-new:${r.id}` },
+        v.userId,
+      );
+    }
     return (await this.present(v, [r]))[0];
   }
 
@@ -224,6 +265,7 @@ export class SocialService {
       data: { step: to, stepAt: new Date(), history: [...movesOf(before.history), move] as unknown as Prisma.InputJsonValue },
     });
     if (done.count === 0) throw Errors.conflict('Someone else moved this post; refresh to see where it is');
+    await this.tellMove(v, before, to, move.note);
     return (await this.present(v, [await this.load(v, scopes, id)]))[0];
   }
 

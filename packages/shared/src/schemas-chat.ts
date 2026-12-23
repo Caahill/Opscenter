@@ -90,6 +90,7 @@ export const KIND_CATEGORY: Record<string, NotificationCategory> = {
   REPORT_DUE: 'DUE',
   SOCIAL_DUE: 'DUE',
   SOCIAL_CLIENT_REQUEST: 'CLIENT_MESSAGE',
+  SOCIAL_HANDOVER: 'ASSIGNMENT',
   NDA: 'ASSIGNMENT',
   QUOTE: 'DUE',
   RECRUIT: 'DUE',

@@ -715,6 +715,7 @@ export const FIELD_POLICY = {
   'social.clientName': CLIENT_DIRECTORY,
   'social.title': CLIENT_DIRECTORY,
   'social.kind': PUBLIC,
+  'social.designRequest': PUBLIC,
   'social.step': PUBLIC,
   'social.stepAt': PUBLIC,
   'social.designerId': PUBLIC,

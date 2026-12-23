@@ -1,6 +1,7 @@
 'use client';
-// Add or change a Social Media Tracker post (PRD 1.5).
-import { SOCIAL_KIND_LABELS, SOCIAL_KINDS, socialWindow, type SocialKind, type SocialMonthView, type SocialPostView } from '@opshub/shared';
+// Add or change a Social Media Tracker post (PRD 1.5), or a design request that is not a post
+// (Design Tracker, 23 Dec 2026): that one starts at Design and needs a due date.
+import { DESIGN_REQUEST_KINDS, SOCIAL_KIND_LABELS, SOCIAL_POST_KINDS, socialWindow, type SocialKind, type SocialMonthView, type SocialPostView } from '@opshub/shared';
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, FieldLabel, Input, NativeSelect, SearchSelect, Textarea, useConfirm } from '@opshub/ui';
 import { useState, type ReactNode } from 'react';
 import { send, useAction } from '@/lib/client';
@@ -17,12 +18,30 @@ function Row({ label, optional, children }: { label: string; optional?: boolean;
   );
 }
 
-export function SocialForm({ view, post, open, onOpenChange }: { view: SocialMonthView; post?: SocialPostView; open: boolean; onOpenChange: (open: boolean) => void }) {
+export function SocialForm({
+  view,
+  post,
+  open,
+  onOpenChange,
+  request = false,
+  meId,
+}: {
+  view: SocialMonthView;
+  post?: SocialPostView;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Adding a design request rather than a post. */
+  request?: boolean;
+  meId?: string;
+}) {
+  const isRequest = post ? post.designRequest : request;
+  const kinds = isRequest ? DESIGN_REQUEST_KINDS : SOCIAL_POST_KINDS;
   const [clientId, setClientId] = useState(post?.clientId ?? '');
   const [title, setTitle] = useState(post?.title ?? '');
-  const [kind, setKind] = useState<SocialKind>(post?.kind ?? 'STATIC');
+  const [kind, setKind] = useState<SocialKind>(post?.kind ?? kinds[0] ?? 'STATIC');
   const [designerId, setDesignerId] = useState(post?.designerId ?? '');
-  const [reviewerId, setReviewerId] = useState(post?.reviewerId ?? '');
+  // A design request comes back to whoever asked for it.
+  const [reviewerId, setReviewerId] = useState(post?.reviewerId ?? (request && meId ? meId : ''));
   const [dueDate, setDueDate] = useState(post?.dueDate ?? '');
   const [postOn, setPostOn] = useState(post?.postOn ?? '');
   const [link, setLink] = useState(post?.link ?? '');
@@ -47,7 +66,9 @@ export function SocialForm({ view, post, open, onOpenChange }: { view: SocialMon
       note: note.trim() || null,
       clientRequest: clientRequest.trim() || null,
     };
-    const ok = post ? await run(() => send('PATCH', `/social/${post.id}`, fields)) : await run(() => send('POST', '/social', { ...fields, month: view.month }));
+    const ok = post
+      ? await run(() => send('PATCH', `/social/${post.id}`, fields))
+      : await run(() => send('POST', '/social', { ...fields, month: view.month, ...(isRequest ? { designRequest: true } : {}) }));
     if (ok) onOpenChange(false);
   };
 
@@ -55,8 +76,14 @@ export function SocialForm({ view, post, open, onOpenChange }: { view: SocialMon
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{post ? 'Change post' : `Add a post to ${monthName(view.month)}`}</DialogTitle>
-          <DialogDescription>{post ? 'Change who makes it, who checks it, the dates or the comments.' : 'It starts at Content plan.'}</DialogDescription>
+          <DialogTitle>{post ? (isRequest ? 'Change design request' : 'Change post') : isRequest ? 'Ask for a design' : `Add a post to ${monthName(view.month)}`}</DialogTitle>
+          <DialogDescription>
+            {post
+              ? 'Change who makes it, who checks it, the dates or the comments.'
+              : isRequest
+                ? 'For design work that is not a social post, like an ad creative or a banner. It goes straight to the designer.'
+                : 'It starts at Content plan.'}
+          </DialogDescription>
         </DialogHeader>
         <form
           className="grid gap-3 sm:grid-cols-2"
@@ -70,7 +97,7 @@ export function SocialForm({ view, post, open, onOpenChange }: { view: SocialMon
           </Row>
           <Row label="Type">
             <NativeSelect aria-label="Type" value={kind} onChange={(e) => setKind(e.target.value as SocialKind)}>
-              {SOCIAL_KINDS.map((k) => (
+              {(kinds.includes(kind) ? kinds : [kind, ...kinds]).map((k) => (
                 <option key={k} value={k}>
                   {SOCIAL_KIND_LABELS[k]}
                 </option>
@@ -78,8 +105,13 @@ export function SocialForm({ view, post, open, onOpenChange }: { view: SocialMon
             </NativeSelect>
           </Row>
           <div className="sm:col-span-2">
-            <Row label="Post">
-              <Input aria-label="Post" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Diwali offer reel" />
+            <Row label={isRequest ? 'What to design' : 'Post'}>
+              <Input
+                aria-label={isRequest ? 'What to design' : 'Post'}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder={isRequest ? 'e.g. Google Ads banner set, 3 sizes' : 'e.g. Diwali offer reel'}
+              />
             </Row>
           </div>
           <Row label="Designer" optional>
@@ -88,20 +120,28 @@ export function SocialForm({ view, post, open, onOpenChange }: { view: SocialMon
           <Row label="Reviewer" optional>
             <SearchSelect aria-label="Reviewer" options={people} value={reviewerId} onChange={setReviewerId} placeholder="No one yet" />
           </Row>
-          <Row label={`Due date (blank: ${dayMonth(socialWindow(post?.month ?? view.month).deadline)})`} optional>
-            <Input aria-label="Due date" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-          </Row>
-          <Row label="Post on" optional>
-            <Input aria-label="Post on" type="date" value={postOn} onChange={(e) => setPostOn(e.target.value)} />
-          </Row>
+          {isRequest ? (
+            <Row label="Due date">
+              <Input aria-label="Due date" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+            </Row>
+          ) : (
+            <>
+              <Row label={`Due date (blank: ${dayMonth(socialWindow(post?.month ?? view.month).deadline)})`} optional>
+                <Input aria-label="Due date" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+              </Row>
+              <Row label="Post on" optional>
+                <Input aria-label="Post on" type="date" value={postOn} onChange={(e) => setPostOn(e.target.value)} />
+              </Row>
+            </>
+          )}
           <div className="sm:col-span-2">
             <Row label="Link to the creative" optional>
               <Input aria-label="Link to the creative" type="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://drive.google.com/…" />
             </Row>
           </div>
           <div className="sm:col-span-2">
-            <Row label="Comments" optional>
-              <Textarea aria-label="Comments" rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
+            <Row label={isRequest ? 'Brief' : 'Comments'} optional>
+              <Textarea aria-label={isRequest ? 'Brief' : 'Comments'} rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
             </Row>
           </div>
           <div className="sm:col-span-2">
@@ -140,7 +180,7 @@ export function SocialForm({ view, post, open, onOpenChange }: { view: SocialMon
               <Button type="button" variant="tertiary" onClick={() => onOpenChange(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={busy || !clientId || !title.trim()}>
+              <Button type="submit" disabled={busy || !clientId || !title.trim() || (isRequest && !dueDate)}>
                 {post ? 'Save' : 'Add'}
               </Button>
             </div>
