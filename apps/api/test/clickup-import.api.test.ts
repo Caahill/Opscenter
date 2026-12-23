@@ -106,6 +106,64 @@ describe('ClickUp import, write mode', () => {
     expect((await ctx.prisma.task.findFirstOrThrow({ where: { title: 'Fix titles', project: { client: { website: domain } } } })).assigneeId).toBe(user.id);
   });
 
+  it('fills blank due dates and priorities, never what someone changed here', async () => {
+    const run = (s: ImportSource) => writeImport(ctx.prisma, crypto, s, { actorId: adminId, pmId: adminId, staffDomains: ['syspree.example'], scramble: false });
+    const due = new Date('2026-03-02T00:00:00.000Z');
+    const names = ['blank', 'cleared', 'set', 'unassigned'];
+    const base = (withDates: boolean): ImportSource => ({
+      clients: [{ key: `fill ${RUN}`, kind: 'name', name: `Fill ${RUN}` }],
+      projects: names.map((n) => ({ taskId: id(n), department: 'SEO', stage: 'Backlinks', statusType: 'ACTIVE', clientKey: `fill ${RUN}`, taskType: 'DELIVERABLE' })),
+      tasks: names.map((n) => ({
+        id: id(n), name: `${n} ${RUN}`, text: `mail fill-${n}.${RUN}@example.com`, createdAt: null, assignees: n === 'unassigned' ? ['Manoj Member'] : [], parentId: null, statusType: 'ACTIVE',
+        ...(withDates ? { dueDate: due, priority: 'URGENT' as const } : {}),
+      })),
+    });
+    await run(base(false));
+    const task = (n: string) => ctx.prisma.task.findFirstOrThrow({ where: { title: `${n} ${RUN}` } });
+    // Edited through the app, so each change is in the task's history.
+    const cookie = await ctx.cookieFor(AS.ADMIN);
+    const patch = async (n: string, body: object) => ctx.http().patch(`/api/v1/tasks/${(await task(n)).id}`).set('Cookie', cookie).send(body).expect(200);
+    await patch('cleared', { dueDate: '2026-05-01', priority: 'HIGH' });
+    await patch('cleared', { dueDate: null, priority: 'NORMAL' });
+    await patch('set', { dueDate: '2026-06-01', priority: 'LOW' });
+    await patch('unassigned', { assigneeId: null });
+    await ctx.prisma.contact.deleteMany({ where: { client: { companyName: `Fill ${RUN}` } } });
+
+    const stats = await run(base(true));
+    expect(stats.filled).toEqual({ dueDates: 2, priorities: 2, assignees: 0, moved: 0 });
+    expect(await task('blank')).toMatchObject({ dueDate: due, priority: 'URGENT' });
+    expect(await task('cleared')).toMatchObject({ dueDate: null, priority: 'NORMAL' });
+    expect(await task('set')).toMatchObject({ dueDate: new Date('2026-06-01T00:00:00.000Z'), priority: 'LOW' });
+    expect((await task('unassigned')).assigneeId).toBeNull();
+    // Contacts deleted in Ops Hub do not come back.
+    expect(await ctx.prisma.contact.count({ where: { client: { companyName: `Fill ${RUN}` } } })).toBe(0);
+    expect((await run(base(true))).filled).toEqual({ dueDates: 0, priorities: 0, assignees: 0, moved: 0 });
+  });
+
+  it('moves Advanced SEO work off the SEO board as the same project', async () => {
+    const adv = (department: 'SEO' | 'ADVANCED_SEO'): ImportSource => ({
+      clients: [{ key: `adv ${RUN}`, kind: 'name', name: `Adv ${RUN}` }],
+      projects: ['m1', 'm2'].map((n) => ({ taskId: id(n), department, stage: 'Backlinks', statusType: 'ACTIVE', clientKey: `adv ${RUN}`, taskType: 'DELIVERABLE' })),
+      tasks: ['m1', 'm2'].map((n) => ({ id: id(n), name: `${n} ${RUN}`, text: '', createdAt: null, assignees: [], parentId: null, statusType: 'ACTIVE' })),
+    });
+    const run = (s: ImportSource) => writeImport(ctx.prisma, crypto, s, { actorId: adminId, pmId: adminId, staffDomains: [], scramble: false });
+    const find = (n: string) => ctx.prisma.project.findFirstOrThrow({ where: { tasks: { some: { title: `${n} ${RUN}` } } }, include: { stage: { include: { pipeline: true } }, team: true, tasks: { include: { stage: { include: { pipeline: true } } } } } });
+    await run(adv('SEO'));
+    const before = await find('m1');
+    await ctx.prisma.task.updateMany({ where: { projectId: before.id }, data: { stageId: before.stageId } });
+    // A team already set an SEO package on the second one: left for a person to decide.
+    const pkg = await ctx.prisma.package.findFirstOrThrow({ where: { department: 'SEO' } });
+    await ctx.prisma.project.update({ where: { id: (await find('m2')).id }, data: { packageId: pkg.id } });
+
+    expect((await run(adv('ADVANCED_SEO'))).filled.moved).toBe(1);
+    const after = await find('m1');
+    expect(after).toMatchObject({ id: before.id, department: 'ADVANCED_SEO', statusType: 'ACTIVE', stage: { name: 'Backlinks', pipeline: { department: 'ADVANCED_SEO' } }, team: { department: 'ADVANCED_SEO' } });
+    expect(after.pipelineId).toBe(after.stage.pipelineId);
+    expect(after.tasks[0]).toMatchObject({ teamId: after.teamId, stage: { pipeline: { department: 'ADVANCED_SEO' } } });
+    expect(await find('m2')).toMatchObject({ department: 'SEO', packageId: pkg.id });
+    expect((await run(adv('ADVANCED_SEO'))).filled.moved).toBe(0);
+  });
+
   it('scramble mode (staging rehearsal) writes invented names and no client details', async () => {
     const s = source();
     const rehearsal: ImportSource = {

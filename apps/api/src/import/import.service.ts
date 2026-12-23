@@ -8,12 +8,15 @@ import { buildPlan, importRecords, loadMapping, MAPPING_PATH, parseCsv, tasksFro
 import { present } from '@opshub/policy';
 import {
   IMPORT_KINDS,
+  type ClickUpImportChanges,
   type ClickUpImportSummary,
   type ImportFileView,
   type ImportJobView,
   type ImportKind,
   type ImportRunInput,
   type StaffImportRow,
+  dayDate,
+  todayIn,
 } from '@opshub/shared';
 import ExcelJS from 'exceljs';
 import type { PrismaClient } from '@opshub/db';
@@ -25,7 +28,8 @@ import { CryptoService } from '../crypto/crypto.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { IncomingFile } from '../projects/projects.service';
 import { UsersService } from '../users/users.service';
-import { writeImport } from './clickup-writer';
+import { planFill } from './clickup-fill';
+import { assigneeFinder, SOURCE, writeImport } from './clickup-writer';
 import { ImportJobDto, ImportPreviewDto } from './import.dtos';
 import { findStaffHeader, guessEmail, readStaffSheet } from './staff-sheet';
 
@@ -151,7 +155,32 @@ export class ImportService {
       sensitive: plan.extractions.length,
       unmatchedAssignees: [...unmatched].sort(),
       clientNames: records.clients.map((c) => c.name),
+      changes: await this.clickUpChanges(records),
       canWrite: this.canWriteClickUp,
+    };
+  }
+
+  /** Reads only: the same plan the import saves (clickup-fill.ts). */
+  private async clickUpChanges(records: ReturnType<typeof importRecords>): Promise<ClickUpImportChanges> {
+    const links = new Map((await this.prisma.importLink.findMany({ where: { source: SOURCE } })).map((l) => [l.externalId, l.entityId]));
+    const users = await this.prisma.user.findMany({ select: { id: true, name: true, email: true, active: true } });
+    const plan = await planFill(this.prisma as unknown as PrismaClient, records, links, assigneeFinder(users));
+    const today = dayDate(todayIn('Asia/Kolkata'));
+    const due = plan.tasks.filter((t) => t.dueDate);
+    const priorities = plan.tasks.filter((t) => t.priority);
+    return {
+      newClients: records.clients.filter((c) => !links.has(`client:${c.key}`)).length,
+      newProjects: records.projects.filter((p) => !links.has(`task:${p.taskId}`)).length,
+      newSubtasksLeftOut: records.tasks.filter((t) => t.parentId && links.has(`task:${t.parentId}`) && !links.has(`task:${t.id}`)).length,
+      dueDates: due.length,
+      dueDatesOpen: due.filter((t) => t.open).length,
+      overdue: due.filter((t) => t.open && t.dueDate! < today).length,
+      priorities: priorities.length,
+      prioritiesOpen: priorities.filter((t) => t.open).length,
+      assignees: plan.tasks.filter((t) => t.assigneeId).length,
+      kept: plan.kept,
+      moves: plan.moves.map(({ client, stage, open }) => ({ client, stage, open })),
+      stays: plan.stays,
     };
   }
 
@@ -258,6 +287,6 @@ export class ImportService {
       scramble: false,
     });
     const unmatched = stats.unmatchedAssignees.size;
-    return `${stats.clients.created} clients, ${stats.projects.created} projects, ${stats.tasks.created} tasks added${stats.tasks.existing ? ` (${stats.tasks.existing} already there)` : ''}${unmatched ? `; ${unmatched} assignees not found, their tasks are unassigned` : ''}`;
+    return `${stats.clients.created} clients, ${stats.projects.created} projects, ${stats.tasks.created} tasks added${stats.tasks.existing ? ` (${stats.tasks.existing} already there)` : ''}${unmatched ? `; ${unmatched} assignees not found, their tasks are unassigned` : ''}; filled ${stats.filled.dueDates} due dates, ${stats.filled.priorities} priorities and ${stats.filled.assignees} assignees; ${stats.filled.moved} projects moved to the Advanced SEO board`;
   }
 }

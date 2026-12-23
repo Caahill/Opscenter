@@ -27,6 +27,25 @@ export interface StaffImportRow {
   check: string | null;
 }
 
+/** Existing work is only filled where it is blank; edits made in Ops Hub are never replaced. */
+export interface ClickUpImportChanges {
+  newClients: number;
+  newProjects: number;
+  /** Subtasks added in ClickUp to work already imported: not brought in. */
+  newSubtasksLeftOut: number;
+  dueDates: number;
+  dueDatesOpen: number;
+  /** Open tasks that will show as overdue once they get their ClickUp date. */
+  overdue: number;
+  priorities: number;
+  prioritiesOpen: number;
+  assignees: number;
+  /** Tasks changed in Ops Hub since the import: left as they are. */
+  kept: number;
+  moves: Array<{ client: string; stage: string; open: boolean }>;
+  stays: Array<{ client: string; reason: string }>;
+}
+
 export interface ClickUpImportSummary {
   clients: number;
   projects: number;
@@ -40,6 +59,8 @@ export interface ClickUpImportSummary {
   unmatchedAssignees: string[];
   /** Client names the import creates (the Content Tracker preview counts them as found). */
   clientNames: string[];
+  /** What importing would change in Ops Hub, compared with what is there now. */
+  changes: ClickUpImportChanges;
   /** False off the live site: the ClickUp write runs only on production. */
   canWrite: boolean;
 }

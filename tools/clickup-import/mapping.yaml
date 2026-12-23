@@ -17,7 +17,7 @@ lists:
   - { id: "11936099", name: "AMC", department: AMC, dateFields: { "Start Date": startDate, "End Date": endDate } }
   - { id: "901606861968", name: "Speed Audit Responsiveness Audit", department: SPEED_AUDIT }
   - { id: "49349407", name: "SEO", department: SEO, packageTier: Standard }
-  - { id: "11948175", name: "Advanced seo", department: SEO, packageTier: Advanced }
+  - { id: "11948175", name: "Advanced seo", department: ADVANCED_SEO, packageTier: Advanced }
   # Found in the Dec 2026 export: 2 tasks; imported as SEO work (decided by the team, Dec 2026).
   - { id: "search-console-issues", name: "Search Console Issues", department: SEO }
   - { id: "9802117", name: "Google Ads", department: GOOGLE_ADS }
@@ -51,7 +51,8 @@ statuses:
     "active amc": { stage: "Active", statusType: ACTIVE }
   SPEED_AUDIT:
     "in progress": { stage: "Audit", statusType: ACTIVE }
-  SEO:
+  # Advanced SEO has its own board with the same stages; Admin > Import moves what an earlier run put on SEO.
+  ADVANCED_SEO: &seo
     # The SEO boxes match the ClickUp board one to one (PRD 1.1 Phases, Dec 2026).
     "pre sales seo audits": { stage: "Access", statusType: NOT_STARTED }
     "on boarding": { stage: "Onboarding", statusType: ACTIVE }
@@ -76,6 +77,7 @@ statuses:
     "stop work": { stage: "Stop Work", statusType: STOPPED }
     "stopped work": { stage: "Stop Work", statusType: STOPPED }
     "project stopped": { stage: "Stop Work", statusType: STOPPED }
+  SEO: *seo
   GOOGLE_ADS:
     "keyword analysis budgeting": { stage: "Keyword analysis and budgeting", statusType: ACTIVE }
     "strategy call": { stage: "Strategy call", statusType: ACTIVE }

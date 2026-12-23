@@ -88,7 +88,7 @@ describe('Admin > Import', () => {
     expect(pat.check).toMatch(/guessed/);
     expect(staff.find((s) => s.name === 'Manoj Member')).toMatchObject({ status: 'EXISTS', check: null });
 
-    expect(p.files[1]!.clickup).toMatchObject({ clients: 1, projects: 1, tasks: 1, gaps: 0, canWrite: false, unmatchedAssignees: [`Zorro${RUN} Example`] });
+    expect(p.files[1]!.clickup).toMatchObject({ clients: 1, projects: 1, tasks: 1, gaps: 0, canWrite: false, changes: { newClients: 1, newProjects: 1, dueDates: 0, moves: [], stays: [] }, unmatchedAssignees: [`Zorro${RUN} Example`] });
     // Demo Co exists; the ClickUp client comes first; Nowhere is a new client the import adds.
     expect(p.files[2]!.content).toMatchObject({ month: MONTH, dryRun: true, toAdd: 3, unmatchedClients: [], newClients: [`Nowhere${RUN} Example Ltd`] });
     expect(await ctx.prisma.contentItem.count({ where: { month: MONTH } })).toBe(0);

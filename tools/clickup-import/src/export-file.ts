@@ -106,6 +106,8 @@ export function tasksFromExport(rows: string[][], mapping: Mapping): ExportRead 
     assignees: col('Assignees'),
     tags: col('Tags'),
     created: col('Created', 'Date Created'),
+    due: col('Due Date'),
+    priority: col('Priority'),
     description: col('Description', 'Task Content'),
     comments: col('Comments'),
     archived: col('Archived'),
@@ -156,6 +158,8 @@ export function tasksFromExport(rows: string[][], mapping: Mapping): ExportRead 
       text_content: [description, comments].filter(Boolean).join('\n\n'),
       status: { status: get(r, at.status) },
       date_created: epochMs(get(r, opt.created)),
+      due_date: epochMs(get(r, opt.due)) ?? null,
+      priority: listed(r, opt.priority) ? { id: listed(r, opt.priority) } : null,
       parent: listed(r, opt.parent) || null,
       assignees: assignees.map((username) => ({ username })),
       tags: listed(r, opt.tags)

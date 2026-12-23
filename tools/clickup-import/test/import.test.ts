@@ -163,6 +163,25 @@ describe('dry run from a ClickUp CSV export (invented data)', () => {
     expect(read.tasksByList.get('7777694')?.[0]?.text_content).toBe('line one\nline two, with "quotes"');
   });
 
+  it('brings due dates (the day in India) and priorities, and puts Advanced seo on its own board', () => {
+    const lines = [
+      'Folder Name/Path,List Name,Task ID,Task Name,Parent ID,Status,Date Created,Due Date,Priority',
+      // 1772404200000 is 2 Mar 2026 04:00 in India, still 1 Mar in UTC.
+      'SEO,Advanced seo,d1,https://alpha-example.com/,null,implementation- (pooja),1772445600000,1772404200000,1',
+      'SEO,SEO,d2,beta-example.com,null,on page,1772445600000,,null',
+      'SEO,SEO,d3,gamma-example.com,null,on page,1772445600000,2026-03-05,low',
+    ];
+    const read = tasksFromExport(parseCsv(lines.join('\n')), mapping);
+    const plan = buildPlan(mapping, read.tasksByList);
+    expect(plan.gaps).toEqual([]);
+    const { tasks, projects } = importRecords(mapping, read.tasksByList, plan);
+    const day = (id: string) => tasks.find((t) => t.id === id)!;
+    expect(day('d1')).toMatchObject({ dueDate: new Date('2026-03-02T00:00:00.000Z'), priority: 'URGENT' });
+    expect(day('d2')).toMatchObject({ dueDate: null, priority: null });
+    expect(day('d3')).toMatchObject({ dueDate: new Date('2026-03-05T00:00:00.000Z'), priority: 'LOW' });
+    expect(projects.find((p) => p.taskId === 'd1')).toMatchObject({ department: 'ADVANCED_SEO', stage: 'On-page Implementation' });
+  });
+
   it('reads the 2026 export layout: bracketed folders and assignees, epoch dates, JSON comments', () => {
     const q = (v: string) => `"${v.replace(/"/g, '""')}"`;
     const head = ['Task ID', 'Task Name', 'Task Content', 'Status', 'Date Created', 'Parent ID', 'Assignees', 'Tags', 'List Name', 'Folder Name/Path', 'Comments'];

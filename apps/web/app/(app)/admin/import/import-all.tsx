@@ -5,6 +5,7 @@ import {
   CONTENT_SECTION_LABELS,
   IMPORT_KIND_LABELS,
   ROLES,
+  type ClickUpImportChanges,
   type ImportFileView,
   type ImportJobView,
   type ImportPreviewView,
@@ -208,6 +209,7 @@ function FileCard({ f, children }: { f: ImportFileView; children?: React.ReactNo
             {n(f.clickup.clients, 'client')}, {n(f.clickup.projects, 'project')}, {n(f.clickup.tasks, 'task')} and {n(f.clickup.subtasks, 'subtask')}.
             {f.clickup.sensitive ? ` ${n(f.clickup.sensitive, 'email, phone or login', 'emails, phones or logins')} in task text go to contacts and credentials.` : ''}
           </p>
+          <ClickUpChanges c={f.clickup.changes} />
           {f.clickup.gaps ? <p className="text-error">{n(f.clickup.gaps, 'ClickUp list and status pair')} not mapped yet. The developer adds them to mapping.yaml first.</p> : null}
           {!f.clickup.canWrite ? <p className="text-[#b45309]">This is not the live site, so the ClickUp part only previews here.</p> : null}
           {f.clickup.unmatchedAssignees.length ? (
@@ -230,6 +232,44 @@ function FileCard({ f, children }: { f: ImportFileView; children?: React.ReactNo
       ) : null}
       {children}
     </Card>
+  );
+}
+
+/** What Import would change in Ops Hub now. Work already there is only filled where it is blank. */
+function ClickUpChanges({ c }: { c: ClickUpImportChanges }) {
+  return (
+    <div className="grid gap-1 rounded-md border border-border p-3" data-testid="clickup-changes">
+      <p className="font-medium">What Import would change</p>
+      <ul className="grid list-disc gap-1 pl-5">
+        <li>
+          New: {n(c.newClients, 'client')} and {n(c.newProjects, 'project')}.
+        </li>
+        <li>
+          Due dates: {c.dueDates} filled in, {c.dueDatesOpen} of them on open tasks. {n(c.overdue, 'open task')} will show as overdue.
+        </li>
+        <li>
+          Priorities: {c.priorities} filled in, {c.prioritiesOpen} of them on open tasks.
+        </li>
+        <li>Assignees: {n(c.assignees, 'unassigned task')} given to the person from ClickUp.</li>
+        <li>Kept as they are: {n(c.kept, 'task')} where Ops Hub already has a different due date or priority.</li>
+        <li>Moved from the SEO board to Advanced SEO: {n(c.moves.length, 'project')}.</li>
+        {c.newSubtasksLeftOut ? <li>Not brought in: {n(c.newSubtasksLeftOut, 'subtask')} added in ClickUp after the first import.</li> : null}
+      </ul>
+      {c.moves.length ? (
+        <details>
+          <summary className="cursor-pointer text-muted">Advanced SEO moves</summary>
+          <ul className="mt-1 grid gap-1">
+            {c.moves.map((m, i) => (
+              <li key={i}>
+                {m.client}: {m.stage}
+                {m.open ? '' : ' (closed)'}
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+      {c.stays.length ? <p className="text-[#b45309]">Stays on the SEO board: {c.stays.map((s) => `${s.client} (${s.reason})`).join(', ')}.</p> : null}
+    </div>
   );
 }
 
