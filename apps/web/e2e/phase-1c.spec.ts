@@ -93,7 +93,7 @@ test.describe.serial('Phase 1C: leave, capacity and the weekly planner', () => {
     await tlPage.goto(`/planner/${seoTeamId}?week=${WEEK}`);
     await expect(cell(tlPage, NAME, day(1)).getByText('On leave')).toBeVisible();
     await expect(cell(tlPage, NAME, day(2)).getByText('On leave')).toBeVisible();
-    await expect(row(tlPage, NAME).getByText('Leave 2d')).toBeVisible();
+    await expect(row(tlPage, NAME).getByText('Leave 2d', { exact: true })).toBeVisible();
     // 40 h over 5 days: two days of leave leave 24 h.
     await expect(row(tlPage, NAME).getByText('7h of 24h')).toBeVisible();
 

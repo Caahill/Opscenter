@@ -23,6 +23,8 @@ import { PlannerService } from './capacity/planner.service';
 import { ChatController } from './chat/chat.controller';
 import { ChatService } from './chat/chat.service';
 import { CatalogController, CatalogService } from './catalog/catalog.controller';
+import { ClientMergeController } from './clients/client-merge.controller';
+import { ClientMergeService } from './clients/client-merge.service';
 import { ClientsController } from './clients/clients.controller';
 import { ClientsService } from './clients/clients.service';
 import { ActivityService } from './common/activity.service';
@@ -106,7 +108,8 @@ export class AppModule {
         UsersController,
         TeamsController,
         AuditController,
-        ClientsController,
+    ClientMergeController,
+    ClientsController,
         CatalogController,
         ProjectsController,
         TasksController,
@@ -145,7 +148,8 @@ export class AppModule {
         ActivityService,
         DirectoryService,
         StorageService,
-        ClientsService,
+    ClientMergeService,
+    ClientsService,
         CredentialsService,
         CatalogService,
         ProjectsQueries,

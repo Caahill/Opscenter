@@ -693,6 +693,13 @@ export const FIELD_POLICY = {
   // Admin > Import (Admin only route): file previews hold client and staff names; the job holds counts.
   'importPreview.files': CLIENT_DIRECTORY,
   'importPreview.teams': PUBLIC,
+  'clientDuplicates.groups': CLIENT_DIRECTORY,
+  'clientMerge.keep': CLIENT_DIRECTORY,
+  'clientMerge.remove': CLIENT_DIRECTORY,
+  'clientMerge.moves': CLIENT_DIRECTORY,
+  'clientMerge.filled': CLIENT_DIRECTORY,
+  'clientMerge.warnings': CLIENT_DIRECTORY,
+  'clientMerge.merged': PUBLIC,
   'importJob.id': PUBLIC,
   'importJob.state': PUBLIC,
   'importJob.steps': CLIENT_DIRECTORY,

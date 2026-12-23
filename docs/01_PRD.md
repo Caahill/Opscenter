@@ -198,7 +198,7 @@ P0 ships in v1, P1 follows soon after, P2 is designed for but not built. Each re
 
 1. **P0 Department boards.** One board per department showing projects by stage, with list, board and calendar views. Filters: PM, assignee, client market, health, priority, package.
     - Accept when a PM can see all 9 department pipelines from the baseline and move a project between stages, with the move logged.
-2. **P0 Client 360 page.** One page per client showing every linked project, open tasks, recent communications, billing requests and renewal dates.
+2. **P0 Client 360 page.** One page per client showing every linked project, open tasks, recent communications, billing requests and renewal dates. Duplicate clients (23 Dec 2026): Admin merges two records of one client after a preview of what moves; everything goes to the client that is kept and the other record is deleted.
     - Accept when a client with SEO, Google Ads and AMC shows all three projects on one page.
 3. **P0 Hand-off between departments.** Onboarding hands a client to one or more departments; Web Development hands a live site to AMC. Hand-off creates the new project, carries over files and history, and notifies the receiving Team Leader.
     - Accept when no task has to be copied or moved by hand to change department.
@@ -330,7 +330,7 @@ P0 ships in v1, P1 follows soon after, P2 is designed for but not built. Each re
 ### 7. Admin and migration
 
 1. **P0 Users and roles.** Invite users, assign roles and teams, deactivate leavers. Deactivating a user reassigns their open tasks to the Team Leader.
-2. **P0 ClickUp import.** Import clients, tasks, statuses, comments, attachments and activity from the ClickUp workspace, mapping each list to its new pipeline and stage.
+2. **P0 ClickUp import.** Import clients, tasks, statuses, comments, attachments and activity from the ClickUp workspace, mapping each list to its new pipeline and stage. Importing again (23 Dec 2026) fills due dates, priorities and assignees that are still blank and never replaces anything changed in Ops Hub; Advanced SEO clients go to their own board. The preview shows every change before it is saved.
 3. **P0 Credential extraction.** During import, detect usernames and passwords in task descriptions, move them into the encrypted vault and remove them from the text.
 4. **P0 Audit log.** Every view of unmasked contact data, project value or credentials, and every role change, is logged with user and time.
 

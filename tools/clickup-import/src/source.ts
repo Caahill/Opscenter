@@ -1,6 +1,6 @@
 // Plan + ClickUp tasks -> the flat records the write step creates (apps/api/src/import/clickup-writer.ts).
 // Pure: no network, no DB.
-import type { Department, StatusType, TaskType } from '@opshub/db';
+import type { Department, Priority, StatusType, TaskType } from '@opshub/db';
 import type { ClickUpTask } from './clickup';
 import { resolveStatus, type Mapping } from './mapping';
 import type { ImportPlan } from './plan';
@@ -8,10 +8,24 @@ import type { ImportPlan } from './plan';
 export interface ImportRecords {
   clients: Array<{ key: string; kind: 'domain' | 'name'; name: string }>;
   projects: Array<{ taskId: string; department: Department; stage: string | null; statusType: StatusType | null; clientKey: string; taskType: TaskType }>;
-  tasks: Array<{ id: string; name: string; text: string; createdAt: Date | null; assignees: string[]; parentId: string | null; statusType: StatusType }>;
+  tasks: Array<{ id: string; name: string; text: string; createdAt: Date | null; assignees: string[]; parentId: string | null; statusType: StatusType; dueDate: Date | null; priority: Priority | null }>;
 }
 
 const TASK_TYPES: readonly TaskType[] = ['DELIVERABLE', 'CHANGE_REQUEST', 'REPORT', 'FIX', 'INTERNAL', 'PRESALES_REQUEST'];
+
+const PRIORITIES: Record<string, Priority> = { '1': 'URGENT', '2': 'HIGH', '3': 'NORMAL', '4': 'LOW', urgent: 'URGENT', high: 'HIGH', normal: 'NORMAL', low: 'LOW' };
+
+function priorityOf(t: ClickUpTask): Priority | null {
+  const p = t.priority;
+  return PRIORITIES[(p?.id ?? '').toLowerCase()] ?? PRIORITIES[(p?.priority ?? '').toLowerCase()] ?? null;
+}
+
+const DAY = 86_400_000;
+/** ClickUp gives a moment (4 am India time for "no time"); Ops Hub keeps the day in India, as midnight UTC. */
+function dueDay(ms: string | null | undefined): Date | null {
+  const n = Number(ms);
+  return ms && Number.isFinite(n) ? new Date(Math.floor((n + 5.5 * 3_600_000) / DAY) * DAY) : null;
+}
 
 export function importRecords(mapping: Mapping, tasksByList: Map<string, ClickUpTask[]>, plan: ImportPlan): ImportRecords {
   const departmentOf = new Map<string, Department>();
@@ -39,6 +53,8 @@ export function importRecords(mapping: Mapping, tasksByList: Map<string, ClickUp
       assignees: (t.assignees ?? []).map((a) => a.username ?? a.email ?? '').filter(Boolean),
       parentId: t.parent ?? null,
       statusType: status?.statusType ?? 'NOT_STARTED',
+      dueDate: dueDay(t.due_date),
+      priority: priorityOf(t),
     });
   }
 

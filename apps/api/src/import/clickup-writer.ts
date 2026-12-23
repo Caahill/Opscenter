@@ -1,13 +1,14 @@
 // ClickUp import, write mode (TechSpec 7.4). Turns the dry-run plan into clients, projects and
 // tasks. Re-runnable: every source record is linked through ImportLink, so a second run creates
-// nothing twice. Contact details and logins found in task text go to the encrypted vault and the
+// nothing twice; it only fills due dates, priorities and assignees still blank (clickup-fill.ts). Contact details and logins found in task text go to the encrypted vault and the
 // task text keeps only the masked placeholders.
 import { randomUUID } from 'node:crypto';
-import type { Department, Prisma, PrismaClient, StatusType, TaskType } from '@opshub/db';
+import type { Department, Priority, Prisma, PrismaClient, StatusType, TaskType } from '@opshub/db';
 import { PROJECT_TYPE_BY_DEPARTMENT } from '@opshub/db';
 import { findSensitive, maskBody } from '@opshub/policy';
 import { MARKET_CALLING_CODES } from '@opshub/shared';
 import type { CryptoService } from '../crypto/crypto.service';
+import { applyFill, planFill } from './clickup-fill';
 
 export const SOURCE = 'clickup';
 
@@ -35,6 +36,10 @@ export interface SourceTask {
   assignees: string[];
   parentId: string | null;
   statusType: StatusType;
+  /** Due day, as midnight UTC like every Ops Hub due date. */
+  dueDate?: Date | null;
+  /** Null when ClickUp had none. */
+  priority?: Priority | null;
 }
 
 export interface ImportSource {
@@ -63,6 +68,8 @@ export interface WriteStats {
   credentials: { created: number; existing: number };
   unmatchedAssignees: Map<string, number>;
   missingStage: number;
+  /** Filled on tasks imported before; `moved` counts Advanced SEO projects put on their own board. */
+  filled: { dueDates: number; priorities: number; assignees: number; moved: number };
 }
 
 const TLD_MARKET: Array<[RegExp, string]> = [
@@ -84,6 +91,27 @@ export function marketFor(client: SourceClient): string {
 
 const lower = (s: string) => s.trim().toLowerCase();
 
+/** Who a ClickUp assignee is in Ops Hub: by name, email or a first name only one active person has. */
+export function assigneeFinder(users: Array<{ id: string; name: string; email: string; active: boolean }>, unmatched = new Map<string, number>()) {
+  const byName = new Map<string, string | null>();
+  for (const u of users) {
+    if (!u.active) continue;
+    for (const k of [lower(u.name), lower(u.email), lower(u.name.split(/\s+/)[0] ?? '')]) {
+      if (!k) continue;
+      // A first name two people share matches nobody.
+      byName.set(k, byName.has(k) && byName.get(k) !== u.id ? null : u.id);
+    }
+  }
+  return (names: string[]): string | null => {
+    for (const n of names) {
+      const id = byName.get(lower(n)) ?? byName.get(lower(n.split(/\s+/)[0] ?? ''));
+      if (id) return id;
+    }
+    for (const n of names) unmatched.set(n, (unmatched.get(n) ?? 0) + 1);
+    return null;
+  };
+}
+
 export async function writeImport(prisma: PrismaClient, crypto: CryptoService, source: ImportSource, opts: WriteOptions): Promise<WriteStats> {
   const log = opts.log ?? (() => undefined);
   const stats: WriteStats = {
@@ -94,33 +122,25 @@ export async function writeImport(prisma: PrismaClient, crypto: CryptoService, s
     credentials: { created: 0, existing: 0 },
     unmatchedAssignees: new Map(),
     missingStage: 0,
+    filled: { dueDates: 0, priorities: 0, assignees: 0, moved: 0 },
   };
 
   // Lookups loaded once.
-  const links = new Map((await prisma.importLink.findMany({ where: { source: SOURCE } })).map((l) => [l.externalId, l.entityId]));
+  const linkRows = await prisma.importLink.findMany({ where: { source: SOURCE } });
+  const links = new Map(linkRows.map((l) => [l.externalId, l.entityId]));
   const pipelines = await prisma.pipeline.findMany({ where: { active: true }, orderBy: { version: 'desc' }, include: { stages: { orderBy: { order: 'asc' } } } });
   const pipelineFor = new Map<Department, (typeof pipelines)[number]>();
   for (const p of pipelines) if (!pipelineFor.has(p.department)) pipelineFor.set(p.department, p);
   const teams = await prisma.team.findMany({ orderBy: { name: 'asc' } });
-  const users = await prisma.user.findMany({ select: { id: true, name: true, email: true } });
+  const users = await prisma.user.findMany({ select: { id: true, name: true, email: true, active: true } });
   const staffEmails = new Set(users.map((u) => lower(u.email)));
   const staffDomains = new Set(opts.staffDomains.map(lower));
-  const byName = new Map<string, string | null>();
-  for (const u of users) {
-    for (const k of [lower(u.name), lower(u.email), lower(u.name.split(/\s+/)[0] ?? '')]) {
-      if (!k) continue;
-      // A first name two people share matches nobody.
-      byName.set(k, byName.has(k) && byName.get(k) !== u.id ? null : u.id);
-    }
-  }
-  const assigneeFor = (names: string[]): string | null => {
-    for (const n of names) {
-      const id = byName.get(lower(n)) ?? byName.get(lower(n.split(/\s+/)[0] ?? ''));
-      if (id) return id;
-    }
-    for (const n of names) stats.unmatchedAssignees.set(n, (stats.unmatchedAssignees.get(n) ?? 0) + 1);
-    return null;
-  };
+  const assigneeFor = assigneeFinder(users, stats.unmatchedAssignees);
+  // Tasks a finished run already read for contacts: one deleted in Ops Hub since then stays deleted.
+  const lastRun = await prisma.auditLog.findFirst({ where: { action: 'IMPORT', entity: 'Import', entityId: SOURCE }, orderBy: { at: 'desc' }, select: { at: true } });
+  const contactsRead = new Set(lastRun ? linkRows.filter((l) => l.createdAt <= lastRun.at).map((l) => l.externalId) : []);
+  // Planned before anything new is created, so only earlier imports are filled.
+  const fill = await planFill(prisma, source, links, assigneeFor);
 
   const link = async (tx: Prisma.TransactionClient, externalId: string, entity: string, entityId: string) => {
     await tx.importLink.create({ data: { source: SOURCE, externalId, entity, entityId } });
@@ -173,12 +193,6 @@ export async function writeImport(prisma: PrismaClient, crypto: CryptoService, s
     const projectKey = `task:${p.taskId}`;
     if (links.has(projectKey)) {
       stats.projects.existing++;
-      // People invited since the last run: give them the imported tasks still unassigned.
-      for (const [key, t] of [[`main:${p.taskId}`, src] as const, ...(subtasksOf.get(p.taskId) ?? []).map((s) => [`task:${s.id}`, s] as const)]) {
-        const id = links.get(key);
-        const assigneeId = id ? assigneeFor(t.assignees) : null;
-        if (id && assigneeId) await prisma.task.updateMany({ where: { id, assigneeId: null }, data: { assigneeId } });
-      }
       continue;
     }
     const pipeline = pipelineFor.get(p.department);
@@ -226,6 +240,8 @@ export async function writeImport(prisma: PrismaClient, crypto: CryptoService, s
             type: p.taskType,
             description,
             assigneeId: assigneeFor(src.assignees),
+            dueDate: src.dueDate ?? null,
+            priority: src.priority ?? 'NORMAL',
             teamId: project.teamId,
             statusType,
             source: 'IMPORT',
@@ -254,6 +270,8 @@ export async function writeImport(prisma: PrismaClient, crypto: CryptoService, s
               type: p.taskType,
               description: opts.scramble ? null : maskBody(sub.text).trim() || null,
               assigneeId: assigneeFor(sub.assignees),
+              dueDate: sub.dueDate ?? null,
+              priority: sub.priority ?? 'NORMAL',
               teamId: project.teamId,
               statusType: sub.statusType,
               source: 'IMPORT',
@@ -272,7 +290,11 @@ export async function writeImport(prisma: PrismaClient, crypto: CryptoService, s
   }
   log(`Projects: ${stats.projects.created} created, ${stats.projects.existing} already imported`);
 
-  // 3. Contacts and logins found in task text (the text itself now holds only placeholders).
+  // 3. What earlier imports left blank, and Advanced SEO work on the SEO board.
+  stats.filled = await applyFill(prisma, fill, opts.actorId);
+  log(`Filled: ${stats.filled.dueDates} due dates, ${stats.filled.priorities} priorities, ${stats.filled.assignees} assignees; ${stats.filled.moved} projects moved to Advanced SEO`);
+
+  // 4. Contacts and logins found in task text (the text itself now holds only placeholders).
   if (!opts.scramble) {
     for (const [clientKey, projects] of projectsOf) {
       const clientId = links.get(`client:${clientKey}`);
@@ -280,9 +302,10 @@ export async function writeImport(prisma: PrismaClient, crypto: CryptoService, s
       const client = await prisma.client.findUniqueOrThrow({ where: { id: clientId }, select: { market: true } });
       const sources = projects.flatMap((p) => [tasks.get(p.taskId), ...(subtasksOf.get(p.taskId) ?? [])]).filter((t): t is SourceTask => !!t);
       for (const t of sources) {
+        const read = contactsRead.has(t.parentId ? `task:${t.id}` : `main:${t.id}`);
         const found = findSensitive(t.text);
         for (const f of found) {
-          if (f.kind === 'credential') continue;
+          if (read || f.kind === 'credential') continue;
           const email = f.kind === 'email' ? f.value.trim() : null;
           if (email && (staffEmails.has(lower(email)) || staffDomains.has(lower(email.split('@')[1] ?? '')))) {
             stats.contacts.skippedStaff++;
@@ -348,6 +371,7 @@ export async function writeImport(prisma: PrismaClient, crypto: CryptoService, s
         tasks: stats.tasks.created,
         contacts: stats.contacts.created,
         credentials: stats.credentials.created,
+        ...stats.filled,
       },
     },
   });

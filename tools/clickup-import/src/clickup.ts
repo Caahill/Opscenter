@@ -7,6 +7,10 @@ export interface ClickUpTask {
   description?: string | null;
   status: { status: string; type?: string };
   date_created?: string;
+  /** Epoch milliseconds. */
+  due_date?: string | null;
+  /** 1 urgent, 2 high, 3 normal, 4 low. */
+  priority?: { id?: string; priority?: string } | null;
   parent?: string | null;
   assignees?: Array<{ username?: string; email?: string }>;
   tags?: Array<{ name: string }>;

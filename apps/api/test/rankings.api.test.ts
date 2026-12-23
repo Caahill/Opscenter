@@ -2,7 +2,7 @@
 // SEO team leaders and members see their own department's clients; everyone else is refused.
 import { importRankingRuns } from '@opshub/db';
 import { FakeSerpConsole } from '@opshub/integrations';
-import { SerpConsoleFeed, type RankingDetailView, type RankingOverviewView, type RankingRunDetailView, type RankingRunView, type RankingSummaryView } from '@opshub/shared';
+import { SerpConsoleFeed, SerpConsoleRun, type RankingDetailView, type RankingOverviewView, type RankingRunDetailView, type RankingRunView, type RankingSummaryView } from '@opshub/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AS, RUN, startApp, type TestContext } from './helpers';
 
@@ -160,8 +160,8 @@ describe('Overview and Runs tabs (SERP Console parity)', () => {
 describe('rankings sync', () => {
   it('is idempotent by run id and skips domains with no client', async () => {
     const feed = SerpConsoleFeed.parse(await new FakeSerpConsole().finishedRuns(null));
-    const stray = { ...feed.runs[0]!, runId: `stray-${RUN}`, domain: `nobody-${RUN}.example.com` };
-    expect(await importRankingRuns(ctx.prisma, [...feed.runs, stray])).toEqual({ imported: 2, unmatched: 1 });
+    const stray = { ...SerpConsoleRun.parse(feed.runs[0]), runId: `stray-${RUN}`, domain: `nobody-${RUN}.example.com` };
+    expect(await importRankingRuns(ctx.prisma, [...feed.runs.map((r) => SerpConsoleRun.parse(r)), stray])).toEqual({ imported: 2, unmatched: 1 });
     expect(await ctx.prisma.rankingCheck.count({ where: { clientId: demoId } })).toBe(2);
     expect(await ctx.prisma.rankingKeyword.count({ where: { check: { clientId: demoId } } })).toBe(16);
   });
