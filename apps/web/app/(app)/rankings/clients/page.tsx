@@ -1,6 +1,7 @@
-// Rankings > Clients (PRD 6.4): each SEO and Advanced SEO client's latest run.
+// Rankings > Clients (PRD 6.4): each SEO and Advanced SEO client's latest run, and the
+// clients with no run yet.
 // Admin and PMs see every client; the SEO and Advanced SEO teams see their own department's clients.
-import { RANKING_DEPARTMENTS, type RankingDepartment, type RankingSummaryView } from '@opshub/shared';
+import { RANKING_DEPARTMENTS, type RankingClientView, type RankingDepartment, type RankingSummaryView } from '@opshub/shared';
 import { Button, EmptyState, Input, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
 import Link from 'next/link';
 import { NoAccess } from '@/components/no-access';
@@ -11,12 +12,14 @@ export default async function RankingsPage({ searchParams }: { searchParams: Pro
   const q = await searchParams;
   const team = RANKING_DEPARTMENTS.find((d) => d === q.team);
   const search = (q.q ?? '').trim().slice(0, 100);
-  const all = await apiIfAllowed<RankingSummaryView[]>('/rankings');
+  const [all, tracked] = await Promise.all([apiIfAllowed<RankingSummaryView[]>('/rankings'), apiIfAllowed<RankingClientView[]>('/rankings/manage')]);
   if (!all) return <NoAccess title="Rankings" />;
 
-  const teams = RANKING_DEPARTMENTS.filter((d) => all.some((r) => r.department === d));
+  const teams = RANKING_DEPARTMENTS.filter((d) => [...all, ...(tracked ?? [])].some((r) => r.department === d));
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-  const rows = all.filter((r) => (!team || r.department === team) && words.every((w) => r.clientName.toLowerCase().includes(w)));
+  const wanted = (r: { department: RankingDepartment; clientName: string }) => (!team || r.department === team) && words.every((w) => r.clientName.toLowerCase().includes(w));
+  const rows = all.filter(wanted);
+  const noRun = (tracked ?? []).filter((c) => c.active && c.runs === 0 && wanted(c));
   const sum = (k: 'keywords' | 'top10' | 'improved' | 'declined') => rows.reduce((n, r) => n + r[k], 0);
   const link = (t?: RankingDepartment) => {
     const s = new URLSearchParams({ ...(t ? { team: t } : {}), ...(search ? { q: search } : {}) }).toString();
@@ -41,7 +44,7 @@ export default async function RankingsPage({ searchParams }: { searchParams: Pro
       ) : null}
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Clients" value={rows.length} hint={`${sum('keywords')} keywords tracked`} />
+        <Stat label="Clients" value={rows.length + noRun.length} hint={`${sum('keywords')} keywords tracked`} />
         <Stat label="Keywords in top 10" value={sum('top10')} />
         <Stat label="Moved up" value={sum('improved')} tone="success" hint="Since the check before" />
         <Stat label="Moved down" value={sum('declined')} tone="error" hint="Since the check before" />
@@ -55,10 +58,10 @@ export default async function RankingsPage({ searchParams }: { searchParams: Pro
         </Button>
       </form>
 
-      {rows.length === 0 ? (
+      {rows.length + noRun.length === 0 ? (
         <EmptyState
-          title={all.length ? 'No clients match' : 'No rankings yet'}
-          hint={all.length ? 'Try another search or team.' : 'Rankings appear here after SERP Console finishes a check for a client whose website matches the client in Ops Hub.'}
+          title={search || team ? 'No clients match' : 'No SEO clients yet'}
+          hint={search || team ? 'Try another search or team.' : 'A client shows here once it has an SEO or Advanced SEO project.'}
         />
       ) : (
         <Table aria-label="Rankings">
@@ -96,6 +99,18 @@ export default async function RankingsPage({ searchParams }: { searchParams: Pro
                 <TableCell className="text-right">{r.averagePosition ?? '-'}</TableCell>
                 <TableCell>
                   <ReportChip sentAt={r.reportSentAt} />
+                </TableCell>
+              </TableRow>
+            ))}
+            {noRun.map((c) => (
+              <TableRow key={`${c.clientId}-${c.department}`}>
+                <TableCell className="whitespace-nowrap font-medium">{c.clientName}</TableCell>
+                <TableCell className="text-muted">{teamLabel(c.department)}</TableCell>
+                <TableCell colSpan={9} className="text-muted">
+                  No run yet.{' '}
+                  <Link href={`/rankings/new?client=${c.clientId}&team=${c.department}`} className="font-medium text-accent hover:underline">
+                    Start a run
+                  </Link>
                 </TableCell>
               </TableRow>
             ))}

@@ -1,8 +1,8 @@
 import { PrismaClient } from '@opshub/db';
-import { dataForSeoFromEnv, serpConsoleFromEnv } from '@opshub/integrations';
 import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 import { env, logger } from './env';
+import { rankSources } from './rank-sources';
 import { mailerFromEnv, pushFromEnv, sendMailWith, sendPushWith } from './senders';
 import { isJobName, JOBS, type JobDefinition } from './jobs';
 
@@ -51,7 +51,7 @@ async function main() {
     QUEUE,
     async (job) => {
       if (!isJobName(job.name)) throw new Error(`Unknown job ${job.name}`);
-      const result = await JOBS[job.name].run({ prisma, now: () => new Date(), mail: sendMailWith(mailerFromEnv()), push: sendPushWith(pushFromEnv()), appUrl: env.APP_URL, serpConsole: serpConsoleFromEnv(env), dataForSeo: dataForSeoFromEnv(env) }, job.data);
+      const result = await JOBS[job.name].run({ prisma, now: () => new Date(), mail: sendMailWith(mailerFromEnv()), push: sendPushWith(pushFromEnv()), appUrl: env.APP_URL, ...rankSources() }, job.data);
       logger.info({ job: job.name, jobId: job.id, result });
       return result;
     },

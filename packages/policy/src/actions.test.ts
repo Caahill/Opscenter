@@ -31,7 +31,7 @@ describe('action grants', () => {
       'ASSIGNED',
       'OWN_TEAM',
     ]);
-    expect(permissionsFor(['HR'])).toEqual(['user.read', 'team.read', 'worklog.write', 'leave.read', 'leave.manage', 'holiday.manage', 'capacity.read', 'dashboard.hr']);
+    expect(permissionsFor(['HR'])).toEqual(['user.read', 'team.read', 'worklog.write', 'leave.read', 'leave.manage', 'leave.request', 'leave.approve', 'holiday.manage', 'capacity.read', 'dashboard.hr', 'recruit.read', 'recruit.manage']);
   });
 });
 
@@ -101,6 +101,14 @@ describe('inbox (PRD access matrix: client email and WhatsApp threads)', () => {
 });
 
 describe('leave, capacity and planner (PRD access matrix)', () => {
+  it('only HR and Admin reach recruitment (PRD 8)', () => {
+    for (const action of ['recruit.read', 'recruit.manage'] as const) {
+      expect(scopesFor(['ADMIN'], action)).toEqual(['ALL']);
+      expect(scopesFor(['HR'], action)).toEqual(['PEOPLE']);
+      for (const role of ['PM', 'TEAM_LEADER', 'TEAM_MEMBER', 'ACCOUNTS'] as const) expect(scopesFor([role], action), role).toEqual([]);
+    }
+  });
+
   it('only HR and Admin record leave and holidays', () => {
     for (const role of ROLES) {
       const allowed = role === 'ADMIN' || role === 'HR';
@@ -109,11 +117,23 @@ describe('leave, capacity and planner (PRD access matrix)', () => {
     }
   });
 
-  it('leave: Admin and PM all, TL own team, Member own, Accounts none', () => {
+  it('leave: Admin and PM all, TL own team, Member and Accounts own', () => {
     expect(scopesFor(['PM'], 'leave.read')).toEqual(['ALL']);
     expect(scopesFor(['TEAM_LEADER'], 'leave.read')).toEqual(['OWN_TEAM']);
     expect(scopesFor(['TEAM_MEMBER'], 'leave.read')).toEqual(['ASSIGNED']);
-    expect(scopesFor(['ACCOUNTS'], 'leave.read')).toEqual([]);
+    // Accounts sees only their own leave and requests (22 Dec 2026).
+    expect(scopesFor(['ACCOUNTS'], 'leave.read')).toEqual(['ASSIGNED']);
+  });
+
+  it('leave requests: everyone asks for their own; TL approves own team, HR and Admin approve all', () => {
+    for (const role of ['ADMIN', 'PM', 'TEAM_LEADER', 'TEAM_MEMBER', 'ACCOUNTS', 'HR'] as const) {
+      expect(scopesFor([role], 'leave.request').length > 0).toBe(true);
+    }
+    expect(scopesFor(['TEAM_MEMBER'], 'leave.request')).toEqual(['ASSIGNED']);
+    expect(scopesFor(['ADMIN'], 'leave.approve')).toEqual(['ALL']);
+    expect(scopesFor(['HR'], 'leave.approve')).toEqual(['PEOPLE']);
+    expect(scopesFor(['TEAM_LEADER'], 'leave.approve')).toEqual(['OWN_TEAM']);
+    for (const role of ['PM', 'TEAM_MEMBER', 'ACCOUNTS'] as const) expect(scopesFor([role], 'leave.approve')).toEqual([]);
   });
 
   it('capacity for everyone but Accounts; the weekly plan for PM and TL only', () => {

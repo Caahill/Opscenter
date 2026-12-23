@@ -21,12 +21,12 @@ export class ReportSheet {
     return this;
   }
 
-  /** A titled table from the next free row; "Nothing this week" when empty. */
-  table(title: string, cols: Column[], rows: Cell[][]) {
+  /** A titled table from the next free row; `empty` ("Nothing this week") when there are no rows. */
+  table(title: string, cols: Column[], rows: Cell[][], empty = 'Nothing this week') {
     if (this.rows.length) this.rows.push({ cells: [], style: 'none' });
     this.line(title, 'section');
     this.rows.push({ cells: cols.map((c) => c.head), style: 'head' });
-    if (!rows.length) this.line('Nothing this week', 'sub');
+    if (!rows.length) this.line(empty, 'sub');
     for (const r of rows) this.rows.push({ cells: r, style: 'body' });
     cols.forEach((c, i) => (this.widths[i] = Math.max(this.widths[i] ?? 0, c.width)));
     return this;

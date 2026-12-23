@@ -218,6 +218,7 @@ export function PlannerBoard({ planner, canManage }: { planner: PlannerView; can
                   >
                     {cell?.holiday ? <p className="font-mono text-[11px] text-muted">{cell.holiday}</p> : null}
                     {cell?.leave ? <p className="font-mono text-[11px] font-semibold text-[#8a3a12]">{cell.leave === 'FULL' ? 'On leave' : 'Half day'}</p> : null}
+                    {!cell?.leave && cell?.requested ? <p className="font-mono text-[11px] font-semibold text-[#b45309]">Leave requested</p> : null}
                     {inCell(r.userId, d).map((t) => (
                       <TaskCard key={t.id} t={t} planner={planner} canManage={canManage} duringLeave={cell?.leave === 'FULL'} onMove={move} busy={busy} />
                     ))}

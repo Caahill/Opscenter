@@ -66,7 +66,7 @@ export function LeaveForm({ users }: { users: UserView[] }) {
   }
 
   return (
-    <form onSubmit={save} className="mt-3 grid gap-2">
+    <form onSubmit={save} className="mt-3 grid gap-2" aria-label="Record leave">
       <NativeSelect required aria-label="Person" value={form.userId} onChange={(e) => setForm({ ...form, userId: e.target.value })}>
         <option value="">Who is out?</option>
         {users.map((u) => (
@@ -110,6 +110,144 @@ export function LeaveForm({ users }: { users: UserView[] }) {
       {done ? <p role="status" className="text-[14px] text-success">{done}</p> : null}
       {error ? <p className="text-[14px] text-error">{error}</p> : null}
     </form>
+  );
+}
+
+const REQUEST_KINDS: LeaveKind[] = ['PLANNED', 'SICK', 'OTHER'];
+const emptyRequest = { startDate: '', endDate: '', halfDay: false, halfDayPart: 'FIRST' as HalfDayPart, kind: 'PLANNED' as LeaveKind, reason: '', coverUserId: '' };
+
+/** Your own leave request (22 Dec 2026): your Team Leader approves first, then HR. */
+export function RequestLeaveForm({ people, straightToHr }: { people: UserView[]; straightToHr: boolean }) {
+  const { run, error, busy } = useAction();
+  const [form, setForm] = useState(emptyRequest);
+  const [done, setDone] = useState<string | null>(null);
+  const today = new Date().toISOString().slice(0, 10);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setDone(null);
+    const ok = await run(() =>
+      send<LeaveView>('POST', '/leave/requests', {
+        startDate: form.startDate,
+        endDate: form.halfDay ? form.startDate : form.endDate || form.startDate,
+        halfDay: form.halfDay,
+        halfDayPart: form.halfDay ? form.halfDayPart : null,
+        kind: form.kind,
+        reason: form.reason || null,
+        coverUserId: form.coverUserId || null,
+      }),
+    );
+    if (ok) {
+      setDone(ok.status === 'TL_PENDING' ? 'Sent to your Team Leader. After their yes it goes to HR.' : 'Sent to HR for approval.');
+      setForm(emptyRequest);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="mt-3 grid gap-2" aria-label="Request leave">
+      <p className="text-[13px] text-muted">
+        {straightToHr ? 'HR or an Admin approves it.' : 'Your Team Leader approves it first, then HR.'} Until then your hours still count.
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="text-[13px] text-muted">
+          From
+          <Input type="date" required min={today} value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
+        </label>
+        <label className="text-[13px] text-muted">
+          To
+          <Input
+            type="date"
+            disabled={form.halfDay}
+            value={form.halfDay ? form.startDate : form.endDate}
+            min={form.startDate || today}
+            onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+          />
+        </label>
+      </div>
+      <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
+        <label className="flex items-center gap-2 text-[14px]">
+          <Checkbox checked={form.halfDay} onCheckedChange={(v) => setForm({ ...form, halfDay: v === true })} />
+          Half day
+        </label>
+        {form.halfDay ? <HalfPicker value={form.halfDayPart} onChange={(p) => setForm({ ...form, halfDayPart: p })} /> : null}
+      </div>
+      <NativeSelect aria-label="Type of leave" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as LeaveKind })}>
+        {REQUEST_KINDS.map((k) => (
+          <option key={k} value={k}>
+            {LEAVE_KIND_LABELS[k]}
+          </option>
+        ))}
+      </NativeSelect>
+      <NativeSelect aria-label="Who covers your work" value={form.coverUserId} onChange={(e) => setForm({ ...form, coverUserId: e.target.value })}>
+        <option value="">Who covers your work? (optional)</option>
+        {people.map((u) => (
+          <option key={u.id} value={u.id}>
+            {u.name}
+          </option>
+        ))}
+      </NativeSelect>
+      <Textarea
+        className="min-h-16"
+        placeholder="Reason (optional, seen by HR and Admin only)"
+        value={form.reason}
+        onChange={(e) => setForm({ ...form, reason: e.target.value })}
+      />
+      <Button type="submit" disabled={busy}>
+        Send request
+      </Button>
+      {done ? <p role="status" className="text-[14px] text-success">{done}</p> : null}
+      {error ? <p className="text-[14px] text-error">{error}</p> : null}
+    </form>
+  );
+}
+
+/** Approve, reject (with an optional note) or cancel a leave request. */
+export function RequestActions({ leave }: { leave: LeaveView }) {
+  const { run, error, busy } = useAction();
+  const [rejecting, setRejecting] = useState(false);
+  const [note, setNote] = useState('');
+  const finalStep = leave.status === 'HR_PENDING';
+
+  return (
+    <>
+      {leave.canDecide ? (
+        <>
+          <Button type="button" size="sm" disabled={busy} onClick={() => void run(() => send('POST', `/leave/${leave.id}/approve`))}>
+            {finalStep ? 'Approve' : 'Approve, send to HR'}
+          </Button>
+          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setRejecting((v) => !v)} aria-expanded={rejecting}>
+            Reject
+          </Button>
+        </>
+      ) : null}
+      {leave.canCancel ? (
+        <ConfirmButton
+          className={cn(buttonVariants({ variant: 'link', size: 'inline' }), 'text-error')}
+          disabled={busy}
+          trigger={leave.status === 'APPROVED' ? 'Cancel leave' : 'Cancel request'}
+          title={leave.status === 'APPROVED' ? 'Cancel this leave?' : 'Cancel this request?'}
+          description={leave.status === 'APPROVED' ? 'Your Team Leader and HR are told, and your hours count again.' : 'It is taken back before anyone decides.'}
+          confirmLabel={leave.status === 'APPROVED' ? 'Cancel leave' : 'Cancel request'}
+          destructive
+          onConfirm={() => run(() => send('POST', `/leave/${leave.id}/cancel`))}
+        />
+      ) : null}
+      {rejecting ? (
+        <form
+          className="mt-2 flex w-full flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(() => send('POST', `/leave/${leave.id}/reject`, { note: note || null })).then((ok) => ok && setRejecting(false));
+          }}
+        >
+          <Input className="min-w-56 flex-1" maxLength={300} placeholder={`Note to ${leave.userName} (optional)`} value={note} onChange={(e) => setNote(e.target.value)} />
+          <Button type="submit" size="sm" variant="destructive" disabled={busy}>
+            Reject request
+          </Button>
+        </form>
+      ) : null}
+      {error ? <span className="w-full text-[13px] text-error">{error}</span> : null}
+    </>
   );
 }
 

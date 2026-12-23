@@ -723,9 +723,23 @@ model Leave {
   createdById String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @default(now()) @updatedAt
+  /// Leave requests (22 Dec 2026): TL_PENDING, HR_PENDING, APPROVED, REJECTED, CANCELLED. Only
+  /// APPROVED counts as leave (capacity, planner, out today, Daily Log, alerts). Leave HR records
+  /// and Daily Log marks are APPROVED from the start.
+  status         String    @default("APPROVED")
+  /// The teammate who covers the person's work while they are away; optional.
+  coverUserId    String?
+  tlApprovedById String?
+  tlApprovedAt   DateTime?
+  /// Who approved or rejected the request at the last step, and when.
+  decidedById    String?
+  decidedAt      DateTime?
+  /// A short note from the approver when rejecting, shown to the person.
+  decisionNote   String?
 
   @@index([userId, startDate])
   @@index([startDate, endDate])
+  @@index([status])
 }
 
 model Holiday {
@@ -1324,6 +1338,8 @@ enum SocialKind {
   REEL
   STORY
   OTHER
+  AD_CREATIVE
+  BANNER
 }
 
 /// One post (creative) for a client's month, moved step by step (PRD 1.5).
@@ -1335,6 +1351,8 @@ model SocialPost {
   client            Client     @relation(fields: [clientId], references: [id])
   title             String
   kind              SocialKind @default(STATIC)
+  /// Design work that is not a social post (an ad creative, a banner): starts at Design (23 Dec 2026).
+  designRequest     Boolean    @default(false)
   step              SocialStep @default(CONTENT_PLAN)
   stepAt            DateTime   @default(now())
   /// Who makes the creative (Design step).
@@ -1372,4 +1390,280 @@ model SocialReport {
   sentById String
 
   @@unique([clientId, month])
+}
+
+// ---- HR Recruitment (PRD 8, 22 Dec 2026). HR and Admin only; mobile and email are encrypted. ----
+
+enum RecruitStage {
+  RESUME_RECEIVED
+  NEEDS_REVIEW
+  PENDING_CALL
+  CONTACTED
+  HR_SCHEDULED
+  HR_COMPLETED
+  HR_SHORTLISTED
+  HR_REJECTED
+  TECH_SCHEDULED
+  TECH_COMPLETED
+  TECH_SHORTLISTED
+  TECH_REJECTED
+  TASK_ASSIGNED
+  TASK_SUBMITTED
+  TASK_EVALUATION
+  SELECTED
+  OFFER_RELEASED
+  NEGOTIATION
+  OFFER_ACCEPTED
+  OFFER_DECLINED
+  JOINING_SCHEDULED
+  JOINED
+  REJECTED
+  ON_HOLD
+  WITHDRAWN
+}
+
+enum CallOutcome {
+  NOT_CALLED
+  CONNECTED
+  NOT_REACHABLE
+  NO_ANSWER
+  BUSY
+  CALL_BACK
+  INTERESTED
+  NOT_INTERESTED
+  NUMBER_INVALID
+}
+
+enum InterviewRound {
+  HR
+  TECHNICAL
+  MANAGERIAL
+  FINAL
+  OTHER
+}
+
+enum InterviewStatus {
+  SCHEDULED
+  CONFIRMED
+  RESCHEDULED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum RecruitSourceKind {
+  JOB_BOARD
+  CONSULTANCY
+  REFERRAL
+  DIRECT
+  SOCIAL
+  OTHER
+}
+
+enum OpeningStatus {
+  OPEN
+  ON_HOLD
+  CLOSED
+}
+
+model RecruitSource {
+  id           String            @id @default(cuid())
+  name         String            @unique
+  kind         RecruitSourceKind @default(OTHER)
+  /// Other spellings that mean this source, for imports ("Naukari", "Naukri.com").
+  aliases      String[]
+  active       Boolean           @default(true)
+  applications JobApplication[]
+  intakes      ResumeIntake[]
+}
+
+model RecruitDepartment {
+  id       String           @id @default(cuid())
+  name     String           @unique
+  active   Boolean          @default(true)
+  openings RecruitOpening[]
+}
+
+/// A position being hired for.
+model RecruitOpening {
+  id           String            @id @default(cuid())
+  title        String
+  departmentId String
+  department   RecruitDepartment @relation(fields: [departmentId], references: [id])
+  openSince    DateTime?         @db.Date
+  status       OpeningStatus     @default(OPEN)
+  applications JobApplication[]
+  intakes      ResumeIntake[]
+
+  @@unique([title, departmentId])
+}
+
+/// One row per person. The mobile number decides who is the same person.
+model Candidate {
+  id           String           @id @default(cuid())
+  name         String
+  phoneEnc     Bytes?
+  /// HMAC of the normalised number. Empty only for old records that never had one.
+  phoneHash    String?          @unique
+  phoneLast4   String?
+  emailEnc     Bytes?
+  emailHash    String?
+  keyId        String
+  location     String?
+  currentCtc   Decimal?
+  expectedCtc  Decimal?
+  currency     String           @default("INR")
+  noticePeriod String?
+  createdById  String
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  applications JobApplication[]
+  files        CandidateFile[]
+
+  @@index([createdAt])
+  @@index([emailHash])
+}
+
+/// A candidate for one position.
+model JobApplication {
+  id                 String              @id @default(cuid())
+  candidateId        String
+  candidate          Candidate           @relation(fields: [candidateId], references: [id])
+  openingId          String
+  opening            RecruitOpening      @relation(fields: [openingId], references: [id])
+  sourceId           String
+  source             RecruitSource       @relation(fields: [sourceId], references: [id])
+  receivedOn         DateTime            @db.Date
+  stage              RecruitStage        @default(RESUME_RECEIVED)
+  stageAt            DateTime            @default(now())
+  stageReason        String?
+  /// HR person looking after it.
+  ownerId            String?
+  nextFollowUpOn     DateTime?           @db.Date
+  taskGivenOn        DateTime?           @db.Date
+  taskDueOn          DateTime?           @db.Date
+  taskSubmittedOn    DateTime?           @db.Date
+  taskFeedback       String?
+  decision           String?
+  decisionTakenOn    DateTime?           @db.Date
+  decisionConveyedOn DateTime?           @db.Date
+  candidateConfirmed Boolean?
+  offerGivenOn       DateTime?           @db.Date
+  ctcOffered         Decimal?
+  currency           String              @default("INR")
+  negotiation        String?
+  offerConfirmedOn   DateTime?           @db.Date
+  joiningOn          DateTime?           @db.Date
+  agencyCharges      Decimal?
+  createdById        String
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  calls              RecruitCall[]
+  interviews         RecruitInterview[]
+  events             RecruitEvent[]
+  reminders          RecruitReminder[]
+
+  @@unique([candidateId, openingId])
+  @@index([stage])
+  @@index([receivedOn])
+  @@index([nextFollowUpOn])
+  @@index([openingId])
+  @@index([sourceId])
+}
+
+/// Every call, added only; never edited or replaced.
+model RecruitCall {
+  id             String         @id @default(cuid())
+  applicationId  String
+  application    JobApplication @relation(fields: [applicationId], references: [id])
+  calledAt       DateTime
+  outcome        CallOutcome
+  interest       String? // HIGH, MEDIUM, LOW
+  notes          String?
+  expectedCtc    Decimal?
+  currency       String         @default("INR")
+  noticePeriod   String?
+  nextFollowUpOn DateTime?      @db.Date
+  byId           String
+  createdAt      DateTime       @default(now())
+
+  @@index([applicationId, calledAt])
+  @@index([calledAt])
+}
+
+model RecruitInterview {
+  id              String          @id @default(cuid())
+  applicationId   String
+  application     JobApplication  @relation(fields: [applicationId], references: [id])
+  round           InterviewRound
+  at              DateTime
+  /// By name: interviewers outside HR have no access to recruitment.
+  interviewer     String
+  mode            String // IN_OFFICE, VIDEO, PHONE
+  status          InterviewStatus @default(SCHEDULED)
+  feedback        String?
+  result          String? // SHORTLISTED, REJECTED, ON_HOLD
+  rejectionReason String?
+  createdById     String
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([at])
+  @@index([applicationId])
+}
+
+/// Activity timeline: who did what, in words. Ops Hub writes no phone number, email or amount here.
+model RecruitEvent {
+  id            String         @id @default(cuid())
+  applicationId String
+  application   JobApplication @relation(fields: [applicationId], references: [id])
+  text          String
+  /// Set when this moved the stage; the MIS counts who reached each stage from these.
+  toStage       RecruitStage?
+  byId          String
+  at            DateTime       @default(now())
+
+  @@index([applicationId, at])
+}
+
+/// A reminder marked done (until is empty) or moved to a later day. Reminders themselves are worked out.
+model RecruitReminder {
+  id            String         @id @default(cuid())
+  applicationId String
+  application   JobApplication @relation(fields: [applicationId], references: [id])
+  kind          String
+  anchor        String
+  until         DateTime?      @db.Date
+  byId          String
+  at            DateTime       @default(now())
+
+  @@unique([applicationId, kind, anchor])
+}
+
+model CandidateFile {
+  id          String    @id @default(cuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id])
+  name        String
+  key         String
+  mime        String
+  size        Int
+  byId        String
+  at          DateTime  @default(now())
+
+  @@index([candidateId])
+}
+
+/// CV MIS: how many resumes came in, kept apart from how many people they are.
+model ResumeIntake {
+  id         String         @id @default(cuid())
+  date       DateTime       @db.Date
+  sourceId   String
+  source     RecruitSource  @relation(fields: [sourceId], references: [id])
+  openingId  String
+  opening    RecruitOpening @relation(fields: [openingId], references: [id])
+  count      Int            @default(0)
+  duplicates Int            @default(0)
+
+  @@unique([date, sourceId, openingId])
 }

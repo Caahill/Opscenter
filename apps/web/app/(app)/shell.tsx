@@ -57,6 +57,7 @@ const GROUPS: NavGroup[] = [
       { href: '/team-dashboard', label: 'Team dashboard', icon: 'pulse', needs: 'mis.read' },
       { href: '/team-mis', label: 'Team MIS', icon: 'mis', needs: 'mis.read' },
       { href: '/leave', label: 'Leave', icon: 'leave', needs: 'leave.read' },
+      { href: '/hr', label: 'Recruitment', icon: 'users', needs: 'recruit.read' },
     ],
   },
   {
@@ -66,6 +67,7 @@ const GROUPS: NavGroup[] = [
       { href: '/rankings', label: 'Rankings', icon: 'rank', needs: 'rankings.read' },
       { href: '/content', label: 'Content Tracker', icon: 'log', needs: 'content.tracker' },
       { href: '/social', label: 'Social Media Tracker', icon: 'log', needs: 'social.tracker' },
+      { href: '/design', label: 'Design Tracker', icon: 'log', needs: 'social.tracker' },
       { href: '/inbox', label: 'Inbox', icon: 'inbox', needs: 'inbox.read' },
       { href: '/billing', label: 'Billing', icon: 'billing', needs: 'billing.read' },
       { href: '/quotes', label: 'Quotations', icon: 'billing', needs: 'quote.read' },

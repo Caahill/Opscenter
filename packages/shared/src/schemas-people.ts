@@ -53,6 +53,32 @@ export const UpdateLeaveInput = z
   .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });
 export type UpdateLeaveInput = z.infer<typeof UpdateLeaveInput>;
 
+/**
+ * Leave requests (22 Dec 2026, decided by Vedika): anyone asks; the Team Leader approves first, then
+ * HR. A Team Leader's, PM's, HR's or Admin's own request, or a person with no Team Leader, goes
+ * straight to HR. Only APPROVED counts as leave anywhere.
+ */
+export const LEAVE_STATUSES = ['TL_PENDING', 'HR_PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'] as const;
+export type LeaveStatus = (typeof LEAVE_STATUSES)[number];
+export const PENDING_LEAVE: readonly LeaveStatus[] = ['TL_PENDING', 'HR_PENDING'];
+export const LEAVE_STATUS_LABELS: Record<LeaveStatus, string> = {
+  TL_PENDING: 'Waiting for Team Leader',
+  HR_PENDING: 'Waiting for HR',
+  APPROVED: 'Approved',
+  REJECTED: 'Not approved',
+  CANCELLED: 'Cancelled',
+};
+
+/** Your own leave request. The kind and reason are seen by HR and Admin only. */
+export const RequestLeaveInput = z
+  .object({ ...leaveFields, coverUserId: id.nullable().optional() })
+  .refine((v) => v.startDate <= v.endDate, { message: LEAVE_RULES.order })
+  .refine((v) => !v.halfDay || v.startDate === v.endDate, { message: LEAVE_RULES.halfDay });
+export type RequestLeaveInput = z.infer<typeof RequestLeaveInput>;
+
+export const RejectLeaveInput = z.object({ note: z.string().trim().max(300).nullable().optional() });
+export type RejectLeaveInput = z.infer<typeof RejectLeaveInput>;
+
 export const ListLeaveQuery = z.object({
   from: day.optional(),
   to: day.optional(),

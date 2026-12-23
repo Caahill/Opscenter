@@ -106,11 +106,16 @@ const ROUTES: RouteCase[] = [
   { method: 'get', path: '/api/v1/packages', allowed: NOT_HR },
   { method: 'post', path: '/api/v1/packages', allowed: ADMIN_ONLY, body: {} },
 
-  // Leave and holidays: HR and Admin record; Accounts has no leave access (PRD access matrix).
-  { method: 'get', path: '/api/v1/leave', allowed: NOT_ACCOUNTS },
+  // Leave and holidays: HR and Admin record; Accounts sees only their own (22 Dec 2026).
+  { method: 'get', path: '/api/v1/leave', allowed: EVERYONE },
   { method: 'post', path: '/api/v1/leave', allowed: PEOPLE_ADMIN, body: {} },
   { method: 'patch', path: async (c) => `/api/v1/leave/${await demoLeave(c)}`, allowed: PEOPLE_ADMIN, body: {} },
-  { method: 'get', path: async (c) => `/api/v1/leave/${await demoLeave(c)}/impact`, allowed: NOT_ACCOUNTS },
+  { method: 'get', path: async (c) => `/api/v1/leave/${await demoLeave(c)}/impact`, allowed: NOT_ACCOUNTS, hidden: ['ACCOUNTS'] },
+  // Leave requests: everyone asks for their own; Team Leaders, HR and Admin decide. The demo leave
+  // was recorded by HR, so it is not waiting: a decision past the guard gets 422.
+  { method: 'post', path: '/api/v1/leave/requests', allowed: EVERYONE, body: {} },
+  { method: 'post', path: async (c) => `/api/v1/leave/${await demoLeave(c)}/approve`, allowed: ['ADMIN', 'TEAM_LEADER', 'HR'], ok: [422] },
+  { method: 'post', path: async (c) => `/api/v1/leave/${await demoLeave(c)}/reject`, allowed: ['ADMIN', 'TEAM_LEADER', 'HR'], body: {}, ok: [422] },
   { method: 'get', path: '/api/v1/holidays', allowed: EVERYONE },
   { method: 'post', path: '/api/v1/holidays', allowed: PEOPLE_ADMIN, body: {} },
 

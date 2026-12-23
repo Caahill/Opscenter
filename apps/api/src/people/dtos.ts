@@ -19,6 +19,13 @@ export const LeaveDto = defineDto('Leave', {
   reason: 'leave.reason',
   createdByName: 'leave.createdByName',
   createdAt: 'leave.createdAt',
+  status: 'leave.status',
+  coverUserId: 'leave.coverUserId',
+  coverUserName: 'leave.coverUserName',
+  decidedByName: 'leave.decidedByName',
+  decisionNote: 'leave.decisionNote',
+  canDecide: 'leave.canDecide',
+  canCancel: 'leave.canCancel',
 });
 
 export type LeaveRow = Leave & { user: { name: string; teamId: string | null } };
@@ -33,7 +40,7 @@ export const OutTodayDto = defineDto('OutToday', {
   halfDayPart: 'leave.halfDayPart',
 });
 
-export function presentLeave(l: LeaveRow, names: Map<string, string>, crypto: CryptoService) {
+export function presentLeave(l: LeaveRow, names: Map<string, string>, crypto: CryptoService, may: { canDecide: boolean; canCancel: boolean } = { canDecide: false, canCancel: false }) {
   return present(
     LeaveDto,
     {
@@ -51,6 +58,13 @@ export function presentLeave(l: LeaveRow, names: Map<string, string>, crypto: Cr
       reason: l.reasonEnc ? alt({ full: () => crypto.decryptWith('pii', l.reasonEnc!, `leave:${l.id}`) }) : null,
       createdByName: names.get(l.createdById) ?? null,
       createdAt: l.createdAt,
+      status: l.status,
+      coverUserId: l.coverUserId,
+      coverUserName: l.coverUserId ? (names.get(l.coverUserId) ?? null) : null,
+      decidedByName: l.decidedById ? (names.get(l.decidedById) ?? null) : null,
+      decisionNote: l.decisionNote,
+      canDecide: may.canDecide,
+      canCancel: may.canCancel,
     },
     { entityId: l.id },
   );

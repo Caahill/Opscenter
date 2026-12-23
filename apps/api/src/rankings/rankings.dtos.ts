@@ -236,7 +236,8 @@ export const RankingBaselineUploadedDto = defineDto('RankingBaselineUploaded', {
 });
 
 export const RankingStatusDto = defineDto('RankingStatus', {
-  dataForSeoMode: 'rankingStatus.dataForSeoMode',
+  rankProvider: 'rankingStatus.rankProvider',
+  canRun: 'rankingStatus.canRun',
   serpConsoleMode: 'rankingStatus.serpConsoleMode',
   serpConsoleLastSyncAt: 'rankingStatus.serpConsoleLastSyncAt',
   serpConsoleRuns: 'rankingStatus.serpConsoleRuns',

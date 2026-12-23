@@ -1,7 +1,7 @@
 // Phase 1C response shapes. Optional properties may be omitted by the Policy Serializer.
 import type { Department } from './enums';
 import type { CapacityDay } from './capacity';
-import type { HalfDayPart, LeaveKind } from './schemas-people';
+import type { HalfDayPart, LeaveKind, LeaveStatus } from './schemas-people';
 import type { TaskView } from './api-types-work';
 
 export interface LeaveView {
@@ -21,6 +21,18 @@ export interface LeaveView {
   reason?: string | null;
   createdByName: string | null;
   createdAt: string;
+  /** Leave requests: only APPROVED counts as leave. */
+  status: LeaveStatus;
+  coverUserId: string | null;
+  coverUserName: string | null;
+  /** Who approved or rejected it at the last step. */
+  decidedByName: string | null;
+  /** The approver's note when it was not approved. */
+  decisionNote: string | null;
+  /** The viewer may approve or reject it now. */
+  canDecide: boolean;
+  /** The viewer asked for it and may still cancel it. */
+  canCancel: boolean;
 }
 
 export interface HolidayView {

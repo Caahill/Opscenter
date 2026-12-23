@@ -1,5 +1,5 @@
 // Rankings > New run (PRD 6.4, like SERP Console's): upload a client's keyword Excel; the worker checks
-// each keyword with DataForSEO, one run at a time in the order added. Finished runs show on Runs.
+// each keyword with Serper, one run at a time in the order added. Finished runs show on Runs.
 import type { RankingQueueRunView, RankingSlotOptionsView } from '@opshub/shared';
 import { EmptyState, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
 import Link from 'next/link';
@@ -11,7 +11,8 @@ import { teamLabel } from '@/features/rankings/parts';
 import { CancelRunButton, NewRunForm } from '@/features/rankings/run-actions';
 import { RunStatus } from '@/features/rankings/run-status';
 
-export default async function NewRankingRunPage() {
+export default async function NewRankingRunPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const q = await searchParams;
   const runs = await apiIfAllowed<RankingQueueRunView[]>('/rankings/queue');
   if (!runs) return <NoAccess title="New run" />;
   const me = await getMe();
@@ -23,7 +24,7 @@ export default async function NewRankingRunPage() {
   return (
     <div className="grid gap-5">
       {busy ? <AutoRefresh seconds={10} /> : null}
-      {options && options.teams.length ? <NewRunForm teams={options.teams} /> : null}
+      {options && options.teams.length ? <NewRunForm key={`${q.team}-${q.client}`} teams={options.teams} startTeam={q.team} startClient={q.client} /> : null}
       <section className="grid gap-2">
         <h2 className="text-[16px] font-semibold">Runs in line and finished</h2>
         {runs.length === 0 ? (

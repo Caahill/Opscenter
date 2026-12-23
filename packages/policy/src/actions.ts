@@ -42,6 +42,9 @@ export const ACTIONS = [
   'pipeline.manage',
   'leave.read',
   'leave.manage',
+  // Leave requests (22 Dec 2026): everyone asks for their own; TL approves own team, then HR.
+  'leave.request',
+  'leave.approve',
   'holiday.manage',
   'capacity.read',
   'planner.read',
@@ -70,9 +73,9 @@ export const ACTIONS = [
   'rankings.book',
   // Client management (PRD 6.4): pause tracking and set each client's report defaults.
   'rankings.manage',
-  // New run (PRD 6.4): upload a keyword file and run it through DataForSEO; Start all for a run slot.
+  // New run (PRD 6.4): upload a keyword file and check its Google ranks; Start all for a run slot.
   'rankings.run',
-  // Rankings Status (PRD 6.4): DataForSEO and SERP Console modes, the run queue and failures. Admin only.
+  // Rankings Status (PRD 6.4): the rank source, SERP Console mode, the run queue and failures. Admin only.
   'rankings.status',
   // Content Tracker (PRD 1.5, from Loop): monthly blog and page requests from SEO and Advanced SEO to the
   // Content team. SEO teams by role; anyone else only when Admin gives it to them (EXTRA_ACCESS).
@@ -96,6 +99,9 @@ export const ACTIONS = [
   'quote.create',
   'quote.prices',
   'quote.followup',
+  // HR Recruitment (PRD 8, 22 Dec 2026): candidates, calls, interviews and MIS. HR and Admin only.
+  'recruit.read',
+  'recruit.manage',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -130,6 +136,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'pipeline.read': 'ALL',
     // "Leave records: view availability"; "Capacity view: all"; "Set priority and weekly plan: yes".
     'leave.read': 'ALL',
+    'leave.request': 'ASSIGNED',
     'capacity.read': 'ALL',
     'planner.read': 'ALL',
     'planner.manage': 'ALL',
@@ -176,6 +183,9 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'task.claim': 'OWN_TEAM',
     'pipeline.read': 'ALL',
     'leave.read': 'OWN_TEAM',
+    'leave.request': 'ASSIGNED',
+    // First step of a request from someone in a team they lead; HR gives the final yes.
+    'leave.approve': 'OWN_TEAM',
     'capacity.read': 'OWN_TEAM',
     'planner.read': 'OWN_TEAM',
     'planner.manage': 'OWN_TEAM',
@@ -219,6 +229,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'pipeline.read': 'ALL',
     // Own leave and own load only.
     'leave.read': 'ASSIGNED',
+    'leave.request': 'ASSIGNED',
     'capacity.read': 'ASSIGNED',
     // "Linked tasks, masked"; sending only where the PM enabled it per project (PRD OQ10).
     'inbox.read': 'ASSIGNED',
@@ -252,6 +263,9 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'renewal.read': 'BILLING',
     'dashboard.accounts': 'BILLING',
     'worklog.write': 'ASSIGNED',
+    // Their own leave and requests only (22 Dec 2026).
+    'leave.read': 'ASSIGNED',
+    'leave.request': 'ASSIGNED',
   },
   HR: {
     'user.read': 'ALL',
@@ -259,9 +273,13 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     // Records leave and holidays; sees capacity (hours only, no client data), never the planner.
     'leave.read': 'PEOPLE',
     'leave.manage': 'PEOPLE',
+    'leave.request': 'ASSIGNED',
+    'leave.approve': 'PEOPLE',
     'holiday.manage': 'PEOPLE',
     'capacity.read': 'PEOPLE',
     'dashboard.hr': 'PEOPLE',
+    'recruit.read': 'PEOPLE',
+    'recruit.manage': 'PEOPLE',
     'worklog.write': 'ASSIGNED',
   },
 };

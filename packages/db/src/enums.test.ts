@@ -21,6 +21,12 @@ const PAIRS: Array<[keyof typeof $Enums, readonly string[]]> = [
   ['StopReason', shared.STOP_REASONS],
   ['QuoteStatus', shared.QUOTE_STATUSES],
   ['QuoteUnit', shared.QUOTE_UNITS],
+  ['RecruitStage', shared.RECRUIT_STAGES],
+  ['CallOutcome', shared.CALL_OUTCOMES],
+  ['InterviewRound', shared.INTERVIEW_ROUNDS],
+  ['InterviewStatus', shared.INTERVIEW_STATUSES],
+  ['RecruitSourceKind', shared.RECRUIT_SOURCE_KINDS],
+  ['OpeningStatus', shared.OPENING_STATUSES],
 ];
 
 describe('shared enums match the Prisma schema', () => {

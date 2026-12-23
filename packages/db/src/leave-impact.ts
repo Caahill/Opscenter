@@ -49,7 +49,8 @@ export async function notifyLeaveImpact(prisma: PrismaClient, leaveId: string, t
     where: { id: leaveId },
     include: { user: { include: { team: { select: { leaderId: true } } } } },
   });
-  if (!leave) {
+  // A request still waiting, rejected or cancelled is not leave: no alert, and any earlier one goes.
+  if (!leave || leave.status !== 'APPROVED') {
     await prisma.notification.deleteMany({ where: { dedupeKey } });
     return { leaveId, tasks: 0, notified: 0, skipped: 'missing' };
   }

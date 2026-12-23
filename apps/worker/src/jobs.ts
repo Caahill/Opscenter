@@ -1,5 +1,5 @@
 // Job registry (TechSpec 8). Each job is idempotent, so retries and reruns are safe.
-import { deliverPush, importRankingRuns, processRankingRuns, tickRankingSlots, notifyLeaveImpact, sendDigests, sendDueReminders, sendRenewalAlerts, sendQuoteFollowups, sendReportReminders, sendSocialReminders, type PrismaClient, type SendMail, type SendPush } from '@opshub/db';
+import { deliverPush, importRankingRuns, processRankingRuns, tickRankingSlots, notifyLeaveImpact, sendDigests, sendDueReminders, sendRenewalAlerts, sendQuoteFollowups, sendRecruitReminders, sendReportReminders, sendSocialReminders, type PrismaClient, type SendMail, type SendPush } from '@opshub/db';
 import type { DataForSeoClient, SerpConsoleClient } from '@opshub/integrations';
 import { SerpConsoleFeed } from '@opshub/shared';
 import { generateCycles, istDate } from './cycle-generate';
@@ -12,9 +12,10 @@ export interface JobContext {
   push?: SendPush;
   appUrl?: string;
   /** Ranking feed (PRD 6.4); fake unless SERP_CONSOLE_MODE=live. */
-  serpConsole?: SerpConsoleClient;
+  serpConsole?: SerpConsoleClient | null;
   /** Ranking checks for runs started in Ops Hub (PRD 6.4 New run). */
-  dataForSeo?: DataForSeoClient;
+  /** Null in production while no rank source is set: queued runs wait instead of getting invented ranks. */
+  dataForSeo?: DataForSeoClient | null;
 }
 
 const istDay = (at: Date) => {
@@ -97,6 +98,11 @@ export const JOBS = {
     cron: '0 10 * * *',
     run: async ({ prisma, now }: JobContext, data: unknown) => sendQuoteFollowups(prisma, dateArg(data, now)),
   },
+  /** Monday to Saturday 09:30 IST: how many recruitment reminders each HR person has today (PRD 8). */
+  'recruit.reminders': {
+    cron: '30 9 * * 1-6',
+    run: async ({ prisma, now }: JobContext, data: unknown) => sendRecruitReminders(prisma, dateArg(data, now)),
+  },
   /** Hourly: Social Media reminders, each person at the hour they picked (IST). */
   'social.reminders': {
     cron: '0 * * * *',
@@ -132,16 +138,29 @@ export const JOBS = {
   },
   /**
    * Every 30 minutes (PRD 6.4): copy finished SERP Console runs into the ranking dashboard. Rereads
-   * two days back so a report sent after its run still shows as sent. Idempotent by run id.
+   * two days back so a report sent after its run still shows as sent, and everything once a night, so a
+   * client whose website is added later still gets its history. Runs made in Ops Hub do not count as
+   * synced: the first sync reads the whole history even after them. Idempotent by run id.
    */
   'rankings.sync': {
     cron: '*/30 * * * *',
-    run: async ({ prisma, serpConsole }: JobContext, _data: unknown) => {
+    run: async ({ prisma, serpConsole, now }: JobContext, _data: unknown) => {
+      if (serpConsole === null) return { mode: 'off', imported: 0 };
       if (!serpConsole) throw new Error('rankings.sync needs a SERP Console client');
-      const last = await prisma.rankingCheck.aggregate({ _max: { syncedAt: true } });
-      const since = last._max.syncedAt ? new Date(last._max.syncedAt.getTime() - 2 * 86_400_000) : null;
-      const feed = SerpConsoleFeed.parse(await serpConsole.finishedRuns(since));
-      return { mode: serpConsole.mode, ...(await importRankingRuns(prisma, feed.runs)) };
+      const last = await prisma.rankingCheck.aggregate({ where: { NOT: { externalId: { startsWith: 'ops-run:' } } }, _max: { syncedAt: true } });
+      const at = new Date(now().getTime() + 5.5 * 3_600_000); // IST
+      const nightly = at.getUTCHours() === 3 && at.getUTCMinutes() < 30;
+      const since = last._max.syncedAt && !nightly ? new Date(last._max.syncedAt.getTime() - 2 * 86_400_000) : null;
+      let imported = 0;
+      let unmatched = 0;
+      for (let page: number | null = 1; page !== null && page <= 500; ) {
+        const feed: SerpConsoleFeed = SerpConsoleFeed.parse(await serpConsole.finishedRuns(since, page));
+        const r = await importRankingRuns(prisma, feed.runs);
+        imported += r.imported;
+        unmatched += r.unmatched;
+        page = feed.nextPage && feed.nextPage > page ? feed.nextPage : null;
+      }
+      return { mode: serpConsole.mode, imported, unmatched };
     },
   },
   /** PRD 6.4 Run slots: remind the team when its slot opens; move repeating slots on. */
@@ -149,12 +168,13 @@ export const JOBS = {
     cron: '* * * * *',
     run: async ({ prisma }: JobContext, _data: unknown) => tickRankingSlots(prisma),
   },
-  /** PRD 6.4 New run: check the next batch of keywords of the oldest queued run with DataForSEO. */
+  /** PRD 6.4 New run: check the next batch of keywords of the oldest queued run with the rank source set (Serper). */
   'rankings.run': {
     cron: '* * * * *',
     run: async ({ prisma, dataForSeo, now }: JobContext, _data: unknown) => {
+      if (dataForSeo === null) return { mode: 'off', checked: 0 };
       if (!dataForSeo) throw new Error('rankings.run needs a DataForSEO client');
-      return { mode: dataForSeo.mode, ...(await processRankingRuns(prisma, (row) => dataForSeo.rank(row), { now })) };
+      return { mode: dataForSeo.mode, ...(await processRankingRuns(prisma, (row) => dataForSeo.rank(row), { now, parallel: dataForSeo.provider === 'serper' ? 4 : 1 })) };
     },
   },
 } satisfies Record<string, JobDefinition>;
