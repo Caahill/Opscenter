@@ -448,6 +448,8 @@ Addresses, numbers and bodies are encrypted with the PII key (AAD `communication
 
 ---
 
+As built (HR Recruitment, PRD 8): `Candidate` (one per person; `phoneEnc`, `emailEnc` with the PII key, `phoneHash` unique so two people adding one number at the same moment still make one candidate), `JobApplication` (candidate x `RecruitOpening`, `stage`, task, decision, offer and joining fields), `RecruitCall` (added only), `RecruitInterview`, `RecruitEvent` (timeline; `toStage` is what the MIS counts), `RecruitReminder` (a reminder done or moved, by kind and anchor), `CandidateFile`, `ResumeIntake` (CV volume per day, source and position), `RecruitSource` (with `aliases` for imports), `RecruitDepartment`. Automatic stage moves are pure functions in `packages/shared/src/recruit.ts`.
+
 ## 5. Authorization and masking
 
 This is the most important part of the system. Every rule below must have an automated test (section 11).
@@ -497,6 +499,8 @@ Implemented as a typed map in `packages/policy/fields.ts`. Values: `full`, `mask
 | `billingRequest.amount` | full | full | none | none | none | amount | none |
 | `leave.reason`, `leave.kind` (as built: whether leave was sick leave is treated like the reason) | full | none | none | none | none | none | full |
 | `credential.secret` | full (reveal) | full (reveal) | none | grant only | grant only | none | none |
+
+`recruit*.*`, `candidate*.*`, `application.*` and `possibleDuplicate.*` (PRD 8) are full for Admin and HR and none for everyone else. Opening a profile writes `VIEW_UNMASKED` for the mobile, email and CTC fields; the lists HR works from all day do not.
 
 ### 5.4 Masking functions
 
@@ -594,6 +598,12 @@ REST, JSON, versioned under `/api/v1`. OpenAPI generated from NestJS decorators.
 - Dev only: `GET /dev/mail` (the signed-in person's own digest emails in `LOCAL_MAIL_DIR`) and `POST /dev/mail/digest` (sends the digest now).
 
 Actions added to `packages/policy/src/actions.ts`: `client.manage`, `credential.read|manage|reveal`, `project.read|manage`, `task.read|create|update`, `pipeline.read|manage`. Records outside a role's scope answer 404, not 403, so their existence is not revealed.
+
+**Added for HR Recruitment (PRD 8, 22 Dec 2026):** actions `recruit.read` and `recruit.manage` (Admin ALL, HR PEOPLE). All under `/recruit`:
+- `GET /settings`; `POST` and `PATCH /sources`, `/departments`, `/openings`.
+- `GET /applications` (`view=all|open|calling`, `q` matches name, whole mobile, last 4 digits or email), `GET /duplicates`, `POST /candidates` (answers `created: false` with the person already there), `GET` and `PATCH /candidates/:id`, `POST /candidates/:id/applications|files`, `GET /files/:id`.
+- `PATCH /applications/:id`, `POST /applications/:id/stage|calls|interviews`, `GET /interviews`, `PATCH /interviews/:id`, `GET` and `POST /reminders`.
+- `POST /import/preview` and `POST /import` (multipart `file` plus JSON `payload`), `POST /intakes`, `GET /mis`, `GET /mis/export`.
 
 ### 6.2 Websocket events
 
@@ -777,6 +787,8 @@ As built (Social Media Tracker, PRD 1.5, 17 Dec 2026): table `SocialPost` (month
 As built (Phase 1D): the inbox jobs run in the API process (`apps/api/src/jobs`), because they need the PII key and file storage: `gmail.sync`, `gmail.poll` every 5 minutes, `gmail.watch.renew`, `gmail.backfill`, `wa.ingest` and `triage.classify`. They run on BullMQ queue `opshub-inbox`, with retries and the dead-letter queue, when Redis is reachable. Without Redis (local machines, tests) they run in-process straight away, and there is no schedule; use Admin > Mailboxes > Sync now. `search.reindex` runs in the worker, nightly at 03:00 IST.
 
 ---
+
+As built (HR Recruitment, PRD 8): `recruit.reminders` Monday to Saturday 09:30 IST in the worker tells each HR person how many reminders are overdue or due today (their own, and those nobody owns), once a day, counts only.
 
 ## 9. Core business rules
 

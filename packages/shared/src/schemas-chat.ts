@@ -92,6 +92,7 @@ export const KIND_CATEGORY: Record<string, NotificationCategory> = {
   SOCIAL_CLIENT_REQUEST: 'CLIENT_MESSAGE',
   NDA: 'ASSIGNMENT',
   QUOTE: 'DUE',
+  RECRUIT: 'DUE',
   LEAVE_IMPACT: 'TEAM',
   LEAVE_REQUEST: 'TEAM',
   LEAVE_DECISION: 'TEAM',

@@ -1,5 +1,5 @@
 // Job registry (TechSpec 8). Each job is idempotent, so retries and reruns are safe.
-import { deliverPush, importRankingRuns, processRankingRuns, tickRankingSlots, notifyLeaveImpact, sendDigests, sendDueReminders, sendRenewalAlerts, sendQuoteFollowups, sendReportReminders, sendSocialReminders, type PrismaClient, type SendMail, type SendPush } from '@opshub/db';
+import { deliverPush, importRankingRuns, processRankingRuns, tickRankingSlots, notifyLeaveImpact, sendDigests, sendDueReminders, sendRenewalAlerts, sendQuoteFollowups, sendRecruitReminders, sendReportReminders, sendSocialReminders, type PrismaClient, type SendMail, type SendPush } from '@opshub/db';
 import type { DataForSeoClient, SerpConsoleClient } from '@opshub/integrations';
 import { SerpConsoleFeed } from '@opshub/shared';
 import { generateCycles, istDate } from './cycle-generate';
@@ -96,6 +96,11 @@ export const JOBS = {
   'quote.followup': {
     cron: '0 10 * * *',
     run: async ({ prisma, now }: JobContext, data: unknown) => sendQuoteFollowups(prisma, dateArg(data, now)),
+  },
+  /** Monday to Saturday 09:30 IST: how many recruitment reminders each HR person has today (PRD 8). */
+  'recruit.reminders': {
+    cron: '30 9 * * 1-6',
+    run: async ({ prisma, now }: JobContext, data: unknown) => sendRecruitReminders(prisma, dateArg(data, now)),
   },
   /** Hourly: Social Media reminders, each person at the hour they picked (IST). */
   'social.reminders': {

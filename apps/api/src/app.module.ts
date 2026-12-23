@@ -12,6 +12,9 @@ import { NdaController } from './nda/nda.controller';
 import { NdaService } from './nda/nda.service';
 import { QuotesController } from './quotes/quotes.controller';
 import { QuotesService } from './quotes/quotes.service';
+import { RecruitController } from './recruit/recruit.controller';
+import { RecruitMisService } from './recruit/recruit-mis.service';
+import { RecruitService } from './recruit/recruit.service';
 import { RenewalsService } from './billing/renewals.service';
 import { BoardsController } from './boards/boards.controller';
 import { CapacityController } from './capacity/capacity.controller';
@@ -117,6 +120,7 @@ export class AppModule {
         BillingController,
         NdaController,
         QuotesController,
+        RecruitController,
         ChatController,
         DashboardsController,
         WorkLogController,
@@ -182,6 +186,8 @@ export class AppModule {
         BillingService,
         NdaService,
         QuotesService,
+        RecruitService,
+        RecruitMisService,
         RenewalsService,
         RouteCatalog,
         RouteAudit,

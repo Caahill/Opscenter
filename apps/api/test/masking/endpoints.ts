@@ -254,6 +254,15 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
   { route: '/api/v1/dashboards/accounts' },
   { route: '/api/v1/dashboards/hr' },
   { route: '/api/v1/dev/mail' },
+
+  // HR Recruitment (PRD 8): HR and Admin only; every other role gets 403 (recruit.api.test).
+  { route: '/api/v1/recruit/settings' },
+  { route: '/api/v1/recruit/applications' },
+  { route: '/api/v1/recruit/duplicates' },
+  { route: '/api/v1/recruit/candidates/:id', url: async (c) => `/api/v1/recruit/candidates/${await demoCandidate(c)}` },
+  { route: '/api/v1/recruit/interviews' },
+  { route: '/api/v1/recruit/reminders' },
+  { route: '/api/v1/recruit/mis' },
 ];
 
 /** GET routes that cannot return client data as JSON, with the reason. */
@@ -261,6 +270,8 @@ export const MASKING_EXEMPT: Record<string, string> = {
   '/api/v1/billing-requests/:id/invoice': 'invoice PDF download; same row scope as /billing-requests/:id (invoice.api.test)',
   '/api/v1/ndas/:id/file': 'NDA PDF download; same row scope as /ndas/:id (nda.api.test)',
   '/api/v1/quotes/:id/pdf': 'quotation PDF; only Admin, the client PM and whoever made it (quotes.api.test)',
+  '/api/v1/recruit/files/:id': 'resume download; HR and Admin only (recruit.api.test)',
+  '/api/v1/recruit/mis/export': 'Excel download of /recruit/mis; HR and Admin only (recruit.api.test)',
   '/healthz': 'static status',
   '/api/v1/auth/google': 'redirect to Google',
   '/api/v1/auth/callback': 'redirect after sign-in',
@@ -296,4 +307,15 @@ async function demoReport(c: TestContext): Promise<string> {
     create: { checkId: check.id, subject: 'Demo Co Keyword Ranking Report', body: 'Dear Client', contactIds: contacts.map((x) => x.id), ccContactIds: [], periodStart: check.checkedOn, periodEnd: check.checkedOn, createdById: user.id },
   });
   return report.id;
+}
+
+/** An invented candidate, so the crawler opens a real profile. */
+async function demoCandidate(c: TestContext): Promise<string> {
+  const phoneHash = 'masking-demo-candidate';
+  const row = await c.prisma.candidate.upsert({
+    where: { phoneHash },
+    update: {},
+    create: { name: 'Demo Candidate', phoneHash, phoneLast4: '0000', keyId: 'test', createdById: await c.userId('hr@dev.local') },
+  });
+  return row.id;
 }

@@ -98,6 +98,7 @@ Six roles, enforced on the server. Client contact data and project value are Pro
 | Billing requests | View | Create | Flag as billable (Pre-Sales: ask for invoices) | Flag as billable (Pre-Sales: ask for invoices) | Process | None |
 | Leave records | View | View availability | View own team availability | Own only, plus who in their team is out today (names only) | Own only (22 Dec 2026) | Full |
 | Capacity view | All | All | Own team | Own load | None | View |
+| Recruitment: candidates, calls, interviews, MIS (added 22 Dec 2026) | Full | None | None | None | None | Full |
 | Dashboard | Company overview | Own projects | Own team | Own tasks | Billing | Leave |
 | Ranking dashboard (keyword positions) | All SEO and Advanced SEO clients | All SEO and Advanced SEO clients | Own department's clients, SEO and Advanced SEO teams only | Own department's clients, SEO and Advanced SEO teams only | None | None |
 | Users, roles, pipelines, integrations | Yes | No | No | No | No | No |
@@ -325,6 +326,19 @@ P0 ships in v1, P1 follows soon after, P2 is designed for but not built. Each re
 2. **P0 ClickUp import.** Import clients, tasks, statuses, comments, attachments and activity from the ClickUp workspace, mapping each list to its new pipeline and stage.
 3. **P0 Credential extraction.** During import, detect usernames and passwords in task descriptions, move them into the encrypted vault and remove them from the text.
 4. **P0 Audit log.** Every view of unmasked contact data, project value or credentials, and every role change, is logged with user and time.
+
+### 8. HR Recruitment (added 22 Dec 2026, asked for by Vedika)
+
+HR and Admin only; no other role sees anything of it. Every person with the HR role has all of it, MIS and settings included. Interviewers outside HR get no access: HR records who took the interview, by name, and enters the feedback. Design notes: `docs/08_HR_Recruitment_Plan.md`.
+
+1. **P0 Candidate database.** One row per person, decided by mobile number however it is written. Adding a known number shows "This candidate already exists." with the name, position, source, last contacted date and stage, and offers to open them or add the position to them. Nothing is overwritten. People with the same name and different numbers are listed for review. One person can apply for several positions.
+2. **P0 Import.** Excel or CSV: columns are matched by heading, the mobile column by what is in it, and HR can change the match. Counts of new, duplicate and not valid rows show before anything is saved; only new people are added; the rows left out can be downloaded with the reason.
+3. **P0 Calling list.** Follow-ups that are due, then people not reached yet, with the number large, a Copy button and Log call (no dialer link). Every call is kept: outcome, notes, interest, expected CTC, notice period, next follow-up.
+4. **P0 Pipeline.** 25 stages, moved by calls, interviews, task, offer and joining dates, or by hand from a dropdown. Automatic moves only go forward and never out of a closed stage or a hold. Rejected, withdrawn, offer declined and on hold need a reason.
+5. **P0 Interviews.** Round, date and time, interviewer, mode, status, feedback and result, by week.
+6. **P0 Reminders.** Worked out from the data: not contacted, follow-up due, interview coming up or not confirmed, feedback missing, task not submitted, offer waiting, joining date. Shown as Overdue, Today and Upcoming (14 days); each can be marked done or moved. One notification a day (Monday to Saturday, 09:30 IST), with counts only.
+7. **P0 MIS.** CV MIS counts resumes received (volume, duplicates included) by day, month, source, position and department, apart from unique candidates. Recruitment MIS counts calls by call date, interviews by interview date and only from interview records (cancelled ones left out), tasks, offers and joinings by their own dates, plus conversion by source, position and consultancy, rejection reasons and agency charges. Filters and an Excel download.
+8. **P1 Old Excel data.** Brought in once HR shares the full files, as a dry run with a summary first. Old candidates with no mobile number come in as history, flagged. Not built yet.
 
 ## User stories
 

@@ -57,6 +57,7 @@ const GROUPS: NavGroup[] = [
       { href: '/team-dashboard', label: 'Team dashboard', icon: 'pulse', needs: 'mis.read' },
       { href: '/team-mis', label: 'Team MIS', icon: 'mis', needs: 'mis.read' },
       { href: '/leave', label: 'Leave', icon: 'leave', needs: 'leave.read' },
+      { href: '/hr', label: 'Recruitment', icon: 'users', needs: 'recruit.read' },
     ],
   },
   {

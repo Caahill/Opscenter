@@ -99,6 +99,9 @@ export const ACTIONS = [
   'quote.create',
   'quote.prices',
   'quote.followup',
+  // HR Recruitment (PRD 8, 22 Dec 2026): candidates, calls, interviews and MIS. HR and Admin only.
+  'recruit.read',
+  'recruit.manage',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -275,6 +278,8 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'holiday.manage': 'PEOPLE',
     'capacity.read': 'PEOPLE',
     'dashboard.hr': 'PEOPLE',
+    'recruit.read': 'PEOPLE',
+    'recruit.manage': 'PEOPLE',
     'worklog.write': 'ASSIGNED',
   },
 };
