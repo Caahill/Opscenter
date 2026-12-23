@@ -2,9 +2,11 @@
 // picked (IST), about the Social Media posts waiting on them that are due within the days they
 // picked, plus every client-approved post not scheduled yet (it is scheduled the same day). Team
 // Leaders of the Social Media team also hear, from the 15th, which clients have no posts planned
-// for next month. Idempotent: one notification per person per day.
+// for next month. Idempotent: one notification per person per day. Design Tracker (23 Dec 2026):
+// the designer and the reviewer also hear about work waiting on them, or on each other, for more
+// than a day, whatever its due date.
 import type { PrismaClient } from '@prisma/client';
-import { socialFlags, socialWindow, SOCIAL_STEP_LABELS, type SocialStep } from '@opshub/shared';
+import { istDayOf, socialFlags, socialWindow, SOCIAL_STEP_LABELS, type SocialStep } from '@opshub/shared';
 
 export interface SocialRemindersResult extends Record<string, unknown> {
   date: string;
@@ -30,7 +32,7 @@ export async function sendSocialReminders(prisma: PrismaClient, at: Date): Promi
 
   const posts = await prisma.socialPost.findMany({
     where: { step: { not: 'POSTED' }, client: { status: 'ACTIVE' } },
-    include: { client: { select: { companyName: true, pmId: true } } },
+    include: { client: { select: { companyName: true, pmId: true } }, designer: { select: { name: true } }, reviewer: { select: { name: true } } },
     orderBy: [{ month: 'asc' }, { createdAt: 'asc' }],
   });
   const leaders = new Set(
@@ -42,7 +44,7 @@ export async function sendSocialReminders(prisma: PrismaClient, at: Date): Promi
   let unplanned: string[] = [];
   if (today >= win.start && today <= win.deadline && [...leaders].some((id) => people.some((p) => p.id === id))) {
     const clients = await prisma.client.findMany({
-      where: { status: 'ACTIVE', projects: { some: { department: 'SOCIAL_MEDIA', statusType: { notIn: ['DONE', 'STOPPED'] } } }, socialPosts: { none: { month: upcoming } } },
+      where: { status: 'ACTIVE', projects: { some: { department: 'SOCIAL_MEDIA', statusType: { notIn: ['DONE', 'STOPPED'] } } }, socialPosts: { none: { month: upcoming, designRequest: false } } },
       select: { companyName: true },
       orderBy: { companyName: 'asc' },
     });
@@ -50,6 +52,8 @@ export async function sendSocialReminders(prisma: PrismaClient, at: Date): Promi
   }
 
   const leaderSteps: SocialStep[] = ['CONTENT_PLAN', 'CHECKLIST', 'APPROVED'];
+  // Sitting in the same step since before yesterday.
+  const stale = plusDays(today, -1);
   let notified = 0;
   for (const u of people) {
     const until = plusDays(today, u.socialRemindDays);
@@ -60,9 +64,23 @@ export async function sendSocialReminders(prisma: PrismaClient, at: Date): Promi
         (p.step === 'INTERNAL_REVIEW' && p.reviewerId === u.id) ||
         ((p.step === 'PLAN_APPROVAL' || p.step === 'CREATIVE_APPROVAL') && p.client.pmId === u.id) ||
         (leaderSteps.includes(p.step) && leaders.has(u.id));
+      const since = istDayOf(p.stepAt);
+      const waiting = since < stale;
+      // The other half of the handover: the reviewer's design sitting with the designer, and back.
+      const withOther =
+        waiting &&
+        ((p.step === 'DESIGN' && p.reviewerId === u.id && p.designerId && p.designerId !== u.id) ||
+          (p.step === 'INTERNAL_REVIEW' && p.designerId === u.id && p.reviewerId && p.reviewerId !== u.id));
+      if (withOther) {
+        const who = p.step === 'DESIGN' ? p.designer?.name : p.reviewer?.name;
+        lines.push(`${p.client.companyName}: ${p.title} - with ${who ?? 'them'} since ${day(since)}`);
+        continue;
+      }
       if (!mine) continue;
       const f = socialFlags({ month: p.month, step: p.step, dueDate: p.dueDate ? p.dueDate.toISOString().slice(0, 10) : null, stepAt: p.stepAt.toISOString() }, today);
-      if (f.scheduleToday) lines.push(`${p.client.companyName}: ${p.title} - client approved, schedule it${f.scheduleLate ? ' (late)' : ' today'}`);
+      const handover = (p.step === 'DESIGN' && p.designerId === u.id) || (p.step === 'INTERNAL_REVIEW' && p.reviewerId === u.id);
+      if (handover && waiting && f.finish > until) lines.push(`${p.client.companyName}: ${p.title} - ${SOCIAL_STEP_LABELS[p.step]}, waiting on you since ${day(since)}`);
+      else if (f.scheduleToday) lines.push(`${p.client.companyName}: ${p.title} - client approved, schedule it${f.scheduleLate ? ' (late)' : ' today'}`);
       else if (f.finish <= until) lines.push(`${p.client.companyName}: ${p.title} - ${SOCIAL_STEP_LABELS[p.step]}, ${f.late ? `late since ${day(f.finish)}` : `due ${day(f.finish)}`}`);
     }
     if (leaders.has(u.id) && unplanned.length) {

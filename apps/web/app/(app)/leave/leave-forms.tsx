@@ -66,7 +66,7 @@ export function LeaveForm({ users }: { users: UserView[] }) {
   }
 
   return (
-    <form onSubmit={save} className="mt-3 grid gap-2">
+    <form onSubmit={save} className="mt-3 grid gap-2" aria-label="Record leave">
       <NativeSelect required aria-label="Person" value={form.userId} onChange={(e) => setForm({ ...form, userId: e.target.value })}>
         <option value="">Who is out?</option>
         {users.map((u) => (

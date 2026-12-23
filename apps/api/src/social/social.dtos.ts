@@ -8,6 +8,7 @@ export const SocialPostDto = defineDto('SocialPost', {
   clientName: 'social.clientName',
   title: 'social.title',
   kind: 'social.kind',
+  designRequest: 'social.designRequest',
   step: 'social.step',
   stepAt: 'social.stepAt',
   designerId: 'social.designerId',

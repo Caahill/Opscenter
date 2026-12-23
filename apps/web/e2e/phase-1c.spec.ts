@@ -78,13 +78,15 @@ test.describe.serial('Phase 1C: leave, capacity and the weekly planner', () => {
     const hrPage = await (await browser.newContext()).newPage();
     await signIn(hrPage, HR);
     await hrPage.goto('/leave');
-    await hrPage.getByLabel('Person').selectOption({ label: NAME });
-    await hrPage.getByLabel('From').fill(day(1));
-    await hrPage.getByLabel('To').fill(day(2));
-    await hrPage.getByPlaceholder(/Reason/).fill('Family wedding');
+    // The page also has a "Request leave" form with the same fields.
+    const record = hrPage.getByRole('form', { name: 'Record leave' });
+    await record.getByLabel('Person').selectOption({ label: NAME });
+    await record.getByLabel('From').fill(day(1));
+    await record.getByLabel('To').fill(day(2));
+    await record.getByPlaceholder(/Reason/).fill('Family wedding');
     const started = Date.now();
-    await hrPage.getByRole('button', { name: 'Record leave' }).click();
-    await expect(hrPage.getByRole('status')).toContainText(`Recorded for ${NAME}`);
+    await record.getByRole('button', { name: 'Record leave' }).click();
+    await expect(record.getByRole('status')).toContainText(`Recorded for ${NAME}`);
 
     const tlPage = await (await browser.newContext()).newPage();
     await signIn(tlPage, TL);

@@ -82,9 +82,59 @@ export interface SocialReminderView {
   days: number;
 }
 
-export const SOCIAL_KINDS = ['STATIC', 'CAROUSEL', 'REEL', 'STORY', 'OTHER'] as const;
+export const SOCIAL_KINDS = ['STATIC', 'CAROUSEL', 'REEL', 'STORY', 'OTHER', 'AD_CREATIVE', 'BANNER'] as const;
 export type SocialKind = (typeof SOCIAL_KINDS)[number];
-export const SOCIAL_KIND_LABELS: Record<SocialKind, string> = { STATIC: 'Static', CAROUSEL: 'Carousel', REEL: 'Reel', STORY: 'Story', OTHER: 'Other' };
+export const SOCIAL_KIND_LABELS: Record<SocialKind, string> = {
+  STATIC: 'Static',
+  CAROUSEL: 'Carousel',
+  REEL: 'Reel',
+  STORY: 'Story',
+  OTHER: 'Other',
+  AD_CREATIVE: 'Ad creative',
+  BANNER: 'Banner',
+};
+/** Kinds offered for a social post, and for other design work (Design Tracker, 23 Dec 2026). */
+export const SOCIAL_POST_KINDS: readonly SocialKind[] = ['STATIC', 'CAROUSEL', 'REEL', 'STORY', 'OTHER'];
+export const DESIGN_REQUEST_KINDS: readonly SocialKind[] = ['AD_CREATIVE', 'BANNER', 'STATIC', 'CAROUSEL', 'OTHER'];
+
+/**
+ * Design Tracker (asked for by Vedika on 23 Dec 2026): the designer's board. New content is a post
+ * that reached Design for the first time; Changes is one sent back to Design with a note.
+ */
+export const DESIGN_COLUMNS = [
+  { key: 'COMING', label: 'Coming up' },
+  { key: 'NEW', label: 'New content' },
+  { key: 'CHANGES', label: 'Changes' },
+  { key: 'REVIEW', label: 'With reviewer' },
+  { key: 'CLIENT', label: 'With client' },
+  { key: 'APPROVED', label: 'Approved' },
+  { key: 'DONE', label: 'Sent forward' },
+] as const;
+export type DesignColumn = (typeof DESIGN_COLUMNS)[number]['key'];
+
+/** The last move, when it was a send-back into the post's current step: what to change. */
+export function socialSentBack<M extends { from: SocialStep; to: SocialStep }>(p: { step: SocialStep; history: M[] }): M | null {
+  const last = p.history.at(-1);
+  if (!last || last.to !== p.step) return null;
+  return SOCIAL_MOVES[last.from].back === last.to ? last : null;
+}
+
+export function designColumn(p: { step: SocialStep; history: Array<{ from: SocialStep; to: SocialStep }> }): DesignColumn {
+  switch (p.step) {
+    case 'DESIGN':
+      return socialSentBack(p) ? 'CHANGES' : 'NEW';
+    case 'INTERNAL_REVIEW':
+      return 'REVIEW';
+    case 'CREATIVE_APPROVAL':
+      return 'CLIENT';
+    case 'APPROVED':
+      return 'APPROVED';
+    case 'POSTED':
+      return 'DONE';
+    default:
+      return 'COMING';
+  }
+}
 
 const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'month: use YYYY-MM');
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use YYYY-MM-DD');
@@ -107,7 +157,16 @@ const fields = {
   clientRequest: text(500).nullable().optional(),
 };
 
-export const CreateSocialPostInput = z.object({ month, clientId: ref, ...fields, kind: z.enum(SOCIAL_KINDS).optional() });
+export const CreateSocialPostInput = z
+  .object({
+    month,
+    clientId: ref,
+    ...fields,
+    kind: z.enum(SOCIAL_KINDS).optional(),
+    /** Design work that is not a post: starts at Design, and needs a due date. */
+    designRequest: z.boolean().optional(),
+  })
+  .refine((v) => !v.designRequest || Boolean(v.dueDate), { message: 'dueDate: a design request needs a due date', path: ['dueDate'] });
 export type CreateSocialPostInput = z.infer<typeof CreateSocialPostInput>;
 
 export const UpdateSocialPostInput = z
@@ -140,6 +199,8 @@ export interface SocialPostView {
   clientName: string;
   title: string;
   kind: SocialKind;
+  /** Design work that is not a social post (an ad creative, a banner). */
+  designRequest: boolean;
   step: SocialStep;
   stepAt: string;
   designerId: string | null;

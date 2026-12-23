@@ -10,6 +10,7 @@ import {
   SOCIAL_STEPS,
   SOCIAL_REMIND_DAYS,
   socialFlags,
+  socialSentBack,
   socialWindow,
   type SocialMonthView,
   type SocialReminderView,
@@ -32,15 +33,23 @@ const TABS: Array<{ key: Tab; label: string }> = [
 ];
 const WORK_STEPS: SocialStep[] = ['DESIGN', 'INTERNAL_REVIEW'];
 
-/** The last move, when it was a send-back: what to change. */
-function sentBack(p: SocialPostView) {
-  const last = p.history.at(-1);
-  if (!last || last.to !== p.step) return null;
-  return SOCIAL_MOVES[last.from].back === last.to ? last : null;
+/**
+ * Button labels for a post: the reviewer sends changes straight to the designer by name, and design
+ * work that is not a post is sent forward rather than scheduled (Design Tracker, 23 Dec 2026).
+ */
+export function moveLabels(p: SocialPostView) {
+  const rule = SOCIAL_MOVES[p.step];
+  let next = rule.nextLabel;
+  let back = rule.backLabel;
+  if (p.step === 'INTERNAL_REVIEW' && p.designerName) back = `Send to ${p.designerName.split(' ')[0]} with changes`;
+  if (p.step === 'DESIGN' && p.reviewerName) next = `Send to ${p.reviewerName.split(' ')[0]}`;
+  if (p.designRequest && p.step === 'APPROVED') next = 'Sent forward';
+  return { next, back };
 }
 
-function BackDialog({ post, onClose }: { post: SocialPostView | null; onClose: () => void }) {
-  const [note, setNote] = useState('');
+export function BackDialog({ post, onClose }: { post: SocialPostView | null; onClose: () => void }) {
+  // Sending the client's changes on to the designer starts from what the client asked.
+  const [note, setNote] = useState(() => (post?.step === 'INTERNAL_REVIEW' ? (socialSentBack(post)?.note ?? '') : ''));
   const { run, busy, error } = useAction();
   const rule = post ? SOCIAL_MOVES[post.step] : null;
   return (
@@ -48,7 +57,7 @@ function BackDialog({ post, onClose }: { post: SocialPostView | null; onClose: (
       {post && rule?.back ? (
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{rule.backLabel}</DialogTitle>
+            <DialogTitle>{moveLabels(post).back}</DialogTitle>
             <DialogDescription>
               {post.title} goes back to {SOCIAL_STEP_LABELS[rule.back]}. Say what needs to change.
             </DialogDescription>
@@ -69,7 +78,7 @@ function BackDialog({ post, onClose }: { post: SocialPostView | null; onClose: (
                 if (await run(() => send('POST', `/social/${post.id}/move`, { to: rule.back, note: note.trim() }))) onClose();
               }}
             >
-              Send back
+              {post.step === 'INTERNAL_REVIEW' && post.designerName ? `Send to ${post.designerName.split(' ')[0]}` : 'Send back'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -78,10 +87,11 @@ function BackDialog({ post, onClose }: { post: SocialPostView | null; onClose: (
   );
 }
 
-function PostCard({ p, month, today, onEdit, onBack }: { p: SocialPostView; month: string; today: string; onEdit: () => void; onBack: () => void }) {
+export function PostCard({ p, month, today, onEdit, onBack }: { p: SocialPostView; month: string; today: string; onEdit: () => void; onBack: () => void }) {
   const { run, busy, error } = useAction();
   const rule = SOCIAL_MOVES[p.step];
-  const back = sentBack(p);
+  const labels = moveLabels(p);
+  const back = socialSentBack(p);
   const f = socialFlags(p, today);
   const late = f.late;
   const [showHistory, setShowHistory] = useState(false);
@@ -98,6 +108,7 @@ function PostCard({ p, month, today, onEdit, onBack }: { p: SocialPostView; mont
       </div>
       <div className="flex flex-wrap gap-1">
         <Chip tone="muted">{SOCIAL_KIND_LABELS[p.kind]}</Chip>
+        {p.designRequest ? <Chip tone="accent">Design request</Chip> : null}
         {p.month < month ? <Chip tone="warning">From {monthName(p.month)}</Chip> : null}
         {SOCIAL_CLIENT_STEPS.includes(p.step) ? <Chip tone="warning">Waiting on client</Chip> : null}
         {f.scheduleToday ? <Chip tone={f.scheduleLate ? 'danger' : 'accent'}>{f.scheduleLate ? 'Not scheduled yet: late' : 'Schedule today'}</Chip> : f.late ? <Chip tone="danger">Late</Chip> : null}
@@ -122,7 +133,10 @@ function PostCard({ p, month, today, onEdit, onBack }: { p: SocialPostView; mont
       ) : null}
       {back ? (
         <p className="rounded-md bg-[#fef2f2] px-2 py-1 text-[13px] text-[#b91c1c]">
-          Sent back{back.byName ? ` by ${back.byName}` : ''}: {back.note}
+          {back.from === 'CREATIVE_APPROVAL'
+            ? `Client asked${back.byName ? ` (logged by ${back.byName})` : ''}`
+            : `${back.from === 'INTERNAL_REVIEW' ? 'Changes from' : 'Sent back by'} ${back.byName ?? 'the team'}`}
+          : {back.note}
         </p>
       ) : null}
       {p.link ? (
@@ -134,12 +148,12 @@ function PostCard({ p, month, today, onEdit, onBack }: { p: SocialPostView; mont
       <div className="mt-1 flex flex-wrap gap-1.5">
         {rule.next ? (
           <Button size="sm" disabled={busy} onClick={() => run(() => send('POST', `/social/${p.id}/move`, { to: rule.next }))}>
-            {rule.nextLabel}
+            {labels.next}
           </Button>
         ) : null}
         {rule.back ? (
           <Button size="sm" variant="tertiary" disabled={busy} onClick={onBack}>
-            {rule.backLabel}
+            {labels.back}
           </Button>
         ) : null}
       </div>
@@ -192,7 +206,7 @@ function Columns({ steps, posts, month, today, onEdit, onBack }: { steps: Social
 
 function Reports({ view }: { view: SocialMonthView }) {
   const { run, busy, error } = useAction();
-  const own = view.posts.filter((p) => p.month === view.month);
+  const own = view.posts.filter((p) => p.month === view.month && !p.designRequest);
   const ids = [...new Set([...own.map((p) => p.clientId), ...view.reports.map((r) => r.clientId)])];
   const name = (id: string) => view.clients.find((c) => c.id === id)?.name ?? own.find((p) => p.clientId === id)?.clientName ?? '';
   if (ids.length === 0) return <EmptyState title={`No posts in ${monthName(view.month)} yet`} hint="Clients show here once they have posts this month." />;
@@ -253,7 +267,7 @@ const HOURS = Array.from({ length: 15 }, (_, i) => i + 7);
 const hourLabel = (h: number) => `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`;
 
 /** Each person picks when their daily Social Media reminder comes, and how early posts show in it. */
-function ReminderDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function ReminderDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { run, busy, error } = useAction();
   const [r, setR] = useState<SocialReminderView | null>(null);
   useEffect(() => {
@@ -268,7 +282,7 @@ function ReminderDialog({ open, onClose }: { open: boolean; onClose: () => void 
       <DialogContent>
         <DialogHeader>
           <DialogTitle>My reminders</DialogTitle>
-          <DialogDescription>Once a day you get a list of posts waiting on you, and client-approved posts still to schedule.</DialogDescription>
+          <DialogDescription>Once a day you get a list of posts waiting on you, work sitting with your designer or reviewer for over a day, and client-approved posts still to schedule.</DialogDescription>
         </DialogHeader>
         {r ? (
           <div className="grid gap-3">
@@ -321,7 +335,7 @@ export function SocialTracker({ view, meId, today }: { view: SocialMonthView; me
   const [backOf, setBackOf] = useState<SocialPostView | null>(null);
   const [reminders, setReminders] = useState(false);
   const win = socialWindow(view.month);
-  const own = view.posts.filter((p) => p.month === view.month);
+  const own = view.posts.filter((p) => p.month === view.month && !p.designRequest);
   const late = own.filter((p) => socialFlags(p, today).late).length;
 
   const posts = view.posts.filter(
