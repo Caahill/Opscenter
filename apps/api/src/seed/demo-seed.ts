@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { importRankingRuns, notifyLeaveImpact, type Department, type PrismaClient } from '@opshub/db';
 import { FakeSerpConsole } from '@opshub/integrations';
-import { SerpConsoleFeed } from '@opshub/shared';
+import { SerpConsoleFeed, SerpConsoleRun } from '@opshub/shared';
 import { DEFAULT_TIMEZONE, MARKET_CALLING_CODES, OPEN_STATUS_TYPES, todayIn } from '@opshub/shared';
 import type { CryptoService } from '../crypto/crypto.service';
 import { DEMO_CLIENT, DEMO_CONTACTS, DEMO_LEAVE } from '../dev/preview-fixture';
@@ -176,7 +176,7 @@ export async function seedDemo(prisma: PrismaClient, crypto: CryptoService): Pro
   }
   // Ranking dashboard (PRD 6.4): Demo Co's invented SERP Console checks. Idempotent by run id.
   if (!(await prisma.rankingCheck.findFirst({ where: { externalId: { startsWith: 'fake-demo-' } } }))) {
-    await importRankingRuns(prisma, SerpConsoleFeed.parse(await new FakeSerpConsole().finishedRuns(null)).runs);
+    await importRankingRuns(prisma, SerpConsoleFeed.parse(await new FakeSerpConsole().finishedRuns(null)).runs.map((r) => SerpConsoleRun.parse(r)));
   }
   return { clients: created, leave: await seedLeaveDemo(prisma, crypto), inbox: await seedInboxDemo(prisma, crypto), billing: await seedBillingDemo(prisma), chat: await seedChatDemo(prisma) };
 }

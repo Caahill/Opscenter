@@ -1,7 +1,7 @@
 // Job registry (TechSpec 8). Each job is idempotent, so retries and reruns are safe.
 import { deliverPush, importRankingRuns, processRankingRuns, tickRankingSlots, notifyLeaveImpact, sendDigests, sendDueReminders, sendRenewalAlerts, sendQuoteFollowups, sendRecruitReminders, sendReportReminders, sendSocialReminders, type PrismaClient, type SendMail, type SendPush } from '@opshub/db';
 import type { DataForSeoClient, SerpConsoleClient } from '@opshub/integrations';
-import { SerpConsoleFeed } from '@opshub/shared';
+import { SerpConsoleFeed, SerpConsoleRun } from '@opshub/shared';
 import { generateCycles, istDate } from './cycle-generate';
 
 export interface JobContext {
@@ -41,6 +41,9 @@ function dateArg(data: unknown, now: () => Date): Date {
   if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)) return new Date(`${date}T12:00:00+05:30`);
   return now();
 }
+
+/** Set when a full copy of SERP Console's history has finished (rankings.sync). */
+const FULL_COPY = { source: 'serp-console', externalId: 'full-copy' };
 
 export const JOBS = {
   /** Revoke credential grants past expiry (min of task close and 7 days). TechSpec 5.7. */
@@ -139,28 +142,45 @@ export const JOBS = {
   /**
    * Every 30 minutes (PRD 6.4): copy finished SERP Console runs into the ranking dashboard. Rereads
    * two days back so a report sent after its run still shows as sent, and everything once a night, so a
-   * client whose website is added later still gets its history. Runs made in Ops Hub do not count as
-   * synced: the first sync reads the whole history even after them. Idempotent by run id.
+   * client whose website is added later still gets its history. A full copy that stops partway starts
+   * again from the beginning on the next run: only a finished one leaves its mark. A run that fails
+   * validation is skipped and named in the result by id. Idempotent by run id.
    */
   'rankings.sync': {
     cron: '*/30 * * * *',
     run: async ({ prisma, serpConsole, now }: JobContext, _data: unknown) => {
       if (serpConsole === null) return { mode: 'off', imported: 0 };
       if (!serpConsole) throw new Error('rankings.sync needs a SERP Console client');
-      const last = await prisma.rankingCheck.aggregate({ where: { NOT: { externalId: { startsWith: 'ops-run:' } } }, _max: { syncedAt: true } });
       const at = new Date(now().getTime() + 5.5 * 3_600_000); // IST
       const nightly = at.getUTCHours() === 3 && at.getUTCMinutes() < 30;
-      const since = last._max.syncedAt && !nightly ? new Date(last._max.syncedAt.getTime() - 2 * 86_400_000) : null;
+      const fullDone = await prisma.importLink.findUnique({ where: { source_externalId: FULL_COPY } });
+      // Runs made in Ops Hub do not count as synced.
+      const last = await prisma.rankingCheck.aggregate({ where: { NOT: { externalId: { startsWith: 'ops-run:' } } }, _max: { syncedAt: true } });
+      const since = fullDone && !nightly && last._max.syncedAt ? new Date(last._max.syncedAt.getTime() - 2 * 86_400_000) : null;
+      if (!since && fullDone) await prisma.importLink.deleteMany({ where: FULL_COPY });
       let imported = 0;
       let unmatched = 0;
+      const skippedRuns: string[] = [];
       for (let page: number | null = 1; page !== null && page <= 500; ) {
         const feed: SerpConsoleFeed = SerpConsoleFeed.parse(await serpConsole.finishedRuns(since, page));
-        const r = await importRankingRuns(prisma, feed.runs);
+        const runs: SerpConsoleRun[] = [];
+        for (const [i, raw] of feed.runs.entries()) {
+          const run = SerpConsoleRun.safeParse(raw);
+          if (run.success) runs.push(run.data);
+          else {
+            // Where and what kind only: the values are client data.
+            const id = (raw as { runId?: unknown } | null)?.runId;
+            const issue = run.error.issues[0];
+            skippedRuns.push(`${typeof id === 'string' ? id.slice(0, 100) : `page ${page} run ${i + 1}`}: ${issue?.path.join('.') ?? ''} ${issue?.code ?? ''}`.trim());
+          }
+        }
+        const r = await importRankingRuns(prisma, runs);
         imported += r.imported;
         unmatched += r.unmatched;
         page = feed.nextPage && feed.nextPage > page ? feed.nextPage : null;
       }
-      return { mode: serpConsole.mode, imported, unmatched };
+      if (!since) await prisma.importLink.upsert({ where: { source_externalId: FULL_COPY }, create: { ...FULL_COPY, entity: 'RankingCheck', entityId: 'all' }, update: {} });
+      return { mode: serpConsole.mode, full: !since, imported, unmatched, skipped: skippedRuns.length, ...(skippedRuns.length ? { skippedRuns: skippedRuns.slice(0, 20) } : {}) };
     },
   },
   /** PRD 6.4 Run slots: remind the team when its slot opens; move repeating slots on. */

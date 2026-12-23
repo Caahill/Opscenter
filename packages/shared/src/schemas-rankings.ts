@@ -4,7 +4,13 @@ import { z } from 'zod';
 export const RANKING_DEPARTMENTS = ['SEO', 'ADVANCED_SEO'] as const;
 export type RankingDepartment = (typeof RANKING_DEPARTMENTS)[number];
 
-const position = z.number().int().min(1).max(100).nullable();
+/** Ops Hub tracks the top 100: a rank SERP Console saved below that reads as "Not in 100", never as an error. */
+const position = z
+  .number()
+  .int()
+  .min(1)
+  .nullable()
+  .transform((p) => (p !== null && p > 100 ? null : p));
 
 /** One finished SERP Console run, as the sync reads it (Zod at the boundary, AGENTS.md). */
 export const SerpConsoleRun = z.object({
@@ -31,8 +37,11 @@ export const SerpConsoleRun = z.object({
 });
 export type SerpConsoleRun = z.infer<typeof SerpConsoleRun>;
 
-/** One page of the feed; nextPage is null (or left out) on the last one. */
-export const SerpConsoleFeed = z.object({ runs: z.array(SerpConsoleRun).max(1000), nextPage: z.number().int().positive().nullable().optional() });
+/**
+ * One page of the feed; nextPage is null (or left out) on the last one. The runs are checked one by one with
+ * SerpConsoleRun, so one bad run is skipped and counted instead of stopping the whole copy.
+ */
+export const SerpConsoleFeed = z.object({ runs: z.array(z.unknown()).max(1000), nextPage: z.number().int().positive().nullable().optional() });
 export type SerpConsoleFeed = z.infer<typeof SerpConsoleFeed>;
 
 export const ListRankingsQuery = z.object({
