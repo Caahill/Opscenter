@@ -86,6 +86,8 @@ export interface CapacityDay {
   availableH: number;
   leave: 'FULL' | 'HALF' | null;
   holiday: string | null;
+  /** A leave request for this day waits for approval; the hours still count (22 Dec 2026). */
+  requested?: boolean;
 }
 
 export interface MemberWeek {

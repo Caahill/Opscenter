@@ -93,6 +93,8 @@ export const KIND_CATEGORY: Record<string, NotificationCategory> = {
   NDA: 'ASSIGNMENT',
   QUOTE: 'DUE',
   LEAVE_IMPACT: 'TEAM',
+  LEAVE_REQUEST: 'TEAM',
+  LEAVE_DECISION: 'TEAM',
 };
 export const categoryOf = (kind: string): NotificationCategory => KIND_CATEGORY[kind] ?? 'OTHER';
 

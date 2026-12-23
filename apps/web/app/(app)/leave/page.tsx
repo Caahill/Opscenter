@@ -1,11 +1,11 @@
-import { LEAVE_KIND_LABELS, todayIn, DEFAULT_TIMEZONE, type HolidayView, type LeaveView, type UserView } from '@opshub/shared';
+import { LEAVE_KIND_LABELS, LEAVE_STATUS_LABELS, PENDING_LEAVE, todayIn, DEFAULT_TIMEZONE, type HolidayView, type LeaveView, type UserView } from '@opshub/shared';
 import { Card, Chip, EmptyState, Label, Masked, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { api, getMe } from '@/lib/api';
 import { formatDay, formatLeave } from '@/lib/format';
 import { OutToday } from '@/features/home/out-today';
 import { StatCard } from '@/components/stat-card';
-import { BulkHolidayForm, HolidayForm, LeaveForm, LeaveRowActions, RemoveHoliday } from './leave-forms';
+import { BulkHolidayForm, HolidayForm, LeaveForm, LeaveRowActions, RemoveHoliday, RequestActions, RequestLeaveForm } from './leave-forms';
 
 const countdown = (days: number) => (days <= 0 ? 'is today' : days === 1 ? 'is tomorrow' : `in ${days} days`);
 
@@ -31,21 +31,57 @@ function HolidayRow({ h, isNext = false, past = false, canRemove }: { h: Holiday
   );
 }
 
-/** PRD 3.1: HR records leave; everyone else sees availability within their scope. */
+/** A leave request in the "Leave requests" list: who, when, where it stands, and what you can do. */
+function RequestRow({ l, showReason }: { l: LeaveView; showReason: boolean }) {
+  const waiting = PENDING_LEAVE.includes(l.status);
+  return (
+    <li className="px-5 py-3" data-testid="leave-request">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="font-semibold">{l.userName}</p>
+        <p className="font-mono text-[13px] text-muted">
+          {formatLeave(l.startDate, l.endDate, l.halfDay, l.halfDayPart)} · {l.days} {l.days === 1 ? 'working day' : 'working days'}
+        </p>
+      </div>
+      <div className="mt-1 flex flex-wrap items-center gap-2 text-[14px]">
+        <Chip tone={waiting ? 'warning' : 'muted'}>{l.canDecide ? 'Waiting for you' : LEAVE_STATUS_LABELS[l.status]}</Chip>
+        {l.coverUserName ? <span className="text-muted">Covered by {l.coverUserName}</span> : null}
+        {!waiting && l.decidedByName ? <span className="text-muted">by {l.decidedByName}</span> : null}
+      </div>
+      {showReason ? (
+        <p className="mt-1 text-[14px] text-muted">
+          {l.kind ? `${LEAVE_KIND_LABELS[l.kind]} · ` : ''}
+          <Masked value={l.reason} />
+        </p>
+      ) : null}
+      {l.decisionNote ? <p className="mt-1 text-[14px]">Note: {l.decisionNote}</p> : null}
+      {l.canDecide || l.canCancel ? <div className="mt-2 flex flex-wrap items-center gap-2">{<RequestActions leave={l} />}</div> : null}
+    </li>
+  );
+}
+
+/** PRD 3.1: HR records leave; everyone else sees availability within their scope. Anyone asks for leave (22 Dec 2026). */
 export default async function LeavePage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
   const me = await getMe();
   const manage = me.permissions.includes('leave.manage');
+  const canRequest = me.permissions.includes('leave.request');
+  const straightToHr = me.roles.some((r) => r === 'ADMIN' || r === 'PM' || r === 'TEAM_LEADER' || r === 'HR');
   const holidaysManage = me.permissions.includes('holiday.manage');
   const thisYear = Number(todayIn(DEFAULT_TIMEZONE).slice(0, 4));
   const asked = Number((await searchParams).year);
   // This year or next: HR usually publishes next year's list in December.
   const year = asked === thisYear + 1 ? asked : thisYear;
-  const [leave, holidays, users] = await Promise.all([
-    api<LeaveView[]>('/leave'),
+  const [all, holidays, users] = await Promise.all([
+    me.permissions.includes('leave.read') ? api<LeaveView[]>('/leave') : Promise.resolve([] as LeaveView[]),
     api<HolidayView[]>(`/holidays?year=${year}`),
-    manage ? api<UserView[]>('/users') : Promise.resolve([] as UserView[]),
+    manage || canRequest ? api<UserView[]>('/users') : Promise.resolve([] as UserView[]),
   ]);
-  const showReason = leave.some((l) => 'reason' in l || 'kind' in l);
+  // Approved leave is who is away; requests waiting and your own that were not approved are listed apart.
+  const leave = all.filter((l) => l.status === 'APPROVED');
+  const requests = all
+    .filter((l) => l.status !== 'APPROVED')
+    .sort((a, b) => Number(b.canDecide) - Number(a.canDecide) || a.startDate.localeCompare(b.startDate));
+  const waitingForMe = requests.filter((l) => l.canDecide).length;
+  const showReason = all.some((l) => 'reason' in l || 'kind' in l);
   const today = todayIn(DEFAULT_TIMEZONE);
   const upcoming = holidays.filter((h) => h.date.slice(0, 10) >= today);
   const past = holidays.filter((h) => h.date.slice(0, 10) < today);
@@ -61,7 +97,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
         description={
           manage
             ? 'Record leave once: every planner and capacity view updates, and the Team Leader and affected PMs are alerted.'
-            : 'Who is out, now and coming up. Reasons are kept by HR.'
+            : 'Who is out, now and coming up. Ask for leave here: your Team Leader approves, then HR.'
         }
       />
 
@@ -79,6 +115,20 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
       </section>
 
       <OutToday className="mb-4" />
+
+      {requests.length ? (
+        <Card className="mb-4 p-0" data-testid="leave-requests">
+          <div className="flex items-center justify-between gap-2 border-b border-surface-alt px-5 py-3">
+            <Label>Leave requests</Label>
+            {waitingForMe ? <Chip tone="warning">{waitingForMe} waiting for you</Chip> : null}
+          </div>
+          <ul className="divide-y divide-surface-alt">
+            {requests.map((l) => (
+              <RequestRow key={l.id} l={l} showReason={showReason} />
+            ))}
+          </ul>
+        </Card>
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
         <Card className="p-0">
@@ -103,11 +153,13 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                       <Masked value={l.reason} />
                     </p>
                   ) : null}
+                  {l.coverUserName ? <p className="mt-1 text-[14px] text-muted">Covered by {l.coverUserName}</p> : null}
                   <div className="mt-1 flex flex-wrap items-center gap-3 text-[14px]">
                     <Link href={`/leave/${l.id}`} className="text-link">
                       Tasks affected
                     </Link>
                     {manage ? <LeaveRowActions leave={l} /> : null}
+                    {l.canCancel ? <RequestActions leave={l} /> : null}
                   </div>
                 </li>
               ))}
@@ -116,6 +168,12 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
         </Card>
 
         <div className="grid content-start gap-4">
+          {canRequest ? (
+            <Card>
+              <Label>Request leave</Label>
+              <RequestLeaveForm people={users.filter((u) => u.active && u.id !== me.id)} straightToHr={straightToHr} />
+            </Card>
+          ) : null}
           {manage ? (
             <Card>
               <Label>Record leave</Label>

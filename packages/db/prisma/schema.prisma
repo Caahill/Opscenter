@@ -723,9 +723,23 @@ model Leave {
   createdById String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @default(now()) @updatedAt
+  /// Leave requests (22 Dec 2026): TL_PENDING, HR_PENDING, APPROVED, REJECTED, CANCELLED. Only
+  /// APPROVED counts as leave (capacity, planner, out today, Daily Log, alerts). Leave HR records
+  /// and Daily Log marks are APPROVED from the start.
+  status         String    @default("APPROVED")
+  /// The teammate who covers the person's work while they are away; optional.
+  coverUserId    String?
+  tlApprovedById String?
+  tlApprovedAt   DateTime?
+  /// Who approved or rejected the request at the last step, and when.
+  decidedById    String?
+  decidedAt      DateTime?
+  /// A short note from the approver when rejecting, shown to the person.
+  decisionNote   String?
 
   @@index([userId, startDate])
   @@index([startDate, endDate])
+  @@index([status])
 }
 
 model Holiday {

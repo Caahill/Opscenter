@@ -239,7 +239,7 @@ export class WorkLogService {
     const start = dayDate(from);
     const end = dayDate(to);
     const [leaves, holidays] = await Promise.all([
-      this.prisma.leave.findMany({ where: { userId: { in: users.map((u) => u.id) }, startDate: { lte: end }, endDate: { gte: start } } }),
+      this.prisma.leave.findMany({ where: { userId: { in: users.map((u) => u.id) }, status: 'APPROVED', startDate: { lte: end }, endDate: { gte: start } } }),
       this.prisma.holiday.findMany({ where: { date: { gte: start, lte: end }, location: { in: [...new Set(users.map((u) => u.location))] } } }),
     ]);
     const out = new Map<string, DayFacts>();
@@ -248,7 +248,8 @@ export class WorkLogService {
       const ownMarks = new Set<string>();
       for (const l of leaves.filter((x) => x.userId === u.id)) {
         for (let d = l.startDate; d <= l.endDate; d = addDays(d, 1)) leave.set(ymd(d), l.halfDay ? 'half' : 'leave');
-        if (l.createdById === u.id && l.startDate.getTime() === l.endDate.getTime()) ownMarks.add(ymd(l.startDate));
+        // Your own Daily Log mark; an approved request is not one (it has an approver).
+        if (l.createdById === u.id && !l.decidedById && l.startDate.getTime() === l.endDate.getTime()) ownMarks.add(ymd(l.startDate));
       }
       out.set(u.id, { leave, ownMarks, holidays: new Set(holidays.filter((h) => h.location === u.location).map((h) => ymd(h.date))) });
     }
@@ -303,7 +304,7 @@ export class WorkLogService {
   /** Undo your own one-day mark. Leave HR recorded stays; ask HR to change it. */
   async unmarkLeave(v: AuthedViewer, date: string) {
     const d = dayDate(date);
-    const leave = await this.prisma.leave.findFirst({ where: { userId: v.userId, createdById: v.userId, startDate: d, endDate: d } });
+    const leave = await this.prisma.leave.findFirst({ where: { userId: v.userId, createdById: v.userId, status: 'APPROVED', decidedById: null, startDate: d, endDate: d } });
     if (!leave) throw Errors.notFound('Leave you marked for that day');
     await this.leave.removeOwnMark(v, leave.id);
     return (await this.days(v, date, date))[0]!;

@@ -167,7 +167,7 @@ export class DashboardsService {
     const [overdue, weekTasks, out] = await Promise.all([
       this.tasks.list(v, ['OWN_TEAM'], { statusType: OPEN, dueDate: { lt: today() }, OR: [{ teamId: { in: teamIds } }, { assigneeId: { in: memberIds } }] }, 20),
       this.prisma.task.findMany({ where: { statusType: OPEN, assigneeId: { in: memberIds }, ...inWeekWhere(week) }, select: { plannedDate: true, dueDate: true, estimateH: true } }),
-      this.leave.list(v, ['OWN_TEAM'], { from: days[0], to: days[6] }),
+      this.leave.list(v, ['OWN_TEAM'], { from: days[0], to: days[6] }, { approvedOnly: true }),
     ]);
     return present(TlDashboardDto, {
       teams: await this.teamLoad(v, { id: { in: teamIds } }),
@@ -213,8 +213,8 @@ export class DashboardsService {
     const thisWeek = weekDays(currentWeek());
     const nextWeek = weekDays(isoWeekOf(addDays(dayDate(thisWeek[0]!), 7)));
     const [outThisWeek, outNextWeek, holidays] = await Promise.all([
-      this.leave.list(v, ['PEOPLE'], { from: thisWeek[0], to: thisWeek[6] }),
-      this.leave.list(v, ['PEOPLE'], { from: nextWeek[0], to: nextWeek[6] }),
+      this.leave.list(v, ['PEOPLE'], { from: thisWeek[0], to: thisWeek[6] }, { approvedOnly: true }),
+      this.leave.list(v, ['PEOPLE'], { from: nextWeek[0], to: nextWeek[6] }, { approvedOnly: true }),
       this.prisma.holiday.findMany({ where: { date: { gte: today(), lte: addDays(today(), 30) } }, orderBy: { date: 'asc' } }),
     ]);
     return present(HrDashboardDto, {

@@ -347,6 +347,15 @@ export const FIELD_POLICY = {
   'leave.kind': HR_ONLY,
   'leave.createdByName': PUBLIC,
   'leave.createdAt': PUBLIC,
+  // Leave requests (22 Dec 2026): who covers, where it stands and the approver's note go to everyone
+  // who can see the row; the kind and reason stay HR and Admin only.
+  'leave.status': PUBLIC,
+  'leave.coverUserId': PUBLIC,
+  'leave.coverUserName': PUBLIC,
+  'leave.decidedByName': PUBLIC,
+  'leave.decisionNote': PUBLIC,
+  'leave.canDecide': PUBLIC,
+  'leave.canCancel': PUBLIC,
   // Impact lists hold tasks, so they follow the client directory rule (HR never).
   'leaveImpact.leave': PUBLIC,
   'leaveImpact.tasks': CLIENT_DIRECTORY,

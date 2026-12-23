@@ -17,6 +17,7 @@ import {
   utilisationPct,
   weekDays,
   weekStart,
+  ymd,
   type CapacityQuery,
   type CapacityWarningView,
 } from '@opshub/shared';
@@ -61,7 +62,10 @@ export class CapacityService {
     const ids = users.map((u) => u.id);
     const range = weekRange(week);
     const [leaves, holidays, tasks] = await Promise.all([
-      this.prisma.leave.findMany({ where: { userId: { in: ids }, startDate: { lte: range.lte }, endDate: { gte: range.gte } } }),
+      // Approved leave takes hours away; a request still waiting only marks its days (22 Dec 2026).
+      this.prisma.leave.findMany({
+        where: { userId: { in: ids }, status: { in: ['APPROVED', 'TL_PENDING', 'HR_PENDING'] }, startDate: { lte: range.lte }, endDate: { gte: range.gte } },
+      }),
       this.prisma.holiday.findMany({ where: { date: range } }),
       this.prisma.task.findMany({
         where: { assigneeId: { in: ids }, statusType: { in: [...OPEN_STATUSES] }, ...inWeekWhere(week) },
@@ -73,7 +77,7 @@ export class CapacityService {
       const w = memberWeek({
         weeklyCapacityH: Number(u.weeklyCapacityH),
         week,
-        leaves: leaves.filter((l) => l.userId === u.id),
+        leaves: leaves.filter((l) => l.userId === u.id && l.status === 'APPROVED'),
         holidays: holidays.filter((h) => h.location === u.location),
       });
       const perDay = new Map<string, number>();
@@ -97,7 +101,10 @@ export class CapacityService {
         leaveDays: w.leaveDays,
         holidayDays: w.holidayDays,
         unestimatedCount,
-        days: w.days.map((d) => ({ ...d, assignedH: roundHours(perDay.get(d.date) ?? 0) })),
+        days: w.days.map((d) => {
+          const requested = leaves.some((l) => l.userId === u.id && l.status !== 'APPROVED' && ymd(l.startDate) <= d.date && d.date <= ymd(l.endDate));
+          return { ...d, assignedH: roundHours(perDay.get(d.date) ?? 0), ...(requested ? { requested: true } : {}) };
+        }),
       };
     });
   }

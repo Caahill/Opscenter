@@ -346,6 +346,13 @@ model Leave {
   kind       String   // PLANNED, SICK, OTHER
   reasonEnc  Bytes?   // HR and Admin only
   createdById String
+  status     String   @default("APPROVED") // TL_PENDING, HR_PENDING, APPROVED, REJECTED, CANCELLED (requests, 22 Dec 2026)
+  coverUserId String?  // who covers the work, chosen by the person asking
+  tlApprovedById String?
+  tlApprovedAt DateTime?
+  decidedById String?  // final decision; null on leave HR or Admin recorded directly
+  decidedAt  DateTime?
+  decisionNote String? // optional note on a rejection, shown to the person
 }
 
 model Holiday { id String @id @default(cuid()) date DateTime location String name String }
@@ -538,7 +545,7 @@ REST, JSON, versioned under `/api/v1`. OpenAPI generated from NestJS decorators.
 | WhatsApp import | `POST /whatsapp/imports` (Route B chat export upload) |
 | Search | `GET /search?q=&type=communication|task|client` |
 | Billing | `GET/POST /billing-requests`, `PATCH /billing-requests/:id` (Accounts: status, invoice fields) |
-| Leave | `GET/POST /leave`, `PATCH/DELETE /leave/:id`, `GET /holidays` |
+| Leave | `GET/POST /leave`, `PATCH/DELETE /leave/:id`, `POST /leave/requests`, `POST /leave/:id/approve`, `POST /leave/:id/reject`, `POST /leave/:id/cancel`, `GET /holidays` |
 | Chat | `GET /chat/channels`, `GET /chat/channels/:id/messages`, `POST /chat/channels/:id/messages` |
 | Dashboards | `GET /dashboards/admin`, `/dashboards/pm`, `/dashboards/tl`, `/dashboards/me`, `/dashboards/accounts`, `/dashboards/hr` |
 | Admin | `GET/POST /users`, `PATCH /users/:id` (roles, team, capacity, deactivate), `GET/POST /pipelines`, `GET/POST /packages`, `GET/POST /mailboxes`, `GET /audit-log` |
@@ -547,6 +554,8 @@ REST, JSON, versioned under `/api/v1`. OpenAPI generated from NestJS decorators.
 **Added in Phase 1B:** `PATCH /projects/:id/checklist/:itemId` (stage checklist), `POST /projects/:id/attachments`, `POST /tasks/:id/checklist`, `PATCH|DELETE /checklist/:id`, `GET /attachments/:id` (download), `GET /pipelines`, `GET|POST /packages`, `PATCH /packages/:id`. `POST /pipelines` creates a new version and deactivates the previous one. `move-stage` answers `409 CHECKLIST_INCOMPLETE` when the current stage's checklist is open, unless `override: true` (logged). Hand-off returns the source project, closed at its first Done stage, with the new projects under `related`.
 
 **Added in Phase 1C:** `GET /leave/:id/impact` (tasks due during a leave that the viewer can see, teammates' free hours and a suggested assignee per task), `POST /holidays` and `DELETE /holidays/:id` (HR and Admin), `GET /notifications`, `POST /notifications/:id/read`, `POST /notifications/read-all` (own alerts only). Actions: `leave.read` (Admin, PM and HR all; TL own team; Member own), `leave.manage` and `holiday.manage` (HR, Admin), `capacity.read` (Admin, PM, HR all; TL own team; Member own; Accounts none), `planner.read` and `planner.manage` (Admin, PM all; TL own team). `GET /capacity` also takes `userId`, which the UI uses for the assign warning. `POST /planner/:teamId/moves` takes up to 50 moves (`assigneeId`, `plannedDate`, `priority`), keeps tasks and assignees inside the team, logs `TASK_PLANNED`, and returns the updated week with `warnings` (`OVER_CAPACITY`, `ON_LEAVE`); it never blocks a move.
+
+**Leave requests (22 Dec 2026):** `POST /leave/requests` (`leave.request`, own leave only; start today or later; optional `coverUserId` from the person's active colleagues) creates a `TL_PENDING` request when the person has a Team Leader and is not themselves a TL, PM, HR or Admin, otherwise `HR_PENDING`. `POST /leave/:id/approve` (`leave.approve`: TL own team for `TL_PENDING`, HR and Admin any step) moves `TL_PENDING` to `HR_PENDING` and `HR_PENDING` to `APPROVED`; `POST /leave/:id/reject` takes an optional `note` (300 characters). `POST /leave/:id/cancel` is for the person only: a waiting request, or approved leave before it starts. Each move is a guarded `updateMany` on the expected status, so a second decision gets 422. Nobody decides their own request. Only `APPROVED` leave counts in capacity, the planner, Out today, the Daily Log, dashboards and the leave impact alert; `GET /capacity` marks days with a waiting request `requested: true`. `GET /leave` shows waiting and approved leave in scope, plus the viewer's own rejected requests. New DTO fields `status`, `coverUserId`, `coverUserName`, `decidedByName`, `decisionNote`, `canDecide`, `canCancel` are public; `reason` and `kind` stay HR and Admin only. Notification kinds `LEAVE_REQUEST` and `LEAVE_DECISION` carry names and dates only. Audit actions `LEAVE_REQUESTED`, `LEAVE_TL_APPROVED`, `LEAVE_APPROVED`, `LEAVE_REJECTED`, `LEAVE_CANCELLED`. Actions: `leave.request` (everyone, own); `leave.approve` (Admin all, HR people, TL own team); Accounts gains `leave.read` own.
 
 **Added in Phase 1D:**
 - Inbox routes: `GET /inbox/threads?view=all|triage|unmatched|sent&channel=&clientId=&projectId=&before=` (threads, newest first, in scope) and `GET /inbox/threads/:key`.

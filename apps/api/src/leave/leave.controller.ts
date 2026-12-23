@@ -1,15 +1,19 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { present, type Scope } from '@opshub/policy';
 import {
   CreateHolidayInput,
   CreateLeaveInput,
   ListHolidaysQuery,
   ListLeaveQuery,
+  RejectLeaveInput,
+  RequestLeaveInput,
   UpdateLeaveInput,
   type CreateHolidayInput as CreateHoliday,
   type CreateLeaveInput as CreateLeave,
   type ListHolidaysQuery as ListHolidays,
   type ListLeaveQuery as ListLeave,
+  type RejectLeaveInput as RejectLeave,
+  type RequestLeaveInput as RequestLeave,
   type UpdateLeaveInput as UpdateLeave,
 } from '@opshub/shared';
 import { Authenticated, CurrentViewer, GrantedScopes, Requires } from '../auth/access.decorators';
@@ -39,6 +43,35 @@ export class LeaveController {
   @Requires('leave.manage')
   create(@CurrentViewer() v: AuthedViewer, @Body(new ZodPipe(CreateLeaveInput)) body: CreateLeave) {
     return this.leave.create(v, body);
+  }
+
+  /** Your own leave request (22 Dec 2026): to your Team Leader first, or straight to HR. */
+  @Post('leave/requests')
+  @Requires('leave.request')
+  request(@CurrentViewer() v: AuthedViewer, @Body(new ZodPipe(RequestLeaveInput)) body: RequestLeave) {
+    return this.leave.request(v, body);
+  }
+
+  @Post('leave/:id/approve')
+  @HttpCode(200)
+  @Requires('leave.approve')
+  approve(@CurrentViewer() v: AuthedViewer, @Param('id') id: string) {
+    return this.leave.approve(v, id);
+  }
+
+  @Post('leave/:id/reject')
+  @HttpCode(200)
+  @Requires('leave.approve')
+  reject(@CurrentViewer() v: AuthedViewer, @Param('id') id: string, @Body(new ZodPipe(RejectLeaveInput)) body: RejectLeave) {
+    return this.leave.reject(v, id, body);
+  }
+
+  @Post('leave/:id/cancel')
+  @HttpCode(200)
+  @Requires('leave.request')
+  async cancel(@CurrentViewer() v: AuthedViewer, @Param('id') id: string) {
+    await this.leave.cancel(v, id);
+    return present(AckDto, { ok: true });
   }
 
   @Patch('leave/:id')
