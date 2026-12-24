@@ -15,7 +15,9 @@ export const NdaStatusChip = ({ status }: { status: NdaStatus }) => <Chip tone={
 export function ClientNdas({ clientId, ndas, contacts, canRequest }: { clientId: string; ndas: NdaView[]; contacts: Array<{ id: string; label: string }>; canRequest: boolean }) {
   const { run, error, busy } = useAction();
   const [open, setOpen] = useState(false);
-  const [contactId, setContactId] = useState(contacts[0]?.id ?? '');
+  const [picked, setPicked] = useState('');
+  // Read on every render: a contact added on this page can be used straight away.
+  const contactId = contacts.some((c) => c.id === picked) ? picked : (contacts[0]?.id ?? '');
   const [note, setNote] = useState('');
   return (
     <Card data-testid="client-ndas">
@@ -53,7 +55,7 @@ export function ClientNdas({ clientId, ndas, contacts, canRequest }: { clientId:
         >
           <label className="text-[13px] text-muted">
             Send it to
-            <NativeSelect aria-label="Contact" value={contactId} onChange={(e) => setContactId(e.target.value)} required>
+            <NativeSelect aria-label="Contact" value={contactId} onChange={(e) => setPicked(e.target.value)} required>
               {contacts.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.label}
