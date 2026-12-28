@@ -1,11 +1,13 @@
 'use client';
 // Client timeline (PRD 1.1): the PM picks how many days the project should take; the stages are
-// spread over it week by week. The PM can also set the days per stage.
-import { TIMELINE_LENGTHS, timelineStages, type ProjectDetailView } from '@opshub/shared';
+// spread over it week by week. The PM can also set the days per stage, and move a stage earlier or
+// later (the order is the order the work is done in, 28 Dec 2026).
+import { spread, TIMELINE_LENGTHS, timelineStages, type ProjectDetailView } from '@opshub/shared';
 import { Button, Card, Chip, Input, Label, NativeSelect } from '@opshub/ui';
 import { useState } from 'react';
 import { send, useAction } from '@/lib/client';
 import { formatDate } from '@/lib/format';
+import { Icon } from '@/components/icons';
 
 const short = (d: string) => formatDate(d).replace(/ \d{4}$/, '');
 
@@ -19,6 +21,33 @@ export function Timeline({ project, canEdit }: { project: ProjectDetailView; can
     Object.fromEntries(stages.map((s) => [s.id, String(t?.stages.find((x) => x.stageId === s.id)?.days ?? s.slaDays ?? 0)])),
   );
   const [custom, setCustom] = useState(Boolean(t?.custom));
+  // Order of work: the saved order when there is one, else the pipeline order.
+  const pipelineOrder = stages.map((s) => s.id);
+  const [order, setOrder] = useState<string[]>(() => {
+    const saved = t?.custom ? t.stages.map((s) => s.stageId).filter((id) => pipelineOrder.includes(id)) : [];
+    return [...saved, ...pipelineOrder.filter((id) => !saved.includes(id))];
+  });
+  const byId = new Map(stages.map((s) => [s.id, s]));
+  const ordered = order.map((id) => byId.get(id)).filter((s): s is (typeof stages)[number] => Boolean(s));
+  const reordered = order.some((id, i) => id !== pipelineOrder[i]);
+  const move = (i: number, by: -1 | 1) =>
+    setOrder((o) => {
+      const j = i + by;
+      if (j < 0 || j >= o.length) return o;
+      const next = [...o];
+      [next[i], next[j]] = [next[j]!, next[i]!];
+      return next;
+    });
+  const arrows = (i: number, name: string) => (
+    <span className="flex shrink-0 gap-1">
+      <Button type="button" variant="ghost" size="icon" className="size-7" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${name} earlier`}>
+        <Icon name="chevron" size={15} className="-rotate-90" />
+      </Button>
+      <Button type="button" variant="ghost" size="icon" className="size-7" disabled={i === ordered.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${name} later`}>
+        <Icon name="chevron" size={15} className="rotate-90" />
+      </Button>
+    </span>
+  );
   const patch = async (body: Record<string, unknown>) => {
     const ok = await run(() => send('PATCH', `/projects/${project.id}`, body));
     if (ok) setEditing(false);
@@ -77,11 +106,30 @@ export function Timeline({ project, canEdit }: { project: ProjectDetailView; can
               </span>
               <span>Stages are spread by their usual days (set in Pipelines).</span>
             </label>
+          ) : null}
+          {!custom ? (
+            <div className="grid gap-1">
+              <p className="text-[13px] text-muted">Order of work. Move a stage up to do it first.</p>
+              <ol className="grid gap-1">
+                {ordered.map((s, i) => (
+                  <li key={s.id} className="flex items-center gap-2 text-[14px]">
+                    {arrows(i, s.name)}
+                    <span>
+                      {i + 1}. {s.name}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </div>
           ) : (
             <div className="grid gap-2">
-              {stages.map((s) => (
+              <p className="text-[13px] text-muted">Order of work. Move a stage up to do it first.</p>
+              {ordered.map((s, i) => (
                 <label key={s.id} className="flex items-center justify-between gap-2 text-[14px]">
-                  <span>{s.name}</span>
+                  <span className="flex items-center gap-2">
+                    {arrows(i, s.name)}
+                    {i + 1}. {s.name}
+                  </span>
                   <span className="flex items-center gap-1 text-muted">
                     <Input aria-label={`Days for ${s.name}`} type="number" min={0} max={365} className="w-20" value={perStage[s.id] ?? '0'} onChange={(e) => setPerStage({ ...perStage, [s.id]: e.target.value })} />
                     days
@@ -97,8 +145,11 @@ export function Timeline({ project, canEdit }: { project: ProjectDetailView; can
               onClick={() =>
                 patch(
                   custom
-                    ? { timelinePlan: stages.map((s) => ({ stageId: s.id, days: Math.max(0, Math.floor(Number(perStage[s.id]) || 0)) })) }
-                    : { timelineDays: Math.floor(Number(length)), timelinePlan: null },
+                    ? { timelinePlan: ordered.map((s) => ({ stageId: s.id, days: Math.max(0, Math.floor(Number(perStage[s.id]) || 0)) })) }
+                    : reordered
+                      ? // A new order needs a plan: the length is spread by usual days, in that order.
+                        { timelinePlan: ((d) => ordered.map((s, i) => ({ stageId: s.id, days: d[i]! })))(spread(Math.floor(Number(length)), ordered.map((x) => x.slaDays ?? 0))) }
+                      : { timelineDays: Math.floor(Number(length)), timelinePlan: null },
                 )
               }
             >
