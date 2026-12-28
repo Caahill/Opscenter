@@ -63,7 +63,7 @@ describe('client timeline', () => {
     expect(buildTimeline({ days: null, plan: null, start: new Date(), stages: [st('A', 1, 7)], currentStageId: 'A' })).toBeNull();
     expect(buildTimeline({ days: 30, plan: null, start: new Date(), stages: [], currentStageId: 'A' })).toBeNull();
   });
-  it('follows the plan order, so a stage can be moved earlier; done and current follow the pipeline', () => {
+  it('follows the plan order, so a stage can be moved earlier; done and current follow that order', () => {
     const stages = [st('Keyword Analysis', 1, 4), st('Baseline', 2, 4), st('On-page', 3, 7), st('Content', 4, 7)];
     const t = buildTimeline({
       days: null,
@@ -79,7 +79,7 @@ describe('client timeline', () => {
     })!;
     // Content is not in the plan: it follows at the end with 0 days.
     expect(t.stages.map((s) => [s.name, s.days, s.start, s.state])).toEqual([
-      ['On-page', 7, '2031-03-03', 'NEXT'],
+      ['On-page', 7, '2031-03-03', 'DONE'],
       ['Keyword Analysis', 4, '2031-03-10', 'DONE'],
       ['Baseline', 4, '2031-03-14', 'CURRENT'],
       ['Content', 0, null, 'NEXT'],

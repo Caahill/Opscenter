@@ -85,7 +85,8 @@ export function spread(total: number, weights: number[]): number[] {
  * Builds the timeline. With a plan (days per stage) those days are used as they are, and the plan's
  * order is the order the work is done in (the PM can move a stage earlier, 28 Dec 2026); stages missing
  * from the plan follow in pipeline order. Otherwise `days` is spread over the stages by their usual days
- * (slaDays), evenly when none are set. Done, current and next always follow the pipeline position.
+ * (slaDays), evenly when none are set. Done, current and next follow that same order: stages placed
+ * before the current one are done.
  * Returns null when there is nothing to plan (no length and no plan, or no stages).
  */
 export function buildTimeline(input: {
@@ -112,14 +113,13 @@ export function buildTimeline(input: {
 
   const start = startOfDay(input.start);
   const today = startOfDay(input.today ?? new Date());
-  const currentIdx = pipeline.findIndex((s) => s.id === input.currentStageId);
+  const currentIdx = stages.findIndex((s) => s.id === input.currentStageId);
   let at = start;
   const out: TimelineStageView[] = stages.map((s, i) => {
     const d = days[i]!;
     const from = at;
     at += d * DAY;
-    const p = pipelineIdx.get(s.id)!;
-    const state = currentIdx < 0 ? 'NEXT' : p < currentIdx ? 'DONE' : p === currentIdx ? 'CURRENT' : 'NEXT';
+    const state = currentIdx < 0 ? 'NEXT' : i < currentIdx ? 'DONE' : i === currentIdx ? 'CURRENT' : 'NEXT';
     return { stageId: s.id, name: s.name, days: d, start: d ? ymd(from) : null, end: d ? ymd(at - DAY) : null, state, late: state === 'CURRENT' && d > 0 && today >= at };
   });
   const end = start + total * DAY;

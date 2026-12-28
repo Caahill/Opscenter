@@ -1,13 +1,12 @@
 'use client';
 // Client timeline (PRD 1.1): the PM picks how many days the project should take; the stages are
-// spread over it week by week. The PM can also set the days per stage, and move a stage up to do it
-// earlier (28 Dec 2026).
+// spread over it week by week. The PM can also set the days per stage, and drag a stage to change the
+// order the work is done in (28 Dec 2026).
 import { TIMELINE_LENGTHS, timelineStages, type ProjectDetailView } from '@opshub/shared';
 import { Button, Card, Chip, Input, Label, NativeSelect } from '@opshub/ui';
 import { useState } from 'react';
 import { send, useAction } from '@/lib/client';
 import { formatDate } from '@/lib/format';
-import { Icon } from '@/components/icons';
 
 const short = (d: string) => formatDate(d).replace(/ \d{4}$/, '');
 
@@ -29,15 +28,21 @@ export function Timeline({ project, canEdit }: { project: ProjectDetailView; can
   // Keep the saved order of work when days are changed.
   const rank = new Map((t?.stages ?? []).map((s, i) => [s.stageId, i]));
   const inOrder = [...stages].sort((a, b) => (rank.get(a.id) ?? 999) - (rank.get(b.id) ?? 999));
-  // Swap a stage with the one before it and save straight away.
-  const moveUp = (stageId: string) => {
-    if (!t) return;
-    const list = [...t.stages];
-    const i = list.findIndex((s) => s.stageId === stageId);
-    let j = i - 1;
-    while (j >= 0 && list[j]!.days === 0) j--;
-    if (j < 0) return;
-    [list[i], list[j]] = [list[j]!, list[i]!];
+  // Drag a stage onto another to put it in that place; saved straight away.
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
+  const drop = (targetId: string | null) => {
+    const from = dragId;
+    setDragId(null);
+    setOverId(null);
+    if (!t || !from || !targetId || from === targetId) return;
+    const list = t.stages.filter((s) => s.stageId !== from);
+    const moved = t.stages.find((s) => s.stageId === from)!;
+    const fromIdx = t.stages.findIndex((s) => s.stageId === from);
+    const toIdx = t.stages.findIndex((s) => s.stageId === targetId);
+    // Dropping on a row below puts it after that row; on a row above, before it.
+    const at = list.findIndex((s) => s.stageId === targetId) + (toIdx > fromIdx ? 1 : 0);
+    list.splice(at, 0, moved);
     void run(() => send('PATCH', `/projects/${project.id}`, { timelinePlan: list.map((s) => ({ stageId: s.stageId, days: s.days })) }));
   };
 
@@ -146,16 +151,38 @@ export function Timeline({ project, canEdit }: { project: ProjectDetailView; can
               </li>
             ))}
           </ol>
-          <ul className="mt-3 divide-y divide-border text-[14px]">
+          {canEdit ? <p className="mt-3 text-[13px] text-muted">Drag a stage up or down to change the order of work.</p> : null}
+          <ul className="mt-1 divide-y divide-border text-[14px]">
             {t.stages
               .filter((s) => s.days > 0)
-              .map((s, i) => (
-                <li key={s.stageId} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
-                  <span className="flex items-center gap-1">
-                    {canEdit && i > 0 ? (
-                      <button type="button" disabled={busy} onClick={() => moveUp(s.stageId)} aria-label={`Do ${s.name} earlier`} title="Do earlier" className="rounded p-0.5 text-muted hover:bg-surface-alt hover:text-ink">
-                        <Icon name="chevron" size={14} className="-rotate-90" />
-                      </button>
+              .map((s) => (
+                <li
+                  key={s.stageId}
+                  data-stage={s.stageId}
+                  // Pointer events (not HTML drag and drop) so it works with a mouse, a touchpad and touch.
+                  onPointerDown={(e) => {
+                    if (!canEdit || busy || e.button !== 0) return;
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    setDragId(s.stageId);
+                    setOverId(s.stageId);
+                  }}
+                  onPointerMove={(e) => {
+                    if (!dragId) return;
+                    const row = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-stage]');
+                    if (row?.dataset.stage) setOverId(row.dataset.stage);
+                  }}
+                  onPointerUp={() => drop(overId)}
+                  onPointerCancel={() => {
+                    setDragId(null);
+                    setOverId(null);
+                  }}
+                  className={`flex flex-wrap items-center justify-between gap-2 rounded py-1.5 ${canEdit ? `touch-none select-none ${dragId ? 'cursor-grabbing' : 'cursor-grab'}` : ''} ${dragId === s.stageId ? 'opacity-40' : ''} ${dragId && overId === s.stageId && dragId !== s.stageId ? 'bg-surface-alt ring-1 ring-accent' : ''}`}
+                >
+                  <span className="flex items-center gap-2">
+                    {canEdit ? (
+                      <span aria-hidden className="select-none text-muted">
+                        ⋮⋮
+                      </span>
                     ) : null}
                     <span className={s.state === 'DONE' ? 'text-muted line-through' : s.state === 'CURRENT' ? 'font-semibold' : ''}>{s.name}</span>
                   </span>
