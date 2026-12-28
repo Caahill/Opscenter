@@ -1,5 +1,5 @@
 'use client';
-import { DEPARTMENT_LABELS, ROLE_LABELS, type BoardCountView, type Department, type MeView, type NotificationView } from '@opshub/shared';
+import { DEPARTMENT_LABELS, ROLE_LABELS, type BoardCountView, type MeView, type NotificationView } from '@opshub/shared';
 import {
   Button,
   buttonVariants,
@@ -22,6 +22,7 @@ import { Icon, type IconName } from '@/components/icons';
 import { LiveRefresh, useRealtime } from '@/lib/realtime';
 import { Reminders } from '@/features/home/reminders';
 import { QuickSearch, type SearchPage } from '@/features/search/quick-search';
+import { BOARD_GROUPS, BOARD_SHORT } from '@/features/boards/board-groups';
 
 interface NavItem {
   href: string;
@@ -76,15 +77,6 @@ const GROUPS: NavGroup[] = [
     ],
   },
 ];
-/** Department boards in the sidebar, grouped by team like the old ClickUp spaces (28 Dec 2026). */
-const BOARD_GROUPS: Array<{ title: string; departments: Department[] }> = [
-  { title: 'Development', departments: ['WEB_DEV', 'AMC', 'SPEED_AUDIT'] },
-  { title: 'SEO', departments: ['SEO', 'ADVANCED_SEO', 'CONTENT'] },
-  { title: 'Ads', departments: ['GOOGLE_ADS', 'META_ADS'] },
-  { title: 'Social', departments: ['SOCIAL_MEDIA', 'GRAPHIC_DESIGN'] },
-  { title: 'Sales', departments: ['PRE_SALES', 'ONBOARDING'] },
-];
-const BOARD_SHORT: Partial<Record<Department, string>> = { SPEED_AUDIT: 'Speed Audit' };
 const NAV_KEY = 'opshub.nav.closed';
 
 const ADMIN: NavItem[] = [
