@@ -250,6 +250,12 @@ export interface BoardColumnView {
   projects: ProjectView[];
 }
 
+/** One sidebar line per board: open projects in the viewer's scope. */
+export interface BoardCountView {
+  department: Department;
+  open: number;
+}
+
 export interface BoardView {
   department: Department;
   pipelineVersion: number;

@@ -197,6 +197,7 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
   { route: '/api/v1/me/tasks', url: async () => '/api/v1/me/tasks?view=done' },
   { route: '/api/v1/me/task-summary' },
   { route: '/api/v1/task-projects' },
+  { route: '/api/v1/boards' },
   { route: '/api/v1/boards/:department', url: async () => '/api/v1/boards/SEO' },
   { route: '/api/v1/boards/:department', url: async () => '/api/v1/boards/AMC?includeClosed=true' },
   { route: '/api/v1/pipelines' },

@@ -91,6 +91,7 @@ const ROUTES: RouteCase[] = [
   { method: 'post', path: async (c) => `/api/v1/projects/${await demoSeo(c)}/stop`, allowed: PMS, body: {} },
   { method: 'post', path: async (c) => `/api/v1/projects/${await demoSeo(c)}/handoff`, allowed: ['ADMIN', 'PM_OWN'], hidden: ['PM_OTHER'], body: { targets: [{ department: 'SEO' }] } },
   // Delivery boards: not Accounts (they read projects only for billing) and not HR (22 Dec 2026).
+  { method: 'get', path: '/api/v1/boards', allowed: DELIVERY },
   { method: 'get', path: '/api/v1/boards/SEO', allowed: DELIVERY },
 
   // Tasks

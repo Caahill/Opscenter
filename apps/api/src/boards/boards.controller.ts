@@ -7,8 +7,10 @@ import { CatalogService } from '../catalog/catalog.controller';
 import { Errors } from '../common/errors';
 import type { AuthedViewer } from '../common/request';
 import { ZodPipe } from '../common/zod.pipe';
-import { OPEN_STATUSES, ProjectsQueries } from '../projects/projects.queries';
-import { BoardColumnDto, BoardDto } from '../work/dtos';
+import { CLOSED_STATUSES, OPEN_STATUSES, ProjectsQueries } from '../projects/projects.queries';
+import { PrismaService } from '../prisma/prisma.service';
+import { ScopeService } from '../policy/scopes';
+import { BoardColumnDto, BoardCountDto, BoardDto } from '../work/dtos';
 
 /**
  * Department board (PRD 1.1). Columns are the active pipeline's stages; projects still on an older
@@ -20,7 +22,22 @@ export class BoardsController {
   constructor(
     private readonly catalog: CatalogService,
     private readonly projects: ProjectsQueries,
+    private readonly prisma: PrismaService,
+    private readonly scopes: ScopeService,
   ) {}
+
+  /** Open projects per board for the sidebar groups, counted in SQL inside the viewer's scope. */
+  @Get()
+  @Requires('board.read')
+  async counts(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[]) {
+    const rows = await this.prisma.project.groupBy({
+      by: ['department'],
+      where: { AND: [await this.scopes.projectWhere(v, s), { statusType: { notIn: [...CLOSED_STATUSES] } }] },
+      _count: { _all: true },
+    });
+    const open = new Map(rows.map((r) => [r.department, r._count._all]));
+    return DEPARTMENTS.map((department) => present(BoardCountDto, { department, open: open.get(department) ?? 0 }));
+  }
 
   @Get(':department')
   @Requires('board.read')

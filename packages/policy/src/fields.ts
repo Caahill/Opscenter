@@ -308,6 +308,8 @@ export const FIELD_POLICY = {
   'activity.at': CLIENT_DIRECTORY,
 
   'board.department': CLIENT_DIRECTORY,
+  'boardCount.department': CLIENT_DIRECTORY,
+  'boardCount.open': CLIENT_DIRECTORY,
   'board.pipelineVersion': CLIENT_DIRECTORY,
   'board.columns': CLIENT_DIRECTORY,
   'boardColumn.stageId': CLIENT_DIRECTORY,
