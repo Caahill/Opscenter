@@ -31,6 +31,14 @@ const demoBilling = async (ctx: TestContext) =>
   (await ctx.prisma.billingRequest.findFirstOrThrow({ where: { client: { companyName: 'Demo Co' }, reason: 'ADDITIONAL_TASK' }, orderBy: { createdAt: 'asc' } })).id;
 
 // A Demo Co quotation by its PM: 38475.50 plus GST 18% (6925.59) is 45401.09 (quotes.api.test covers the flow).
+/** An open add-on request on the Demo Co SEO project (PRD 4.7), made once per database. */
+const demoAddOn = async (ctx: TestContext) => {
+  const projectId = await demoProject(ctx, 'SEO');
+  const found = await ctx.prisma.addOnRequest.findFirst({ where: { projectId, item: 'Masking blogs' } });
+  if (found) return found.id;
+  const member = await ctx.prisma.user.findFirstOrThrow({ where: { email: 'member.seo@dev.local' } });
+  return (await ctx.prisma.addOnRequest.create({ data: { projectId, item: 'Masking blogs', quantity: 2, reason: 'More blogs to push rankings', requestedById: member.id } })).id;
+};
 const demoQuote = async (ctx: TestContext) => {
   // Matched by its total: the API tests make other Demo Co quotations in the same database in CI.
   const found = await ctx.prisma.quotation.findFirst({ where: { client: { companyName: 'Demo Co' }, total: '45401.09' } });
@@ -239,6 +247,10 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
   { route: '/api/v1/quote-prices' },
   { route: '/api/v1/quote-clients' },
   { route: '/api/v1/quotes', url: async (c) => (await demoQuote(c), '/api/v1/quotes') },
+  // Add-on requests (PRD 4.7).
+  { route: '/api/v1/projects/:id/add-ons', url: async (c) => (await demoAddOn(c), `/api/v1/projects/${await demoProject(c, 'SEO')}/add-ons`) },
+  { route: '/api/v1/add-ons', url: async (c) => (await demoAddOn(c), '/api/v1/add-ons') },
+  { route: '/api/v1/add-ons/:id', url: async (c) => `/api/v1/add-ons/${await demoAddOn(c)}` },
   { route: '/api/v1/quotes', url: async (c) => `/api/v1/quotes?clientId=${await demoClient(c)}` },
   { route: '/api/v1/quotes/:id', url: async (c) => `/api/v1/quotes/${await demoQuote(c)}` },
   { route: '/api/v1/renewals' },

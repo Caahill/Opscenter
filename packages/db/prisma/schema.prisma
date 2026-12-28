@@ -210,6 +210,7 @@ model Quotation {
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
   items           QuotationItem[]
+  addOn           AddOnRequest?
 
   @@index([clientId])
   @@index([status])
@@ -488,6 +489,7 @@ model Project {
   planItems       PlanItem[]
   checklist       ChecklistItem[]
   attachments     Attachment[]
+  addOns          AddOnRequest[]
   cycles          ProjectCycle[]
   stageEnteredAt  DateTime         @default(now())
   createdAt       DateTime         @default(now())
@@ -1682,4 +1684,36 @@ model ResumeIntake {
   duplicates Int            @default(0)
 
   @@unique([date, sourceId, openingId])
+}
+
+/// Add-on requests (PRD 4.7, 28 Dec 2026): someone on a project asks for more than the package gives
+/// (e.g. 2 extra blogs to push rankings); the people who get quotation reminders turn it into a quotation.
+enum AddOnStatus {
+  OPEN
+  QUOTED
+  WON
+  DECLINED
+}
+
+model AddOnRequest {
+  id            String      @id @default(cuid())
+  projectId     String
+  project       Project     @relation(fields: [projectId], references: [id])
+  /// What is needed, e.g. "Blogs".
+  item          String
+  quantity      Int
+  /// Masked before storage (maskBody).
+  reason        String
+  status        AddOnStatus @default(OPEN)
+  requestedById String
+  quotationId   String?     @unique
+  quotation     Quotation?  @relation(fields: [quotationId], references: [id])
+  /// Why it was marked not needed, or why the client said no. Masked.
+  closeNote     String?
+  closedById    String?
+  closedAt      DateTime?
+  createdAt     DateTime    @default(now())
+
+  @@index([projectId])
+  @@index([status])
 }

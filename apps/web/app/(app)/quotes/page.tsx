@@ -1,11 +1,12 @@
 // Quotations (PRD 4.6): every quotation the viewer may see, by status.
-import { QUOTE_STATUSES, QUOTE_STATUS_LABELS, type MeView, type QuoteStatus, type QuoteView } from '@opshub/shared';
+import { QUOTE_STATUSES, QUOTE_STATUS_LABELS, type AddOnView, type MeView, type QuoteStatus, type QuoteView } from '@opshub/shared';
 import { buttonVariants, Card, EmptyState, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { api } from '@/lib/api';
 import { formatDate, formatMoney } from '@/lib/format';
 import { QuoteStatusChip } from '@/features/quotes/quote-parts';
+import { AddOnQueue } from '@/features/add-ons/add-on-queue';
 
 export default async function QuotesPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const me = await api<MeView>('/me');
@@ -14,6 +15,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
   const pick = QUOTE_STATUSES.find((s) => s === status) as QuoteStatus | undefined;
   const rows = await api<QuoteView[]>(`/quotes${pick ? `?status=${pick}` : ''}`);
   const canCreate = me.permissions.includes('quote.create');
+  const addOns = me.permissions.includes('addon.handle') ? await api<AddOnView[]>('/add-ons').catch(() => [] as AddOnView[]) : [];
   const tabs: Array<{ key: QuoteStatus | ''; label: string }> = [{ key: '', label: 'All' }, ...QUOTE_STATUSES.map((s) => ({ key: s, label: QUOTE_STATUS_LABELS[s] }))];
   return (
     <>
@@ -28,6 +30,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
           ) : null
         }
       />
+      <AddOnQueue requests={addOns} canQuote={canCreate} />
       <nav className="mb-3 flex flex-wrap gap-2 text-[14px]" aria-label="Filter">
         {tabs.map((t) => (
           <Link key={t.key || 'all'} href={t.key ? `/quotes?status=${t.key}` : '/quotes'} className={`rounded-full border px-3 py-1 ${(pick ?? '') === t.key ? 'border-accent font-semibold' : 'border-border text-muted'}`}>

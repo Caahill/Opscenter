@@ -101,6 +101,10 @@ export const ACTIONS = [
   'quote.create',
   'quote.prices',
   'quote.followup',
+  // Add-on requests (PRD 4.7, 28 Dec 2026): anyone on a project asks for more than the package gives;
+  // addon.handle (Admin, and whoever has "Gets quotation reminders") lists them and declines or quotes them.
+  'addon.request',
+  'addon.handle',
   // HR Recruitment (PRD 8, 22 Dec 2026): candidates, calls, interviews and MIS. HR and Admin only.
   'recruit.read',
   'recruit.manage',
@@ -110,7 +114,7 @@ export type Action = (typeof ACTIONS)[number];
 type Grants = Partial<Record<Action, Scope>>;
 
 /** Actions an extra access also grants, so the person can see what they work on. */
-const EXTRA_IMPLIES: Partial<Record<string, Action[]>> = { 'nda.make': ['nda.read'], 'quote.followup': ['quote.read'] };
+const EXTRA_IMPLIES: Partial<Record<string, Action[]>> = { 'nda.make': ['nda.read'], 'quote.followup': ['quote.read', 'addon.handle'] };
 
 /** PRD access matrix, translated into action -> scope per role. */
 export const ROLE_GRANTS: Record<Role, Grants> = {
@@ -128,6 +132,8 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'credential.manage': 'OWN_CLIENTS',
     'credential.reveal': 'OWN_CLIENTS',
     'project.read': 'ALL',
+    // Add-on requests on their own clients' projects (PRD 4.7).
+    'addon.request': 'OWN_CLIENTS',
     'board.read': 'ALL',
     'project.manage': 'OWN_CLIENTS',
     // "Create and assign tasks: any team".
@@ -176,6 +182,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'credential.read': 'ASSIGNED',
     'credential.reveal': 'ASSIGNED',
     'project.read': 'OWN_TEAM',
+    'addon.request': 'OWN_TEAM',
     'board.read': 'OWN_TEAM',
     'task.read': 'OWN_TEAM',
     'task.create': 'OWN_TEAM',
@@ -221,6 +228,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'credential.read': 'ASSIGNED',
     'credential.reveal': 'ASSIGNED',
     'project.read': 'ASSIGNED',
+    'addon.request': 'ASSIGNED',
     'board.read': 'ASSIGNED',
     'task.read': 'ASSIGNED',
     // Subtasks of their own tasks only (enforced in the task service).

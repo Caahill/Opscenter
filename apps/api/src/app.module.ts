@@ -10,6 +10,8 @@ import { BillingController } from './billing/billing.controller';
 import { BillingService } from './billing/billing.service';
 import { NdaController } from './nda/nda.controller';
 import { NdaService } from './nda/nda.service';
+import { AddOnsController } from './add-ons/add-ons.controller';
+import { AddOnsService } from './add-ons/add-ons.service';
 import { QuotesController } from './quotes/quotes.controller';
 import { QuotesService } from './quotes/quotes.service';
 import { RecruitController } from './recruit/recruit.controller';
@@ -123,6 +125,7 @@ export class AppModule {
         BillingController,
         NdaController,
         QuotesController,
+        AddOnsController,
         RecruitController,
         ChatController,
         DashboardsController,
@@ -190,6 +193,7 @@ export class AppModule {
         BillingService,
         NdaService,
         QuotesService,
+        AddOnsService,
         RecruitService,
         RecruitMisService,
         RenewalsService,

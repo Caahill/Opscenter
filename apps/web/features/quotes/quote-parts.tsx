@@ -2,6 +2,7 @@
 // Quotations (PRD 4.6): the form (lead or client, services from the price list with price and timeline
 // that can be changed), the actions on a quotation, and Admin's price list.
 import {
+  type AddOnView,
   CURRENCIES,
   MARKETS,
   MARKET_CURRENCY,
@@ -153,6 +154,7 @@ export function QuoteForm({
   me,
   quote,
   defaultClientId,
+  addOn,
 }: {
   clients: QuoteClientOption[];
   prices: QuotePriceView[];
@@ -160,6 +162,8 @@ export function QuoteForm({
   me: string;
   quote?: QuoteView;
   defaultClientId?: string;
+  /** The add-on request this quotation answers (PRD 4.7): its client and a line are filled in. */
+  addOn?: AddOnView;
 }) {
   const router = useRouter();
   const { run, busy, error } = useAction();
@@ -173,7 +177,11 @@ export function QuoteForm({
   const [validUntil, setValidUntil] = useState(quote?.validUntil ?? '');
   const [notes, setNotes] = useState(quote?.notes ?? '');
   const [lines, setLines] = useState<Line[]>(
-    (quote?.items ?? []).map((i) => ({ key: nextKey++, priceId: null, name: i.name, description: i.description ?? '', unit: i.unit, price: i.price ?? '', timeline: i.timeline })),
+    quote
+      ? quote.items.map((i) => ({ key: nextKey++, priceId: null, name: i.name, description: i.description ?? '', unit: i.unit, price: i.price ?? '', timeline: i.timeline }))
+      : addOn
+        ? [{ key: nextKey++, priceId: null, name: `${addOn.item} x ${addOn.quantity}`, description: '', unit: 'ONE_TIME' as QuoteUnit, price: '', timeline: [] }]
+        : [],
   );
   const client = clients.find((c) => c.id === clientId);
 
@@ -216,12 +224,25 @@ export function QuoteForm({
       ...(validUntil ? { validUntil } : {}),
       items: lines.map((l) => ({ priceId: l.priceId, name: l.name, description: l.description.trim() || null, unit: l.unit, price: l.price, timeline: l.timeline })),
     };
-    const saved = await run(() => (quote ? send<QuoteView>('PATCH', `/quotes/${quote.id}`, body) : send<QuoteView>('POST', '/quotes', { ...body, clientId })));
+    const saved = await run(() => (quote ? send<QuoteView>('PATCH', `/quotes/${quote.id}`, body) : send<QuoteView>('POST', '/quotes', { ...body, clientId, ...(addOn ? { addOnRequestId: addOn.id } : {}) })));
     if (saved) router.push(`/quotes/${saved.id}`);
   };
 
   return (
     <form className="grid gap-4" aria-label="Quotation" onSubmit={submit}>
+      {addOn && !quote ? (
+        <Card className="text-[14px]" data-testid="add-on-source">
+          <Label>For an add-on request</Label>
+          <p className="mt-1">
+            <span className="font-semibold">
+              {addOn.item} x {addOn.quantity}
+            </span>{' '}
+            for {addOn.clientName}, asked by {addOn.requestedByName ?? 'someone'}
+          </p>
+          <p className="mt-1 text-muted">{addOn.reason}</p>
+          <p className="mt-1 text-[12px] text-muted">When this quotation is marked Won, they are told to go ahead.</p>
+        </Card>
+      ) : null}
       <Card className="grid gap-3">
         <Label>For</Label>
         {quote ? (

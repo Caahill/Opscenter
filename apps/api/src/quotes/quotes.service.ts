@@ -19,6 +19,7 @@ import {
   type UpdateQuoteInput,
   type UpdateQuotePriceInput,
 } from '@opshub/shared';
+import { AddOnsService } from '../add-ons/add-ons.service';
 import { ClientsService } from '../clients/clients.service';
 import { DirectoryService } from '../common/directory.service';
 import { Errors } from '../common/errors';
@@ -52,6 +53,7 @@ export class QuotesService {
     private readonly crypto: CryptoService,
     private readonly sender: SendService,
     private readonly clients: ClientsService,
+    private readonly addOns: AddOnsService,
   ) {}
 
   // ---- Price list ----
@@ -207,18 +209,24 @@ export class QuotesService {
     const contactId = await this.checkContact(client.id, input.contactId);
     const gstPercent = (input.gst ?? client.market === 'IN') ? QUOTE_GST_PERCENT : null;
     const totals = quoteTotals(input.items, gstPercent);
-    const r = await this.prisma.quotation.create({
-      data: {
-        clientId: client.id,
-        contactId,
-        currency: input.currency,
-        notes: input.notes ? maskBody(input.notes) : null,
-        validUntil: new Date(`${input.validUntil ?? istDayPlus(QUOTE_VALID_DAYS)}T00:00:00Z`),
-        gstPercent,
-        ...totals,
-        createdById: v.userId,
-        items: { create: this.itemRows(input.items) },
-      },
+    const r = await this.prisma.$transaction(async (tx) => {
+      // An add-on request (PRD 4.7) is checked and linked in the same transaction, so it is quoted once.
+      if (input.addOnRequestId) await this.addOns.checkQuotable(tx, input.addOnRequestId, client.id);
+      const created = await tx.quotation.create({
+        data: {
+          clientId: client.id,
+          contactId,
+          currency: input.currency,
+          notes: input.notes ? maskBody(input.notes) : null,
+          validUntil: new Date(`${input.validUntil ?? istDayPlus(QUOTE_VALID_DAYS)}T00:00:00Z`),
+          gstPercent,
+          ...totals,
+          createdById: v.userId,
+          items: { create: this.itemRows(input.items) },
+        },
+      });
+      if (input.addOnRequestId) await this.addOns.linkQuote(tx, input.addOnRequestId, created.id);
+      return created;
     });
     return this.detail(v, scopes, r.id);
   }
@@ -333,6 +341,7 @@ export class QuotesService {
       // A won lead becomes a client.
       await tx.client.updateMany({ where: { id: r.clientId, status: 'LEAD' }, data: { status: 'ACTIVE' } });
     });
+    await this.addOns.quoteWon(id, v.userId);
     return this.detail(v, scopes, id);
   }
 
@@ -340,6 +349,7 @@ export class QuotesService {
     await this.requireEditable(v, scopes, id, 'LOST');
     const moved = await this.prisma.quotation.updateMany({ where: { id, status: { in: [...OPEN_FOR_CLIENT] } }, data: { status: 'LOST', closedAt: new Date(), lostReason: maskBody(reason) } });
     if (!moved.count) throw Errors.invalidState('This quotation is already closed');
+    await this.addOns.quoteLost(id, v.userId, reason);
     return this.detail(v, scopes, id);
   }
 
@@ -347,6 +357,7 @@ export class QuotesService {
     await this.requireEditable(v, scopes, id, 'CANCEL');
     const moved = await this.prisma.quotation.updateMany({ where: { id, status: { in: ['DRAFT', ...OPEN_FOR_CLIENT] } }, data: { status: 'CANCELLED', closedAt: new Date() } });
     if (!moved.count) throw Errors.invalidState('This quotation is already closed');
+    await this.addOns.quoteCancelled(id);
     return this.detail(v, scopes, id);
   }
 }

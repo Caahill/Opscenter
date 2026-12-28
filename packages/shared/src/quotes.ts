@@ -114,11 +114,13 @@ export const CreateQuoteInput = z.object({
   validUntil: day.optional(),
   /** GST at 18%; on by default for clients in India. */
   gst: z.boolean().optional(),
+  /** The add-on request this quotation answers (PRD 4.7); it must be open and for the same client. */
+  addOnRequestId: id.optional(),
 });
 export type CreateQuoteInput = z.infer<typeof CreateQuoteInput>;
 
 /** Drafts only; the whole list of items is replaced when given. */
-export const UpdateQuoteInput = CreateQuoteInput.omit({ clientId: true }).partial();
+export const UpdateQuoteInput = CreateQuoteInput.omit({ clientId: true, addOnRequestId: true }).partial();
 export type UpdateQuoteInput = z.infer<typeof UpdateQuoteInput>;
 
 export const QuoteLostInput = z.object({ reason: text(500) });
