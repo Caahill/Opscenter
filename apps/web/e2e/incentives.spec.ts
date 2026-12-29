@@ -5,6 +5,8 @@ import { RUN, apiAs, createClient, createProject, signIn } from './helpers';
 
 test('an incentive goes from the % to paid out', async ({ page }) => {
   const admin = await apiAs('admin@dev.local');
+  // Start with no rate, also when the test database was used before.
+  expect((await admin.put('/api/v1/incentive-rates/SPEED_AUDIT', { data: { percent: null } })).ok()).toBe(true);
   const teams = (await (await admin.get('/api/v1/teams')).json()) as Array<{ id: string; department: string }>;
   const seller = `Sia Seller ${RUN}`;
   const email = `sia.${RUN}@dev.local`;

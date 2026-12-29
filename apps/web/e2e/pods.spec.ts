@@ -22,6 +22,10 @@ test('PRD 9: book a free pod in two clicks; everyone sees it', async ({ page }) 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByTestId('pod-booking').filter({ hasText: 'Meeting · 11:00 AM to 11:30 AM' })).toContainText('Booked by Manoj Member');
 
+  // On a phone the day view scrolls inside its card; the page itself never runs off the side.
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
   // Another person sees the same booking and cannot change it; the time is no longer offered.
   const day = (await (await admin.get(`/api/v1/pods/day?date=${DAY}`)).json()) as { bookings: Array<{ spaceId: string; bookedByName: string }> };
   expect(day.bookings.filter((b) => b.spaceId === space.id).map((b) => b.bookedByName)).toEqual(['Manoj Member']);
