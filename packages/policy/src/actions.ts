@@ -106,6 +106,11 @@ export const ACTIONS = [
   // addon.handle (Admin, and whoever has "Gets quotation reminders") lists them and declines or quotes them.
   'addon.request',
   'addon.handle',
+  // Sales incentives (PRD 4.10, 29 Dec 2026): Admin sets the % per service (incentive.manage); Accounts
+  // sees everyone's and marks them paid out; the Pre-Sales team sees only their own.
+  'incentive.read',
+  'incentive.manage',
+  'incentive.pay',
   // HR Recruitment (PRD 8, 22 Dec 2026): candidates, calls, interviews and MIS. HR and Admin only.
   'recruit.read',
   'recruit.manage',
@@ -221,6 +226,8 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     // The Pre-Sales team makes quotations for leads and clients (PRD 4.6).
     'quote.read': 'SALES_TEAM',
     'quote.create': 'SALES_TEAM',
+    // Their own incentives only (PRD 4.10).
+    'incentive.read': 'SALES_TEAM',
   },
   TEAM_MEMBER: {
     'user.read': 'ALL',
@@ -258,6 +265,8 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     // The Pre-Sales team makes quotations for leads and clients (PRD 4.6).
     'quote.read': 'SALES_TEAM',
     'quote.create': 'SALES_TEAM',
+    // Their own incentives only (PRD 4.10).
+    'incentive.read': 'SALES_TEAM',
   },
   ACCOUNTS: {
     'user.read': 'ALL',
@@ -272,6 +281,8 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'billing.read': 'BILLING',
     'billing.update': 'BILLING',
     'renewal.read': 'BILLING',
+    'incentive.read': 'BILLING',
+    'incentive.pay': 'BILLING',
     'dashboard.accounts': 'BILLING',
     'worklog.write': 'ASSIGNED',
     // Their own leave and requests only (22 Dec 2026).

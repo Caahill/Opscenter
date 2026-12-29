@@ -56,6 +56,7 @@ export const BillingRequestDetailDto = defineDto('BillingRequest', {
   messages: 'billingRequest.messages',
   billingContact: 'billingRequest.billingContact',
   invoiceDetails: 'billingRequest.invoiceDetails',
+  incentive: 'billingRequest.incentive',
   can: 'billingRequest.can',
 });
 
@@ -129,7 +130,7 @@ export const BillingMessageDto = defineDto('BillingMessage', {
 export function presentBillingDetail(
   r: BillingRow,
   names: Map<string, string>,
-  parts: { tasks: Task[]; messages: BillingMessage[]; billingContact: Presentable | null; invoiceDetails: Presentable; can: string[] },
+  parts: { tasks: Task[]; messages: BillingMessage[]; billingContact: Presentable | null; invoiceDetails: Presentable; incentive: Presentable | null; can: string[] },
 ) {
   const ctx = { clientPmId: r.client.pmId, requestedById: r.raisedById, entityId: r.id };
   return present(
@@ -142,6 +143,7 @@ export function presentBillingDetail(
       ),
       billingContact: parts.billingContact,
       invoiceDetails: parts.invoiceDetails,
+      incentive: parts.incentive,
       can: parts.can,
     },
     ctx,

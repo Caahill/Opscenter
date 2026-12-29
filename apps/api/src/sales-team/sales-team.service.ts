@@ -64,6 +64,14 @@ export class SalesTeamService {
     return { all: false, userIds: [...new Set([userId, ...team.map((u) => u.id)])], unowned: true };
   }
 
+  /** The first of these people who is in the sales team now, if any. */
+  async firstSalesPerson(ids: Array<string | null>): Promise<string | null> {
+    const wanted = ids.filter((x): x is string => Boolean(x));
+    if (!wanted.length) return null;
+    const found = new Set((await this.prisma.user.findMany({ where: { AND: [{ id: { in: wanted } }, LEVELLED] }, select: { id: true } })).map((u) => u.id));
+    return wanted.find((x) => found.has(x)) ?? null;
+  }
+
   private present(u: Row) {
     return present(SalesPersonDto, { id: u.id, name: u.name, level: levelOf(u), levelSet: u.salesLevel !== null, leadId: u.salesLeadId });
   }

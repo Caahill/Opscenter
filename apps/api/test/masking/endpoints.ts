@@ -249,6 +249,8 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
   { route: '/api/v1/billing-requests', url: async (c) => `/api/v1/billing-requests?clientId=${await demoClient(c)}` },
   { route: '/api/v1/billing-requests/:id', url: async (c) => `/api/v1/billing-requests/${await demoBilling(c)}` },
   { route: '/api/v1/billing-requests/options' },
+  { route: '/api/v1/incentives' },
+  { route: '/api/v1/incentive-rates' },
   { route: '/api/v1/contracts' },
   { route: '/api/v1/contracts/:id', url: async (c) => `/api/v1/contracts/${await demoContract(c)}` },
   { route: '/api/v1/ndas' },

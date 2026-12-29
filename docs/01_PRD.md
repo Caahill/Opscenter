@@ -332,6 +332,13 @@ P0 ships in v1, P1 follows soon after, P2 is designed for but not built. Each re
     - **Invoice.** **Ask for invoice** on a signed contract opens the invoice request filled in from it (client, services, amount before GST). The client needs a project first. The contract lists its invoice requests.
     - **Who.** Whoever sees the quotation sees its contract. Prices, the PDFs and every action are for Admin, the client's PM and whoever made the quotation.
     - Accept when a won quotation always has one contract; a contract is emailed only to a contact of that client, once; only a signed contract of the same client can be used for an invoice request; and every role outside the list above gets nothing.
+10. **P0 Sales incentives** (asked for by Vedika on 29 Dec 2026, as part of invoice requests; Admin decides the %).
+    - **Rates.** Admin sets a % per service under **Admin > Incentive rates**. A new % applies to invoice requests from then on, and to ones still without a %.
+    - **Who earns it.** Asking for an invoice for a sale credits one person in the Pre-Sales team: whoever made the contract's quotation, else the client's sales person, else whoever asked. No Team Leader share. Extra work and renewals earn nothing unless Admin adds it on the request.
+    - **How much.** The % of the invoice amount before GST. The request keeps the % of the day it was asked for. Admin can change the person or the % on a request until it is paid out.
+    - **When.** Ready to pay out once the client has paid (the request is Paid). A cancelled request earns nothing. Accounts or Admin marks incentives paid out, and can undo it. Ops Hub only records this, it moves no money.
+    - **Who sees it.** Admin and Accounts see everyone's on the **Incentives** page and on each request. A sales person sees only their own, with the invoice amount it is worked out on, also when a PM asked for the invoice. PMs, Team Leaders outside sales, other sales people and HR see none.
+    - Accept when no sales person can see another's incentive, only Admin sets a %, an incentive cannot be paid out before the client pays, and it cannot be paid out twice.
 
 ### 5. Internal chat
 

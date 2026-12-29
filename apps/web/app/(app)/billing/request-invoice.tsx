@@ -117,7 +117,7 @@ export function RequestInvoice({ options, contract = null }: { options: BillingO
           </div>
           <div className="grid grid-cols-[1fr_100px] gap-2">
             <div className="grid gap-1">
-              <FieldLabel>Amount</FieldLabel>
+              <FieldLabel>Amount before GST</FieldLabel>
               <Input aria-label="Amount" inputMode="decimal" placeholder="25000" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
             </div>
             <div className="grid gap-1">

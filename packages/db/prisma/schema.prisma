@@ -389,6 +389,8 @@ model User {
   socialDesigning  SocialPost[]   @relation("SocialDesigner")
   socialReviewing  SocialPost[]   @relation("SocialReviewer")
 
+  incentives Incentive[]
+
   @@index([salesLeadId])
 }
 
@@ -783,6 +785,7 @@ model BillingRequest {
   /// RENEWAL only: projectId and the end date being renewed, so a term is billed once.
   renewalKey          String?          @unique
   messages            BillingMessage[]
+  incentive           Incentive?
   createdAt           DateTime         @default(now())
   updatedAt           DateTime         @default(now()) @updatedAt
 
@@ -790,6 +793,29 @@ model BillingRequest {
   @@index([clientId])
   @@index([projectId])
   @@index([contractId])
+}
+
+/// Sales incentive % per service, set by Admin (PRD 4.10). No row: no % set.
+model IncentiveRate {
+  department Department @id
+  percent    Decimal    @db.Decimal(5, 2)
+  updatedAt  DateTime   @updatedAt
+}
+
+/// The sales person's share of one invoice request; earned when the request is PAID.
+model Incentive {
+  id               String         @id @default(cuid())
+  billingRequestId String         @unique
+  billingRequest   BillingRequest @relation(fields: [billingRequestId], references: [id], onDelete: Cascade)
+  userId           String
+  user             User           @relation(fields: [userId], references: [id])
+  /// Copied from the rate when the invoice was asked for; null until Admin sets one.
+  percent          Decimal?       @db.Decimal(5, 2)
+  paidOutAt        DateTime?
+  paidOutById      String?
+  createdAt        DateTime       @default(now())
+
+  @@index([userId])
 }
 
 // PM and Accounts talk about one request (PRD 4.4). Bodies are scrubbed with maskBody on write.
