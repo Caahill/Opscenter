@@ -139,6 +139,13 @@ export class QuotesController {
     return this.quotes.won(v, s, id);
   }
 
+  @Post('quotes/:id/contract')
+  @Requires('quote.create')
+  @HttpCode(200)
+  contract(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string) {
+    return this.quotes.makeContract(v, s, id);
+  }
+
   @Post('quotes/:id/lost')
   @Requires('quote.create')
   @HttpCode(200)

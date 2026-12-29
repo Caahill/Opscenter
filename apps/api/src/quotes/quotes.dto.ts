@@ -1,19 +1,21 @@
 // Quotation and price list DTOs (PRD 4.6). Every property names a row in packages/policy fields.ts.
-import type { Client, Contact, QuotePrice, QuoteTemplate, Quotation, QuotationItem } from '@opshub/db';
+import type { Client, Contact, Contract, QuotePrice, QuoteTemplate, Quotation, QuotationItem } from '@opshub/db';
 import { defineDto, present } from '@opshub/policy';
-import { QuoteScope, QuoteTemplateInput, TimelinePhase, quoteNumber, type QuoteAction } from '@opshub/shared';
+import { QuoteScope, QuoteTemplateInput, TimelinePhase, contractNumber, quoteNumber, type QuoteAction } from '@opshub/shared';
 import { z } from 'zod';
 
 export const QUOTE_INCLUDE = {
   client: { select: { companyName: true, pmId: true, status: true, market: true, website: true } },
   contact: { select: { label: true } },
   items: { orderBy: { sortOrder: 'asc' } },
+  contract: { select: { id: true, number: true } },
 } as const;
 
 export type QuoteRow = Quotation & {
   client: Pick<Client, 'companyName' | 'pmId' | 'status' | 'market' | 'website'>;
   contact: Pick<Contact, 'label'> | null;
   items: QuotationItem[];
+  contract: Pick<Contract, 'id' | 'number'> | null;
 };
 
 /** Timeline JSON as stored; anything unreadable is dropped rather than failing the page. */
@@ -133,6 +135,8 @@ export const QuoteDto = defineDto('Quotation', {
   lastReminderAt: 'quote.lastReminderAt',
   closedAt: 'quote.closedAt',
   lostReason: 'quote.lostReason',
+  contractId: 'quote.contractId',
+  contractNumber: 'quote.contractNumber',
   createdAt: 'quote.createdAt',
   can: 'quote.can',
 });
@@ -174,6 +178,8 @@ export function presentQuote(r: QuoteRow, names: Map<string, string>, can: Quote
       lastReminderAt: r.lastReminderAt,
       closedAt: r.closedAt,
       lostReason: r.lostReason,
+      contractId: r.contract?.id ?? null,
+      contractNumber: r.contract ? contractNumber(r.contract.number) : null,
       createdAt: r.createdAt,
       can,
     },

@@ -50,6 +50,10 @@ export type QuoteSection = z.infer<typeof QuoteSection>;
 
 /** The template row that holds the terms printed on every quotation; it has no scope of its own. */
 export const COMMON_TERMS_ID = 'qt_common';
+/** The template row that holds the standard contract terms, as sections (PRD 4.9). */
+export const CONTRACT_TERMS_ID = 'qt_contract';
+/** Template rows that are not a service, so no price or quotation line can use them. */
+export const isServiceTemplate = (id: string) => id !== COMMON_TERMS_ID && id !== CONTRACT_TERMS_ID;
 
 export const QuoteTemplateInput = z.object({
   name: text(120),
@@ -211,7 +215,8 @@ export type QuoteLostInput = z.infer<typeof QuoteLostInput>;
 export const ListQuotesQuery = z.object({ clientId: id.optional(), status: z.enum(QUOTE_STATUSES).optional() });
 export type ListQuotesQuery = z.infer<typeof ListQuotesQuery>;
 
-export type QuoteAction = 'EDIT' | 'SEND' | 'WON' | 'LOST' | 'CANCEL';
+/** CONTRACT: a won quotation with no contract yet (won before contracts existed). */
+export type QuoteAction = 'EDIT' | 'SEND' | 'WON' | 'LOST' | 'CANCEL' | 'CONTRACT';
 
 export interface QuoteItemView {
   id: string;
@@ -251,6 +256,9 @@ export interface QuoteView {
   lastReminderAt: string | null;
   closedAt: string | null;
   lostReason: string | null;
+  /** The contract made from it once won (PRD 4.9). */
+  contractId: string | null;
+  contractNumber: string | null;
   createdAt: string;
   can: QuoteAction[];
 }

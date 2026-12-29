@@ -13,7 +13,7 @@ export default async function QuoteTemplatesPage() {
     <>
       <PageHeader
         title="Quotation templates"
-        description="What each service's quotation says. Changes apply to new quotations. Square brackets like [number] mark gaps to fill in before sending."
+        description="What each service's quotation says, and the contract terms. Changes apply to new quotations and unsent contracts. Square brackets like [number] mark gaps to fill in before sending."
       />
       <TemplateList templates={templates} />
     </>

@@ -22,6 +22,7 @@ import {
   type UserView,
 } from '@opshub/shared';
 import { Button, Card, Chip, Input, Label, NativeSelect, SearchSelect, Textarea, useConfirm } from '@opshub/ui';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, type FormEvent } from 'react';
 import { send, useAction } from '@/lib/client';
@@ -409,7 +410,7 @@ export function QuoteActions({ quote }: { quote: QuoteView }) {
   const [lost, setLost] = useState(false);
   const [reason, setReason] = useState('');
   const can = quote.can;
-  if (!can.length) return null;
+  if (!can.length && !quote.contractId) return null;
   return (
     <Card className="grid content-start gap-2">
       <Label>Next step</Label>
@@ -446,6 +447,16 @@ export function QuoteActions({ quote }: { quote: QuoteView }) {
         >
           Mark won
         </Button>
+      ) : null}
+      {can.includes('CONTRACT') ? (
+        <Button disabled={busy} onClick={() => void run(() => send('POST', `/quotes/${quote.id}/contract`))}>
+          Make contract
+        </Button>
+      ) : null}
+      {quote.contractId ? (
+        <Link href={`/contracts/${quote.contractId}`} className="text-[14px] text-link">
+          Open contract {quote.contractNumber}
+        </Link>
       ) : null}
       {can.includes('LOST') ? (
         lost ? (

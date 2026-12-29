@@ -11,6 +11,7 @@ import {
   QUOTE_VALID_DAYS,
   quoteEmail,
   quoteGaps,
+  isServiceTemplate,
   quoteNumber,
   scopeTexts,
   type CreateLeadInput,
@@ -89,7 +90,7 @@ export class QuotesService {
       if (plan) throw Errors.validation('plan: pick a template first');
       return;
     }
-    const t = templateId === COMMON_TERMS_ID ? null : await this.prisma.quoteTemplate.findUnique({ where: { id: templateId }, select: { plans: true } });
+    const t = !isServiceTemplate(templateId) ? null : await this.prisma.quoteTemplate.findUnique({ where: { id: templateId }, select: { plans: true } });
     if (!t) throw Errors.validation('templateId: pick a template from the list');
     if (plan && !linesOf(t.plans).includes(plan)) throw Errors.validation('plan: pick one of the plans in this template');
   }
@@ -198,7 +199,7 @@ export class QuotesService {
   }
 
   /** Quotations the viewer may see, in SQL: all (Admin, management, reminder holders), by sales level, or their own clients and their own. */
-  private async where(v: AuthedViewer, scopes: Scope[]): Promise<Prisma.QuotationWhereInput> {
+  async where(v: AuthedViewer, scopes: Scope[]): Promise<Prisma.QuotationWhereInput> {
     if (scopes.includes('ALL')) return {};
     const or: Prisma.QuotationWhereInput[] = [];
     if (scopes.includes('SALES_TEAM')) {
@@ -241,7 +242,7 @@ export class QuotesService {
   }
 
   /** Admin, the client's PM, or whoever made it: sees prices and the PDF, edits and sends. */
-  private full(v: AuthedViewer, r: QuoteRow) {
+  full(v: AuthedViewer, r: { createdById: string; client: { pmId: string } }) {
     return v.roles.includes('ADMIN') || r.client.pmId === v.userId || r.createdById === v.userId;
   }
 
@@ -250,6 +251,7 @@ export class QuotesService {
     if (!this.full(v, r)) return [];
     if (r.status === 'DRAFT') return ['EDIT', 'SEND', 'CANCEL'];
     if (r.status === 'SENT' || r.status === 'REPLIED') return ['WON', 'LOST', 'CANCEL'];
+    if (r.status === 'WON' && !r.contract) return ['CONTRACT'];
     return [];
   }
 
@@ -280,7 +282,7 @@ export class QuotesService {
 
   // ---- Making and editing ----
 
-  private async checkContact(clientId: string, contactId: string | null | undefined) {
+  async checkContact(clientId: string, contactId: string | null | undefined) {
     if (!contactId) return null;
     const contact = await this.prisma.contact.findFirst({ where: { id: contactId, clientId }, select: { id: true, emailEnc: true } });
     if (!contact) throw Errors.validation("contactId: pick one of this client's contacts");
@@ -365,7 +367,7 @@ export class QuotesService {
 
   // ---- PDF and sending ----
 
-  private async contactName(contactId: string | null): Promise<string | null> {
+  async contactName(contactId: string | null): Promise<string | null> {
     if (!contactId) return null;
     const c = await this.prisma.contact.findUnique({ where: { id: contactId }, select: { id: true, nameEnc: true, keyId: true } });
     if (!c) return null;
@@ -441,10 +443,19 @@ export class QuotesService {
     await this.prisma.$transaction(async (tx) => {
       const moved = await tx.quotation.updateMany({ where: { id, status: { in: [...OPEN_FOR_CLIENT] } }, data: { status: 'WON', closedAt: now } });
       if (!moved.count) throw Errors.invalidState('This quotation is already closed');
+      // The contract starts as a draft for the same contact (PRD 4.9).
+      await tx.contract.create({ data: { quotationId: id, clientId: r.clientId, contactId: r.contactId } });
       // A won lead becomes a client.
       await tx.client.updateMany({ where: { id: r.clientId, status: 'LEAD' }, data: { status: 'ACTIVE' } });
     });
     await this.addOns.quoteWon(id, v.userId);
+    return this.detail(v, scopes, id);
+  }
+
+  /** A quotation won before contracts existed gets its contract now. */
+  async makeContract(v: AuthedViewer, scopes: Scope[], id: string) {
+    const r = await this.requireEditable(v, scopes, id, 'CONTRACT');
+    await this.prisma.contract.createMany({ data: [{ quotationId: id, clientId: r.clientId, contactId: r.contactId }], skipDuplicates: true });
     return this.detail(v, scopes, id);
   }
 

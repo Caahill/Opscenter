@@ -190,6 +190,14 @@ export class BillingService {
     const project = await this.projectFor(v, scopes, input.projectId);
     if (input.taskIds.length && !scopes.includes('ALL') && !scopes.includes('OWN_CLIENTS')) throw Errors.forbidden("Only the client's PM lists tasks on a request");
     const client = await this.prisma.client.findUniqueOrThrow({ where: { id: project.clientId } });
+    if (input.contractId) {
+      // Only a signed contract of this client, asked for by someone who sees its prices (PRD 4.9).
+      const contract = await this.prisma.contract.findFirst({
+        where: { id: input.contractId, clientId: client.id, status: 'SIGNED', ...(v.roles.includes('ADMIN') || client.pmId === v.userId ? {} : { quotation: { createdById: v.userId } }) },
+        select: { id: true },
+      });
+      if (!contract) throw Errors.validation('contractId: pick a signed contract of this client');
+    }
     const taskIds = [...new Set(input.taskIds)];
     if (taskIds.length) {
       const tasks = await this.prisma.task.findMany({ where: { id: { in: taskIds }, projectId: project.id }, select: { id: true } });
@@ -209,6 +217,7 @@ export class BillingService {
           invoiceType: input.invoiceType,
           raisedById: v.userId,
           taskIds,
+          contractId: input.contractId ?? null,
         },
       });
       // Listing a task on a request is the PM confirming it as billable (PRD 4.1).

@@ -3,6 +3,8 @@
 // quotation line. Lists are typed one per line; plan values are split with "|".
 import {
   COMMON_TERMS_ID,
+  CONTRACT_TERMS_ID,
+  isServiceTemplate,
   quoteGaps,
   scopeFromTemplate,
   scopeTexts,
@@ -42,7 +44,7 @@ function LinesBox<T>({ label, hint, value, format, parse, onChange, rows = 4 }: 
 }
 const same = (x: string) => x;
 
-function SectionsEditor({ value, onChange }: { value: QuoteSection[]; onChange: (v: QuoteSection[]) => void }) {
+export function SectionsEditor({ value, onChange }: { value: QuoteSection[]; onChange: (v: QuoteSection[]) => void }) {
   // Keys stay with their section when one above is removed.
   const [keys, setKeys] = useState(() => value.map((_, i) => i));
   const set = (i: number, patch: Partial<QuoteSection>) => onChange(value.map((s, n) => (n === i ? { ...s, ...patch } : s)));
@@ -83,7 +85,7 @@ function SectionsEditor({ value, onChange }: { value: QuoteSection[]; onChange: 
   );
 }
 
-function Gaps({ texts }: { texts: string[] }) {
+export function Gaps({ texts }: { texts: string[] }) {
   const gaps = quoteGaps(texts);
   if (!gaps.length) return null;
   return <p className="text-[13px] text-warning">Still to fill in: {gaps.join(', ')}</p>;
@@ -99,7 +101,7 @@ export function TemplatePicker({ templates, templateId, plan, onChange }: { temp
         <NativeSelect aria-label="Template" value={templateId} onChange={(e) => onChange(e.target.value, '')}>
           <option value="">No template</option>
           {templates
-            .filter((x) => x.id !== COMMON_TERMS_ID)
+            .filter((x) => isServiceTemplate(x.id))
             .map((x) => (
               <option key={x.id} value={x.id}>
                 {x.name}
@@ -212,6 +214,7 @@ function TemplateCard({ template, onDone }: { template?: QuoteTemplateView; onDo
   const from = (t?: QuoteTemplateView) => (t ? { name: t.name, plans: t.plans, rows: t.rows, sections: t.sections, clientNeeds: t.clientNeeds, terms: t.terms, active: t.active } : blank);
   const [f, setF] = useState(() => from(template));
   const common = template?.id === COMMON_TERMS_ID;
+  const contract = template?.id === CONTRACT_TERMS_ID;
   const want = Math.max(1, f.plans.length);
   const badRow = f.rows.find((r) => r.values.length !== want);
   const texts = (t: typeof f) => [...t.rows.flatMap((r) => [r.label, ...r.values]), ...t.sections.flatMap((s) => [s.title, ...s.items]), ...t.clientNeeds, ...t.terms];
@@ -223,7 +226,7 @@ function TemplateCard({ template, onDone }: { template?: QuoteTemplateView; onDo
           <p className="text-[15px] font-semibold">{template ? template.name : 'New template'}</p>
           {template ? (
             <p className="text-[13px] text-muted">
-              {common ? 'Printed on every quotation' : template.plans.length ? template.plans.join(', ') : 'One offer, no plans'}
+              {common ? 'Printed on every quotation' : contract ? 'Printed on every contract, unless changed on that contract' : template.plans.length ? template.plans.join(', ') : 'One offer, no plans'}
               {template.active ? '' : ' · hidden'}
             </p>
           ) : null}
@@ -244,7 +247,8 @@ function TemplateCard({ template, onDone }: { template?: QuoteTemplateView; onDo
       {open ? (
         <div className="grid gap-3">
           <Gaps texts={texts(f)} />
-          {common ? null : (
+          {contract ? <SectionsEditor value={f.sections} onChange={(sections) => setF({ ...f, sections })} /> : null}
+          {common || contract ? null : (
             <>
               <Input aria-label="Template name" placeholder="Service, e.g. SEO" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
               <LinesBox label="Plans" hint="One per line. Leave empty when there is one offer." rows={3} value={f.plans} format={same} parse={same} onChange={(plans) => setF({ ...f, plans })} />
@@ -273,8 +277,8 @@ function TemplateCard({ template, onDone }: { template?: QuoteTemplateView; onDo
               <LinesBox label="What we need from the client" value={f.clientNeeds} format={same} parse={same} onChange={(clientNeeds) => setF({ ...f, clientNeeds })} />
             </>
           )}
-          <LinesBox label={common ? 'Terms on every quotation' : 'Service terms'} rows={6} value={f.terms} format={same} parse={same} onChange={(terms) => setF({ ...f, terms })} />
-          {common ? null : (
+          {contract ? null : <LinesBox label={common ? 'Terms on every quotation' : 'Service terms'} rows={6} value={f.terms} format={same} parse={same} onChange={(terms) => setF({ ...f, terms })} />}
+          {common || contract ? null : (
             <label className="flex items-center gap-2 text-[14px]">
               <input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> Show when making quotations
             </label>

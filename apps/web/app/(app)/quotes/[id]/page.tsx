@@ -125,6 +125,13 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
               {q.repliedAt ? <Field label="Client replied">{formatDateTime(q.repliedAt)}</Field> : null}
               {q.lastReminderAt ? <Field label="Last reminder">{formatDateTime(q.lastReminderAt)}</Field> : null}
               {q.closedAt ? <Field label={q.status === 'WON' ? 'Won' : q.status === 'LOST' ? 'Lost' : 'Cancelled'}>{formatDateTime(q.closedAt)}</Field> : null}
+              {q.contractId ? (
+                <Field label="Contract">
+                  <Link href={`/contracts/${q.contractId}`} className="text-link">
+                    {q.contractNumber}
+                  </Link>
+                </Field>
+              ) : null}
               {q.lostReason ? <Field label="Why lost">{q.lostReason}</Field> : null}
             </dl>
             {q.status === 'SENT' || q.status === 'REPLIED' ? (

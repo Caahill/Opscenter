@@ -237,6 +237,51 @@ model Quotation {
   updatedAt       DateTime        @updatedAt
   items           QuotationItem[]
   addOn           AddOnRequest?
+  contract        Contract?
+
+  @@index([clientId])
+  @@index([status])
+}
+
+/// Contracts (PRD 4.9): made from a won quotation, emailed as a PDF, signed PDF uploaded back.
+enum ContractStatus {
+  DRAFT
+  SENT
+  SIGNED
+  CANCELLED
+}
+
+model Contract {
+  id                 String           @id @default(cuid())
+  /// Printed as C-0001.
+  number             Int              @unique @default(autoincrement())
+  /// Scope and prices come from here; a won quotation cannot change.
+  quotationId        String           @unique
+  quotation          Quotation        @relation(fields: [quotationId], references: [id])
+  clientId           String
+  client             Client           @relation(fields: [clientId], references: [id])
+  contactId          String?
+  contact            Contact?         @relation(fields: [contactId], references: [id])
+  status             ContractStatus   @default(DRAFT)
+  startsOn           DateTime?        @db.Date
+  months             Int?
+  /// [{ title, items }]; null on a draft that follows Admin's contract terms, fixed when sent.
+  clauses            Json?
+  sentAt             DateTime?
+  sentById           String?
+  /// The exact PDF that was emailed.
+  sentFileKey        String?
+  communicationId    String?
+  signedOn           DateTime?        @db.Date
+  signedAt           DateTime?
+  signedFileKey      String?
+  signedUploadedById String?
+  cancelledAt        DateTime?
+  /// Masked before storage (maskBody).
+  cancelReason       String?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  billingRequests    BillingRequest[]
 
   @@index([clientId])
   @@index([status])
@@ -395,6 +440,7 @@ model Client {
   billingRequests     BillingRequest[]
   ndaRequests         NdaRequest[]
   quotations          Quotation[]
+  contracts           Contract[]
   rankingChecks       RankingCheck[]
   rankingSettings     RankingClientSetting[]
   rankingRuns         RankingRun[]
@@ -413,6 +459,7 @@ model Contact {
   client      Client       @relation(fields: [clientId], references: [id])
   ndaRequests NdaRequest[]
   quotations  Quotation[]
+  contracts   Contract[]
   role        String // DECISION_MAKER, MARKETING, BILLING, TECHNICAL
   label       String // safe display label, e.g. "Marketing contact"
   nameEnc     Bytes
@@ -730,6 +777,9 @@ model BillingRequest {
   sentAt              DateTime?
   communicationId     String?
   taskIds             String[]
+  /// The signed contract it was asked for from (PRD 4.9).
+  contractId          String?
+  contract            Contract?        @relation(fields: [contractId], references: [id])
   /// RENEWAL only: projectId and the end date being renewed, so a term is billed once.
   renewalKey          String?          @unique
   messages            BillingMessage[]
@@ -739,6 +789,7 @@ model BillingRequest {
   @@index([status, createdAt])
   @@index([clientId])
   @@index([projectId])
+  @@index([contractId])
 }
 
 // PM and Accounts talk about one request (PRD 4.4). Bodies are scrubbed with maskBody on write.

@@ -324,6 +324,14 @@ P0 ships in v1, P1 follows soon after, P2 is designed for but not built. Each re
     - **Who sees what.** An executive sees their own leads and quotations. A Team Leader also sees those of the people who report to them, those of executives in the team they lead who report to nobody yet, and leads with no sales person. Management sees all of them. Every level can still make a quotation for an existing client.
     - **Not changed.** Prices and the PDF stay with Admin, the client's PM and whoever made the quotation. Invoice requests stay with the person who raised them. People with quotation reminders still see every quotation. Admin and PM rules are as before.
     - Accept when an executive gets not found for another executive's lead or quotation, the Team Leader sees the team's only, management sees all, and nobody but Admin can change levels.
+9. **P0 Contracts** (asked for by Vedika on 29 Dec 2026: quotation, then contract with signing, then invoice).
+    - **Making one.** Marking a quotation won makes a draft contract (C-0001) with its services, scope, prices and terms, for the same contact. A quotation won before this has **Make contract**.
+    - **Checking it.** On a draft: who it goes to, start date (or when signed), number of months (or no set length). The contract terms come from **Admin > Quotation templates > Contract terms** and can be changed for one contract. The first wording is a draft with gaps in square brackets that SySpree fills in; a contract with a gap cannot be sent.
+    - **Sending.** **Send to client** emails the PDF from the shared mailbox to that contact, once, with a place for both sides to sign. Ops Hub keeps the exact PDF that was sent. **Change and send again** puts it back to draft.
+    - **Signing.** The client sends the signed PDF back by email and it is uploaded with the date it was signed. The status becomes **Signed**, and the client's PM and whoever made the quotation are told. Signing online through a private link is a next step, not built yet.
+    - **Invoice.** **Ask for invoice** on a signed contract opens the invoice request filled in from it (client, services, amount before GST). The client needs a project first. The contract lists its invoice requests.
+    - **Who.** Whoever sees the quotation sees its contract. Prices, the PDFs and every action are for Admin, the client's PM and whoever made the quotation.
+    - Accept when a won quotation always has one contract; a contract is emailed only to a contact of that client, once; only a signed contract of the same client can be used for an invoice request; and every role outside the list above gets nothing.
 
 ### 5. Internal chat
 
