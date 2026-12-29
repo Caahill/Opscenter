@@ -1,6 +1,6 @@
 // Rankings > New run (PRD 6.4, like SERP Console's): upload a client's keyword Excel; the worker checks
 // each keyword with Serper, one run at a time in the order added. Finished runs show on Runs.
-import type { RankingQueueRunView, RankingSlotOptionsView } from '@opshub/shared';
+import type { RankingQueueRunView, RankingSlotOptionsView, RankingSummaryView } from '@opshub/shared';
 import { EmptyState, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
 import Link from 'next/link';
 import { AutoRefresh } from '@/components/auto-refresh';
@@ -18,13 +18,16 @@ export default async function NewRankingRunPage({ searchParams }: { searchParams
   const me = await getMe();
   const tz = me.timezone || 'Asia/Kolkata';
   const canRun = me.permissions.includes('rankings.run');
-  const options = canRun ? await apiIfAllowed<RankingSlotOptionsView>('/rankings/slots/options') : null;
+  const [options, checked] = canRun
+    ? await Promise.all([apiIfAllowed<RankingSlotOptionsView>('/rankings/slots/options'), apiIfAllowed<RankingSummaryView[]>('/rankings')])
+    : [null, null];
+  const withRuns = (checked ?? []).map((c) => `${c.department}:${c.clientId}`);
   const busy = runs.some((r) => r.status === 'QUEUED' || r.status === 'RUNNING');
 
   return (
     <div className="grid gap-5">
       {busy ? <AutoRefresh seconds={10} /> : null}
-      {options && options.teams.length ? <NewRunForm key={`${q.team}-${q.client}`} teams={options.teams} startTeam={q.team} startClient={q.client} /> : null}
+      {options && options.teams.length ? <NewRunForm key={`${q.team}-${q.client}`} teams={options.teams} withRuns={withRuns} startTeam={q.team} startClient={q.client} /> : null}
       <section className="grid gap-2">
         <h2 className="text-[16px] font-semibold">Runs in line and finished</h2>
         {runs.length === 0 ? (
