@@ -563,6 +563,11 @@ export const BoardColumnDto = defineDto('BoardColumn', {
   projects: 'boardColumn.projects',
 });
 
+export const BoardCountDto = defineDto('BoardCount', {
+  department: 'boardCount.department',
+  open: 'boardCount.open',
+});
+
 export const BoardDto = defineDto('Board', {
   department: 'board.department',
   pipelineVersion: 'board.pipelineVersion',

@@ -30,6 +30,7 @@ export const MOVED: Array<{ model: string; what: string; table: (tx: Tx) => Mova
   { model: 'BillingRequest', what: 'Billing requests', table: (tx) => tx.billingRequest as unknown as Movable },
   { model: 'NdaRequest', what: 'NDAs', table: (tx) => tx.ndaRequest as unknown as Movable },
   { model: 'Quotation', what: 'Quotations', table: (tx) => tx.quotation as unknown as Movable },
+  { model: 'Contract', what: 'Contracts', table: (tx) => tx.contract as unknown as Movable },
   { model: 'ContentItem', what: 'Content Tracker rows', table: (tx) => tx.contentItem as unknown as Movable },
   { model: 'SocialPost', what: 'Social posts', table: (tx) => tx.socialPost as unknown as Movable },
   { model: 'RankingCheck', what: 'Ranking checks', table: (tx) => tx.rankingCheck as unknown as Movable },

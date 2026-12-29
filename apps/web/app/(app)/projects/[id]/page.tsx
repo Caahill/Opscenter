@@ -1,4 +1,4 @@
-import { DEPARTMENT_LABELS, STOP_REASON_LABELS, type BillingRequestView, type MeView, type PackageView, type ProjectDetailView, type TeamView, type UserView } from '@opshub/shared';
+import { DEPARTMENT_LABELS, STOP_REASON_LABELS, type AddOnView, type BillingRequestView, type MeView, type PackageView, type ProjectDetailView, type TeamView, type UserView } from '@opshub/shared';
 import { Card, Chip, Field, Label, Masked, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { api, apiIfAllowed } from '@/lib/api';
@@ -7,6 +7,7 @@ import { formatDate, formatDateTime, formatMoney, siteHref, siteLabel } from '@/
 import { Phases } from '@/features/projects/phases';
 import { Timeline } from '@/features/projects/timeline';
 import { ReportsCard } from '@/features/projects/reports-card';
+import { AddOnCard } from '@/features/add-ons/add-on-card';
 import { BillingCard } from './billing-card';
 import { HandoffForm, StageChecklist, StageStepper, StatusControls } from './project-controls';
 import { ProjectTasks } from './project-tasks';
@@ -53,6 +54,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     canManage ? api<TeamView[]>('/teams') : Promise.resolve([] as TeamView[]),
     canCreateTask ? api<UserView[]>('/users') : Promise.resolve([] as UserView[]),
   ]);
+  const addOns = me.permissions.includes('addon.request') ? await api<AddOnView[]>(`/projects/${id}/add-ons`).catch(() => null) : null;
   const billing = me.permissions.includes('billing.read') ? ((await apiIfAllowed<BillingRequestView[]>(`/billing-requests?projectId=${id}`)) ?? []) : null;
   const currentChecklist = (p.checklist ?? []).filter((c) => c.stageId === p.stageId);
   const handoffTargets = p.department ? (HANDOFF[p.department] ?? []) : [];
@@ -114,6 +116,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
               </Field>
             </dl>
           </Card>
+
+          {addOns !== null ? <AddOnCard projectId={p.id} requests={addOns} canAsk={!closed} packageName={p.packageName ?? null} /> : null}
 
           {billing !== null && (canManage || billing.length > 0) ? (
             <BillingCard projectId={p.id} requests={billing} tasks={p.tasks ?? []} canRaise={canManage && me.permissions.includes('billing.create')} preselect={bill ?? null} />

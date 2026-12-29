@@ -1,24 +1,38 @@
 // Quotation and price list DTOs (PRD 4.6). Every property names a row in packages/policy fields.ts.
-import type { Client, Contact, QuotePrice, Quotation, QuotationItem } from '@opshub/db';
+import type { Client, Contact, Contract, QuotePrice, QuoteTemplate, Quotation, QuotationItem } from '@opshub/db';
 import { defineDto, present } from '@opshub/policy';
-import { TimelinePhase, quoteNumber, type QuoteAction } from '@opshub/shared';
+import { QuoteScope, QuoteTemplateInput, TimelinePhase, contractNumber, quoteNumber, type QuoteAction } from '@opshub/shared';
 import { z } from 'zod';
 
 export const QUOTE_INCLUDE = {
   client: { select: { companyName: true, pmId: true, status: true, market: true, website: true } },
   contact: { select: { label: true } },
   items: { orderBy: { sortOrder: 'asc' } },
+  contract: { select: { id: true, number: true } },
 } as const;
 
 export type QuoteRow = Quotation & {
   client: Pick<Client, 'companyName' | 'pmId' | 'status' | 'market' | 'website'>;
   contact: Pick<Contact, 'label'> | null;
   items: QuotationItem[];
+  contract: Pick<Contract, 'id' | 'number'> | null;
 };
 
 /** Timeline JSON as stored; anything unreadable is dropped rather than failing the page. */
 export function timelineOf(raw: unknown): TimelinePhase[] {
   const parsed = z.array(TimelinePhase).safeParse(raw);
+  return parsed.success ? parsed.data : [];
+}
+
+/** Scope JSON as stored; null when there is none or it cannot be read. */
+export function scopeOf(raw: unknown): QuoteScope | null {
+  const parsed = QuoteScope.safeParse(raw);
+  return parsed.success ? parsed.data : null;
+}
+
+/** Stored list of lines (terms); anything unreadable is dropped. */
+export function linesOf(raw: unknown): string[] {
+  const parsed = z.array(z.string()).safeParse(raw);
   return parsed.success ? parsed.data : [];
 }
 
@@ -35,6 +49,8 @@ export const QuotePriceDto = defineDto('QuotePrice', {
   timeline: 'quotePrice.timeline',
   active: 'quotePrice.active',
   sortOrder: 'quotePrice.sortOrder',
+  templateId: 'quotePrice.templateId',
+  plan: 'quotePrice.plan',
 });
 
 export function presentQuotePrice(p: QuotePrice) {
@@ -49,6 +65,38 @@ export function presentQuotePrice(p: QuotePrice) {
     timeline: timelineOf(p.timeline),
     active: p.active,
     sortOrder: p.sortOrder,
+    templateId: p.templateId,
+    plan: p.plan,
+  });
+}
+
+export const QuoteTemplateDto = defineDto('QuoteTemplate', {
+  id: 'quoteTemplate.id',
+  name: 'quoteTemplate.name',
+  plans: 'quoteTemplate.plans',
+  rows: 'quoteTemplate.rows',
+  sections: 'quoteTemplate.sections',
+  clientNeeds: 'quoteTemplate.clientNeeds',
+  terms: 'quoteTemplate.terms',
+  active: 'quoteTemplate.active',
+  sortOrder: 'quoteTemplate.sortOrder',
+});
+
+export function presentQuoteTemplate(t: QuoteTemplate) {
+  const part = <K extends 'rows' | 'sections'>(k: K, raw: unknown) => {
+    const parsed = QuoteTemplateInput.shape[k].safeParse(raw);
+    return parsed.success ? parsed.data : [];
+  };
+  return present(QuoteTemplateDto, {
+    id: t.id,
+    name: t.name,
+    plans: linesOf(t.plans),
+    rows: part('rows', t.rows),
+    sections: part('sections', t.sections),
+    clientNeeds: linesOf(t.clientNeeds),
+    terms: linesOf(t.terms),
+    active: t.active,
+    sortOrder: t.sortOrder,
   });
 }
 
@@ -59,6 +107,7 @@ export const QuoteItemDto = defineDto('QuotationItem', {
   unit: 'quoteItem.unit',
   price: 'quoteItem.price',
   timeline: 'quoteItem.timeline',
+  scope: 'quoteItem.scope',
 });
 
 export const QuoteDto = defineDto('Quotation', {
@@ -86,6 +135,8 @@ export const QuoteDto = defineDto('Quotation', {
   lastReminderAt: 'quote.lastReminderAt',
   closedAt: 'quote.closedAt',
   lostReason: 'quote.lostReason',
+  contractId: 'quote.contractId',
+  contractNumber: 'quote.contractNumber',
   createdAt: 'quote.createdAt',
   can: 'quote.can',
 });
@@ -109,7 +160,7 @@ export function presentQuote(r: QuoteRow, names: Map<string, string>, can: Quote
       items: r.items.map((i) =>
         present(
           QuoteItemDto,
-          { id: i.id, name: i.name, description: i.description, unit: i.unit, price: i.price.toFixed(2), timeline: timelineOf(i.timeline) },
+          { id: i.id, name: i.name, description: i.description, unit: i.unit, price: i.price.toFixed(2), timeline: timelineOf(i.timeline), scope: scopeOf(i.scope) },
           { ...ctx, entityId: i.id },
         ),
       ),
@@ -127,6 +178,8 @@ export function presentQuote(r: QuoteRow, names: Map<string, string>, can: Quote
       lastReminderAt: r.lastReminderAt,
       closedAt: r.closedAt,
       lostReason: r.lostReason,
+      contractId: r.contract?.id ?? null,
+      contractNumber: r.contract ? contractNumber(r.contract.number) : null,
       createdAt: r.createdAt,
       can,
     },

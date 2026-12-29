@@ -82,8 +82,11 @@ export function spread(total: number, weights: number[]): number[] {
 }
 
 /**
- * Builds the timeline. With a plan (days per stage) those days are used as they are; otherwise
- * `days` is spread over the stages by their usual days (slaDays), evenly when none are set.
+ * Builds the timeline. With a plan (days per stage) those days are used as they are, and the plan's
+ * order is the order the work is done in (the PM can move a stage earlier, 28 Dec 2026); stages missing
+ * from the plan follow in pipeline order. Otherwise `days` is spread over the stages by their usual days
+ * (slaDays), evenly when none are set. Done, current and next follow that same order: stages placed
+ * before the current one are done.
  * Returns null when there is nothing to plan (no length and no plan, or no stages).
  */
 export function buildTimeline(input: {
@@ -94,10 +97,15 @@ export function buildTimeline(input: {
   currentStageId: string;
   today?: Date;
 }): ProjectTimelineView | null {
-  const stages = timelineStages(input.stages);
-  if (!stages.length) return null;
+  const pipeline = timelineStages(input.stages);
+  if (!pipeline.length) return null;
   const planned = new Map((input.plan ?? []).map((p) => [p.stageId, p.days]));
   const custom = planned.size > 0;
+  const rank = new Map((input.plan ?? []).map((p, i) => [p.stageId, i]));
+  const pipelineIdx = new Map(pipeline.map((s, i) => [s.id, i]));
+  const stages = custom
+    ? [...pipeline].sort((a, b) => (rank.get(a.id) ?? 1e6 + pipelineIdx.get(a.id)!) - (rank.get(b.id) ?? 1e6 + pipelineIdx.get(b.id)!))
+    : pipeline;
   if (!custom && !input.days) return null;
   const days = custom ? stages.map((s) => planned.get(s.id) ?? 0) : spread(input.days!, stages.map((s) => s.slaDays ?? 0));
   const total = days.reduce((a, b) => a + b, 0);

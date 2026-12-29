@@ -101,6 +101,8 @@ export const CreateBillingRequestInput = z
     invoiceType: z.enum(INVOICE_TYPES).default('TAX'),
     /** Tasks this request bills; listing a flagged task confirms it. */
     taskIds: z.array(id).max(50).default([]),
+    /** The signed contract it is asked for from (PRD 4.9). */
+    contractId: id.optional(),
   })
   .refine((v) => v.reason !== 'ADDITIONAL_TASK' || v.taskIds.length > 0, { message: 'taskIds: list the additional work being billed' })
   .refine((v) => v.reason !== 'RENEWAL', { message: 'reason: renewals are raised from the renewal (Renew)' });

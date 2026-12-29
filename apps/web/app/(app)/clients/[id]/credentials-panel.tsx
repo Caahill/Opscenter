@@ -5,7 +5,17 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { send, useAction } from '@/lib/client';
 import { formatDate } from '@/lib/format';
 
-const SYSTEMS = ['WEBSITE_ADMIN', 'HOSTING', 'GA', 'GSC', 'GMB', 'GOOGLE_ADS', 'META', 'OTHER'];
+const SYSTEMS: Array<[string, string]> = [
+  ['WEBSITE_ADMIN', 'Website admin'],
+  ['HOSTING', 'Hosting or server'],
+  ['GA', 'Google Analytics'],
+  ['GSC', 'Search Console'],
+  ['GMB', 'Google Business Profile'],
+  ['GOOGLE_ADS', 'Google Ads'],
+  ['META', 'Meta'],
+  ['OTHER', 'Other'],
+];
+const systemName = (s: string | undefined) => SYSTEMS.find(([k]) => k === s)?.[1] ?? s ?? '';
 
 /** Shown once, then hidden again after 30 seconds. Never stored in the page. */
 function Reveal({ credential }: { credential: CredentialView }) {
@@ -81,7 +91,7 @@ export function CredentialsPanel({
         {credentials.map((c) => (
           <li key={c.id} className="text-[14px]">
             <p className="font-semibold">{c.label}</p>
-            <p className="font-mono text-[12px] text-muted">{c.system}</p>
+            <p className="text-[12px] text-muted">{systemName(c.system)}</p>
             <Reveal credential={c} />
             {c.grants && c.grants.length > 0 ? (
               <ul className="mt-1 text-[12px] text-muted">
@@ -148,12 +158,27 @@ export function CredentialsPanel({
       ) : null}
       {canManage && adding ? (
         <form onSubmit={add} className="mt-4 grid gap-2">
-          <NativeSelect value={form.system} onChange={(e) => setForm({ ...form, system: e.target.value })} aria-label="System">
-            {SYSTEMS.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </NativeSelect>
-          <Input placeholder="Label, e.g. Hosting panel" required value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} />
+          <label className="grid gap-1 text-[13px] font-semibold">
+            Title
+            <Input
+              placeholder="e.g. WordPress password, Server login"
+              required
+              maxLength={80}
+              autoFocus
+              value={form.label}
+              onChange={(e) => setForm({ ...form, label: e.target.value })}
+            />
+          </label>
+          <label className="grid gap-1 text-[13px] font-semibold">
+            Type
+            <NativeSelect value={form.system} onChange={(e) => setForm({ ...form, system: e.target.value })}>
+              {SYSTEMS.map(([k, name]) => (
+                <option key={k} value={k}>
+                  {name}
+                </option>
+              ))}
+            </NativeSelect>
+          </label>
           <Input placeholder="Username" required autoComplete="off" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />
           <Input
             placeholder="Password"

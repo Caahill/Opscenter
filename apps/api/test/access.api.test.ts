@@ -89,8 +89,14 @@ const ROUTES: RouteCase[] = [
   { method: 'post', path: async (c) => `/api/v1/projects/${await demoSeo(c)}/move-stage`, allowed: ['ADMIN', 'PM_OWN'], hidden: ['PM_OTHER'], body: { stageId: 'not-a-stage' } },
   // A valid stop body would stop the demo project; scope for stop is covered in work.api.test.
   { method: 'post', path: async (c) => `/api/v1/projects/${await demoSeo(c)}/stop`, allowed: PMS, body: {} },
+  // Add-on requests (PRD 4.7): anyone on the project; the handler list is Admin (and reminder people).
+  { method: 'get', path: async (c) => `/api/v1/projects/${await demoSeo(c)}/add-ons`, allowed: ['ADMIN', 'PM_OWN', 'TEAM_LEADER', 'TEAM_MEMBER'], hidden: ['PM_OTHER'] },
+  { method: 'post', path: async (c) => `/api/v1/projects/${await demoSeo(c)}/add-ons`, allowed: ['ADMIN', 'PM_OWN', 'TEAM_LEADER', 'TEAM_MEMBER'], hidden: ['PM_OTHER'], body: {} },
+  { method: 'get', path: '/api/v1/add-ons', allowed: ADMIN_ONLY },
+  { method: 'post', path: '/api/v1/add-ons/none/decline', allowed: ADMIN_ONLY, body: {}, ok: [404] },
   { method: 'post', path: async (c) => `/api/v1/projects/${await demoSeo(c)}/handoff`, allowed: ['ADMIN', 'PM_OWN'], hidden: ['PM_OTHER'], body: { targets: [{ department: 'SEO' }] } },
   // Delivery boards: not Accounts (they read projects only for billing) and not HR (22 Dec 2026).
+  { method: 'get', path: '/api/v1/boards', allowed: DELIVERY },
   { method: 'get', path: '/api/v1/boards/SEO', allowed: DELIVERY },
 
   // Tasks

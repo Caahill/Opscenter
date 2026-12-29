@@ -6,7 +6,8 @@ import { EXTRA_ACCESS, type Department, type Role } from '@opshub/shared';
  * SEO_TEAMS: clients of the viewer's own SEO or Advanced SEO team only. A Team Leader or Member in
  * any other team holds nothing through it (PRD 6.4 ranking dashboard).
  * SALES_TEAM: the Pre-Sales team only. Billing requests they raised themselves, on any active client
- * (PRD 4.4 invoice requests). Dropped for a Team Leader or Member in any other team.
+ * (PRD 4.4 invoice requests). Quotations and leads by sales level (PRD 4.8): own, team or all.
+ * Dropped for a Team Leader or Member in any other team.
  * SOCIAL_TEAM: the Social Media team only. Every client's posts in the Social Media Tracker (PRD 1.5).
  * Dropped for a Team Leader or Member in any other team.
  */
@@ -101,6 +102,17 @@ export const ACTIONS = [
   'quote.create',
   'quote.prices',
   'quote.followup',
+  // Add-on requests (PRD 4.7, 28 Dec 2026): anyone on a project asks for more than the package gives;
+  // addon.handle (Admin, and whoever has "Gets quotation reminders") lists them and declines or quotes them.
+  'addon.request',
+  'addon.handle',
+  // Sales incentives (PRD 4.10, 29 Dec 2026): Admin sets the % per service (incentive.manage); Accounts
+  // sees everyone's and marks them paid out; the Pre-Sales team sees only their own.
+  'incentive.read',
+  'incentive.manage',
+  'incentive.pay',
+  // Accounts module (PRD 4.11, 29 Dec 2026): client payments, outstanding, expenses and bank debits.
+  'accounts.manage',
   // HR Recruitment (PRD 8, 22 Dec 2026): candidates, calls, interviews and MIS. HR and Admin only.
   'recruit.read',
   'recruit.manage',
@@ -110,7 +122,7 @@ export type Action = (typeof ACTIONS)[number];
 type Grants = Partial<Record<Action, Scope>>;
 
 /** Actions an extra access also grants, so the person can see what they work on. */
-const EXTRA_IMPLIES: Partial<Record<string, Action[]>> = { 'nda.make': ['nda.read'], 'quote.followup': ['quote.read'] };
+const EXTRA_IMPLIES: Partial<Record<string, Action[]>> = { 'nda.make': ['nda.read'], 'quote.followup': ['quote.read', 'addon.handle'] };
 
 /** PRD access matrix, translated into action -> scope per role. */
 export const ROLE_GRANTS: Record<Role, Grants> = {
@@ -128,6 +140,8 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'credential.manage': 'OWN_CLIENTS',
     'credential.reveal': 'OWN_CLIENTS',
     'project.read': 'ALL',
+    // Add-on requests on their own clients' projects (PRD 4.7).
+    'addon.request': 'OWN_CLIENTS',
     'board.read': 'ALL',
     'project.manage': 'OWN_CLIENTS',
     // "Create and assign tasks: any team".
@@ -176,6 +190,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'credential.read': 'ASSIGNED',
     'credential.reveal': 'ASSIGNED',
     'project.read': 'OWN_TEAM',
+    'addon.request': 'OWN_TEAM',
     'board.read': 'OWN_TEAM',
     'task.read': 'OWN_TEAM',
     'task.create': 'OWN_TEAM',
@@ -213,6 +228,8 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     // The Pre-Sales team makes quotations for leads and clients (PRD 4.6).
     'quote.read': 'SALES_TEAM',
     'quote.create': 'SALES_TEAM',
+    // Their own incentives only (PRD 4.10).
+    'incentive.read': 'SALES_TEAM',
   },
   TEAM_MEMBER: {
     'user.read': 'ALL',
@@ -221,6 +238,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'credential.read': 'ASSIGNED',
     'credential.reveal': 'ASSIGNED',
     'project.read': 'ASSIGNED',
+    'addon.request': 'ASSIGNED',
     'board.read': 'ASSIGNED',
     'task.read': 'ASSIGNED',
     // Subtasks of their own tasks only (enforced in the task service).
@@ -249,6 +267,8 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     // The Pre-Sales team makes quotations for leads and clients (PRD 4.6).
     'quote.read': 'SALES_TEAM',
     'quote.create': 'SALES_TEAM',
+    // Their own incentives only (PRD 4.10).
+    'incentive.read': 'SALES_TEAM',
   },
   ACCOUNTS: {
     'user.read': 'ALL',
@@ -263,6 +283,9 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'billing.read': 'BILLING',
     'billing.update': 'BILLING',
     'renewal.read': 'BILLING',
+    'incentive.read': 'BILLING',
+    'incentive.pay': 'BILLING',
+    'accounts.manage': 'BILLING',
     'dashboard.accounts': 'BILLING',
     'worklog.write': 'ASSIGNED',
     // Their own leave and requests only (22 Dec 2026).

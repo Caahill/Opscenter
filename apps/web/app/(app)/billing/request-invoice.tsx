@@ -2,19 +2,27 @@
 // Ask Accounts for an invoice (PRD 4.4): Pre-Sales on any active client, a PM on their own. Accounts
 // makes it, the person who asked approves it, then Accounts sends it. Extra work on a project is billed
 // from the project page, where the PM lists the tasks.
-import { CURRENCIES, DEPARTMENT_LABELS, INVOICE_TYPE_LABELS, INVOICE_TYPES, type InvoiceType, type BillingOptionsView, type BillingRequestDetailView } from '@opshub/shared';
+import { CURRENCIES, DEPARTMENT_LABELS, INVOICE_TYPE_LABELS, INVOICE_TYPES, type InvoiceType, type BillingOptionsView, type BillingRequestDetailView, type ContractView } from '@opshub/shared';
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, FieldLabel, Input, NativeSelect, SearchSelect, Textarea } from '@opshub/ui';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { send, useAction } from '@/lib/client';
 
-export function RequestInvoice({ options }: { options: BillingOptionsView }) {
+export function RequestInvoice({ options, contract = null }: { options: BillingOptionsView; contract?: ContractView | null }) {
   const router = useRouter();
   const { run, error, busy } = useAction();
-  const [open, setOpen] = useState(false);
-  const [clientId, setClientId] = useState('');
-  const [projectId, setProjectId] = useState('');
-  const [form, setForm] = useState({ description: '', amount: '', currency: '', invoiceType: 'TAX' as InvoiceType });
+  const [open, setOpen] = useState(Boolean(contract));
+  const [clientId, setClientId] = useState(contract?.clientId ?? '');
+  const contractProjects = options.clients.find((c) => c.id === contract?.clientId)?.projects ?? [];
+  const [projectId, setProjectId] = useState(contractProjects.length === 1 ? contractProjects[0]!.id : '');
+  const [form, setForm] = useState({
+    description: contract ? `Contract ${contract.number}: ${contract.services.join(', ')}${contract.gstPercent ? `. Amount is before GST (${contract.gstPercent}%).` : ''}` : '',
+    amount: contract?.subtotal ?? '',
+    currency: contract?.currency ?? '',
+    invoiceType: 'TAX' as InvoiceType,
+  });
+  // Still for the contract it was opened from, unless another client is picked.
+  const forContract = contract && contract.clientId === clientId ? contract : null;
   // The service's total amount (Clients > Invoice details) fills the amount, when the viewer may see it.
   const pickService = (id: string, projects: BillingOptionsView['clients'][number]['projects'] = []) => {
     setProjectId(id);
@@ -34,6 +42,7 @@ export function RequestInvoice({ options }: { options: BillingOptionsView }) {
         ...(form.currency ? { currency: form.currency } : {}),
         invoiceType: form.invoiceType,
         taskIds: [],
+        ...(forContract ? { contractId: forContract.id } : {}),
       }),
     );
     if (r) {
@@ -67,6 +76,11 @@ export function RequestInvoice({ options }: { options: BillingOptionsView }) {
               placeholder="Choose a client"
               emptyText={options.clients.length ? 'No matches' : 'No clients with a project yet. A client shows here once it has a project.'}
             />
+            {forContract && !client ? (
+              <p className="text-[13px] text-warning" role="status">
+                {forContract.clientName} has no project yet. The client PM or Admin adds it on the client page, then you can ask for the invoice.
+              </p>
+            ) : null}
           </div>
           <div className="grid gap-1">
             <FieldLabel>Service</FieldLabel>
@@ -103,7 +117,7 @@ export function RequestInvoice({ options }: { options: BillingOptionsView }) {
           </div>
           <div className="grid grid-cols-[1fr_100px] gap-2">
             <div className="grid gap-1">
-              <FieldLabel>Amount</FieldLabel>
+              <FieldLabel>Amount before GST</FieldLabel>
               <Input aria-label="Amount" inputMode="decimal" placeholder="25000" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
             </div>
             <div className="grid gap-1">

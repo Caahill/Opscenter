@@ -120,6 +120,7 @@ export class ProjectsService {
     if (input.timelinePlan) {
       const ids = new Set((await this.prisma.stage.findMany({ where: { pipelineId: p.pipelineId }, select: { id: true } })).map((s) => s.id));
       if (input.timelinePlan.some((t) => !ids.has(t.stageId))) throw Errors.validation('timelinePlan: a stage is not in this project pipeline');
+      if (new Set(input.timelinePlan.map((t) => t.stageId)).size !== input.timelinePlan.length) throw Errors.validation('timelinePlan: a stage is listed twice');
     }
     if (input.reportDay != null && input.reportFrequency === undefined && p.reportFrequency && !validReportDay(p.reportFrequency, input.reportDay)) {
       throw Errors.validation('reportDay: pick a weekday (1-7) for weekly or a day of the month (1-31) for monthly');

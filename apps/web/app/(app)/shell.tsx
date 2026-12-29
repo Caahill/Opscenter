@@ -1,5 +1,5 @@
 'use client';
-import { ROLE_LABELS, type MeView, type NotificationView } from '@opshub/shared';
+import { DEPARTMENT_LABELS, ROLE_LABELS, type BoardCountView, type MeView, type NotificationView } from '@opshub/shared';
 import {
   Button,
   buttonVariants,
@@ -22,6 +22,7 @@ import { Icon, type IconName } from '@/components/icons';
 import { LiveRefresh, useRealtime } from '@/lib/realtime';
 import { Reminders } from '@/features/home/reminders';
 import { QuickSearch, type SearchPage } from '@/features/search/quick-search';
+import { BOARD_GROUPS, BOARD_SHORT } from '@/features/boards/board-groups';
 
 interface NavItem {
   href: string;
@@ -70,18 +71,26 @@ const GROUPS: NavGroup[] = [
       { href: '/design', label: 'Design Tracker', icon: 'log', needs: 'social.tracker' },
       { href: '/inbox', label: 'Inbox', icon: 'inbox', needs: 'inbox.read' },
       { href: '/billing', label: 'Billing', icon: 'billing', needs: 'billing.read' },
+      { href: '/accounts', label: 'Accounts', icon: 'billing', needs: 'accounts.manage' },
       { href: '/quotes', label: 'Quotations', icon: 'billing', needs: 'quote.read' },
+      { href: '/contracts', label: 'Contracts', icon: 'file', needs: 'quote.read' },
+      { href: '/incentives', label: 'Incentives', icon: 'billing', needs: 'incentive.read' },
       { href: '/ndas', label: 'NDAs', icon: 'file', needs: 'nda.read' },
       { href: '/search', label: 'Search', icon: 'search', needs: 'client.read' },
     ],
   },
 ];
+const NAV_KEY = 'opshub.nav.closed';
+
 const ADMIN: NavItem[] = [
   { href: '/admin/users', label: 'Users', icon: 'users', needs: 'user.manage' },
   { href: '/admin/teams', label: 'Teams', icon: 'teams', needs: 'team.manage' },
+  { href: '/admin/sales-levels', label: 'Sales levels', icon: 'teams', needs: 'user.manage' },
   { href: '/admin/pipelines', label: 'Pipelines', icon: 'pipelines', needs: 'pipeline.manage' },
   { href: '/admin/packages', label: 'Packages', icon: 'packages', needs: 'pipeline.manage' },
+  { href: '/admin/quote-templates', label: 'Quotation templates', icon: 'billing', needs: 'quote.prices' },
   { href: '/admin/quote-prices', label: 'Quotation prices', icon: 'billing', needs: 'quote.prices' },
+  { href: '/admin/incentive-rates', label: 'Incentive rates', icon: 'billing', needs: 'incentive.manage' },
   { href: '/admin/mailboxes', label: 'Mailboxes', icon: 'mail', needs: 'mailbox.manage' },
   { href: '/admin/import', label: 'Import', icon: 'upload', needs: 'data.import' },
   { href: '/admin/duplicates', label: 'Duplicate clients', icon: 'users', needs: 'client.merge' },
@@ -103,6 +112,7 @@ export function Shell({
   unread,
   chatUnread,
   logMissed = 0,
+  boards = null,
   children,
 }: {
   me: MeView;
@@ -112,12 +122,30 @@ export function Shell({
   chatUnread: number;
   /** Daily Log days not filled in yet, shown as a red count beside Daily Log. */
   logMissed?: number;
+  /** Open projects per board for the grouped Boards menu; null when the counts could not load. */
+  boards?: BoardCountView[] | null;
   children: ReactNode;
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [toast, setToast] = useState<NotificationView | null>(null);
+  // Collapsed menu sections ('boards' and each board group), kept per browser.
+  const [closed, setClosed] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(NAV_KEY) ?? '[]');
+      if (Array.isArray(saved)) setClosed(saved.filter((k): k is string => typeof k === 'string'));
+    } catch {
+      /* ignore a bad saved value */
+    }
+  }, []);
+  const toggle = (key: string) =>
+    setClosed((prev) => {
+      const next = prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key];
+      localStorage.setItem(NAV_KEY, JSON.stringify(next));
+      return next;
+    });
   // A new alert shows briefly in the corner; the counts refresh through LiveRefresh below.
   useRealtime('notification.new', (n) => setToast(n as NotificationView));
   useEffect(() => {
@@ -173,6 +201,70 @@ export function Shell({
   const searchPages: SearchPage[] = [...GROUPS.flatMap((g) => g.items.filter(allowed)), ...admin, ...you].map(({ href, label, icon }) => ({ href, label, icon }));
   const roleLine = `${me.roles.map((r) => ROLE_LABELS[r]).join(' + ')}${me.teamName ? ` · ${me.teamName}` : ''}`;
 
+  const counts = new Map((boards ?? []).map((b) => [b.department, b.open]));
+  const onBoards = pathname.startsWith('/boards');
+  const boardsOpen = !closed.includes('boards');
+  const rowClass = (active: boolean) =>
+    `flex min-h-8 w-full items-center gap-2 rounded-md px-3 text-left text-[14px] transition-colors ${
+      active ? 'bg-surface-alt font-semibold text-body' : 'text-muted hover:bg-surface hover:text-body'
+    }`;
+  const boardsMenu = (
+    <div key="/boards" className="flex flex-col gap-0.5">
+      <button
+        type="button"
+        onClick={() => toggle('boards')}
+        aria-expanded={boardsOpen}
+        className={`flex min-h-9 w-full items-center gap-2.5 rounded-md px-3 text-left text-[14.5px] transition-colors ${
+          onBoards && !boardsOpen ? 'bg-surface-alt font-semibold text-body' : 'text-muted hover:bg-surface hover:text-body'
+        }`}
+      >
+        <Icon name="boards" className={onBoards ? 'text-accent' : undefined} />
+        <span className="flex-1">Boards</span>
+        <Icon name="chevron" size={15} className={`transition-transform ${boardsOpen ? 'rotate-90' : ''}`} />
+      </button>
+      {boardsOpen
+        ? BOARD_GROUPS.map((g) => {
+            const key = `boards:${g.title}`;
+            const open = !closed.includes(key);
+            return (
+              <div key={g.title} className="ml-3 flex flex-col gap-0.5 border-l border-border pl-1.5">
+                <button type="button" onClick={() => toggle(key)} aria-expanded={open} className={rowClass(false)}>
+                  <Icon name="folder" size={16} />
+                  <span className="flex-1 truncate">{g.title}</span>
+                  <Icon name="chevron" size={14} className={`transition-transform ${open ? 'rotate-90' : ''}`} />
+                </button>
+                {open
+                  ? g.departments.map((d) => {
+                      const href = `/boards/${d}`;
+                      const active = pathname.startsWith(href);
+                      const n = counts.get(d);
+                      return (
+                        <Link
+                          key={d}
+                          href={href}
+                          onClick={() => setOpen(false)}
+                          aria-current={active ? 'page' : undefined}
+                          title={DEPARTMENT_LABELS[d]}
+                          className={`${rowClass(active)} pl-6`}
+                        >
+                          <Icon name="list" size={15} className={active ? 'text-accent' : undefined} />
+                          <span className="flex-1 truncate">{BOARD_SHORT[d] ?? DEPARTMENT_LABELS[d]}</span>
+                          {n ? (
+                            <span className="text-[12px] tabular-nums text-muted" aria-label={`${n} open ${n === 1 ? 'project' : 'projects'}`}>
+                              {n}
+                            </span>
+                          ) : null}
+                        </Link>
+                      );
+                    })
+                  : null}
+              </div>
+            );
+          })
+        : null}
+    </div>
+  );
+
   const heading = (title: string) => <p className="mt-5 mb-1 px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">{title}</p>;
 
   const nav = (
@@ -183,7 +275,7 @@ export function Shell({
         return (
           <div key={g.title ?? gi} className="flex flex-col gap-0.5">
             {g.title ? heading(g.title) : null}
-            {items.map(link)}
+            {items.map((i) => (i.href === '/boards' ? boardsMenu : link(i)))}
           </div>
         );
       })}

@@ -84,7 +84,7 @@ test('PRD 4.4: Accounts invoices and records payment, messages the PM, and never
   await page.getByRole('button', { name: '4. Mark as sent' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Mark as sent' }).click();
   await expect(page.getByTestId('invoice-status')).toContainText('Sent to the client on');
-  await page.getByRole('button', { name: 'Mark paid' }).click();
+  await page.getByRole('button', { name: 'Record payment' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByText('Paid', { exact: true }).first()).toBeVisible();
 

@@ -1,5 +1,5 @@
 // Rankings > Runs (PRD 6.4, like SERP Console's Ranking Runs): every finished run, newest first.
-import type { RankingRunView, RankingClientView, RankingSummaryView } from '@opshub/shared';
+import type { RankingRunView, RankingSummaryView } from '@opshub/shared';
 import { EmptyState, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
 import Link from 'next/link';
 import { NoAccess } from '@/components/no-access';
@@ -9,9 +9,9 @@ import { clientOptions, rankDay, ReportChip, teamLabel } from '@/features/rankin
 
 export default async function RankingRunsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const q = await searchParams;
-  const [list, tracked] = await Promise.all([apiIfAllowed<RankingSummaryView[]>('/rankings'), apiIfAllowed<RankingClientView[]>('/rankings/manage')]);
+  const list = await apiIfAllowed<RankingSummaryView[]>('/rankings');
   if (!list) return <NoAccess title="Rankings" />;
-  const clients = clientOptions([...(tracked ?? []), ...list]);
+  const clients = clientOptions(list);
   const client = clients.some((c) => c.id === q.client) ? q.client! : '';
   const runs = (await apiIfAllowed<RankingRunView[]>(`/rankings/runs${client ? `?clientId=${client}` : ''}`)) ?? [];
   const name = clients.find((c) => c.id === client)?.name;

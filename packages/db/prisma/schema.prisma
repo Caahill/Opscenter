@@ -161,6 +161,26 @@ enum QuoteStatus {
 }
 
 /// Admin's price list for quotations: a starting price and usual timeline per service and type.
+/// What each service's quotation says (PRD 4.6): plans, scope, client needs and terms. No prices here.
+/// The row with id "qt_common" holds the terms printed on every quotation.
+model QuoteTemplate {
+  id          String       @id @default(cuid())
+  name        String
+  /// ["Plan 1", "Plan 2"]
+  plans       Json         @default("[]")
+  /// [{ label, values }], one value per plan
+  rows        Json         @default("[]")
+  /// [{ title, items }]
+  sections    Json         @default("[]")
+  clientNeeds Json         @default("[]")
+  terms       Json         @default("[]")
+  active      Boolean      @default(true)
+  sortOrder   Int          @default(0)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  prices      QuotePrice[]
+}
+
 model QuotePrice {
   id          String    @id @default(cuid())
   group       String // "SEO", "Web development"
@@ -172,6 +192,10 @@ model QuotePrice {
   currency    String    @default("INR")
   /// [{ phase, weeks }]
   timeline    Json      @default("[]")
+  /// Where its quotation wording comes from; plan is one of the template's plans.
+  templateId  String?
+  template    QuoteTemplate? @relation(fields: [templateId], references: [id])
+  plan        String?
   active      Boolean   @default(true)
   sortOrder   Int       @default(0)
   createdAt   DateTime  @default(now())
@@ -207,9 +231,57 @@ model Quotation {
   /// Won, lost or cancelled.
   closedAt        DateTime?
   lostReason      String?
+  /// Common terms as they stood when it was sent; null on drafts and on quotations sent before templates.
+  terms           Json?
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
   items           QuotationItem[]
+  addOn           AddOnRequest?
+  contract        Contract?
+
+  @@index([clientId])
+  @@index([status])
+}
+
+/// Contracts (PRD 4.9): made from a won quotation, emailed as a PDF, signed PDF uploaded back.
+enum ContractStatus {
+  DRAFT
+  SENT
+  SIGNED
+  CANCELLED
+}
+
+model Contract {
+  id                 String           @id @default(cuid())
+  /// Printed as C-0001.
+  number             Int              @unique @default(autoincrement())
+  /// Scope and prices come from here; a won quotation cannot change.
+  quotationId        String           @unique
+  quotation          Quotation        @relation(fields: [quotationId], references: [id])
+  clientId           String
+  client             Client           @relation(fields: [clientId], references: [id])
+  contactId          String?
+  contact            Contact?         @relation(fields: [contactId], references: [id])
+  status             ContractStatus   @default(DRAFT)
+  startsOn           DateTime?        @db.Date
+  months             Int?
+  /// [{ title, items }]; null on a draft that follows Admin's contract terms, fixed when sent.
+  clauses            Json?
+  sentAt             DateTime?
+  sentById           String?
+  /// The exact PDF that was emailed.
+  sentFileKey        String?
+  communicationId    String?
+  signedOn           DateTime?        @db.Date
+  signedAt           DateTime?
+  signedFileKey      String?
+  signedUploadedById String?
+  cancelledAt        DateTime?
+  /// Masked before storage (maskBody).
+  cancelReason       String?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  billingRequests    BillingRequest[]
 
   @@index([clientId])
   @@index([status])
@@ -227,6 +299,8 @@ model QuotationItem {
   unit        QuoteUnit
   price       Decimal
   timeline    Json      @default("[]")
+  /// { plan, included, sections, clientNeeds, terms } copied from a template, then its own.
+  scope       Json?
 
   @@index([quotationId])
 }
@@ -263,6 +337,13 @@ enum StopReason {
   SCOPE_CANCELLED
 }
 
+/// Level in the Pre-Sales team (PRD 4.8); null means the default: team leader TEAM_LEAD, others EXECUTIVE.
+enum SalesLevel {
+  EXECUTIVE
+  TEAM_LEAD
+  MANAGEMENT
+}
+
 model User {
   id               String         @id @default(cuid())
   email            String         @unique // SySpree staff email, not client PII
@@ -280,6 +361,11 @@ model User {
   active           Boolean        @default(true)
   // Access Admin gave this person on top of their roles (EXTRA_ACCESS in packages/shared), e.g. content.tracker.
   extraAccess      String[]       @default([])
+  salesLevel       SalesLevel?
+  /// The sales Team Leader an executive reports to.
+  salesLeadId      String?
+  salesLead        User?          @relation("SalesLead", fields: [salesLeadId], references: [id])
+  salesReports     User[]         @relation("SalesLead")
   /// Social Media reminder: hour of the day (IST, null = off) and days before due.
   socialRemindHour Int?           @default(10)
   socialRemindDays Int            @default(1)
@@ -302,6 +388,10 @@ model User {
   contentAsked     ContentItem[]  @relation("ContentAskedBy")
   socialDesigning  SocialPost[]   @relation("SocialDesigner")
   socialReviewing  SocialPost[]   @relation("SocialReviewer")
+
+  incentives Incentive[]
+
+  @@index([salesLeadId])
 }
 
 // Server-side sessions: deactivation and the 12 h idle timeout take effect on the next request.
@@ -352,6 +442,7 @@ model Client {
   billingRequests     BillingRequest[]
   ndaRequests         NdaRequest[]
   quotations          Quotation[]
+  contracts           Contract[]
   rankingChecks       RankingCheck[]
   rankingSettings     RankingClientSetting[]
   rankingRuns         RankingRun[]
@@ -370,6 +461,7 @@ model Contact {
   client      Client       @relation(fields: [clientId], references: [id])
   ndaRequests NdaRequest[]
   quotations  Quotation[]
+  contracts   Contract[]
   role        String // DECISION_MAKER, MARKETING, BILLING, TECHNICAL
   label       String // safe display label, e.g. "Marketing contact"
   nameEnc     Bytes
@@ -488,6 +580,7 @@ model Project {
   planItems       PlanItem[]
   checklist       ChecklistItem[]
   attachments     Attachment[]
+  addOns          AddOnRequest[]
   cycles          ProjectCycle[]
   stageEnteredAt  DateTime         @default(now())
   createdAt       DateTime         @default(now())
@@ -686,15 +779,104 @@ model BillingRequest {
   sentAt              DateTime?
   communicationId     String?
   taskIds             String[]
+  /// The signed contract it was asked for from (PRD 4.9).
+  contractId          String?
+  contract            Contract?        @relation(fields: [contractId], references: [id])
   /// RENEWAL only: projectId and the end date being renewed, so a term is billed once.
   renewalKey          String?          @unique
   messages            BillingMessage[]
+  incentive           Incentive?
+  /// GST on top of amount; null until Accounts enters it (PRD 4.11).
+  gst                 Decimal?         @db.Decimal(14, 2)
+  /// Accounts' remark in the outstanding tracker.
+  accountsRemark      String?
+  payments            Payment[]
   createdAt           DateTime         @default(now())
   updatedAt           DateTime         @default(now()) @updatedAt
 
   @@index([status, createdAt])
   @@index([clientId])
   @@index([projectId])
+  @@index([contractId])
+}
+
+/// Money a client paid on an invoice request, and the TDS they kept back (PRD 4.11).
+model Payment {
+  id               String         @id @default(cuid())
+  billingRequestId String
+  billingRequest   BillingRequest @relation(fields: [billingRequestId], references: [id], onDelete: Cascade)
+  receivedOn       DateTime       @db.Date
+  amount           Decimal        @db.Decimal(14, 2)
+  tds              Decimal        @default(0) @db.Decimal(14, 2)
+  note             String?
+  recordedById     String?
+  createdAt        DateTime       @default(now())
+
+  @@index([billingRequestId])
+}
+
+/// SySpree's own spending, as in the expense sheet (PRD 4.11).
+model Expense {
+  id          String     @id @default(cuid())
+  paidOn      DateTime   @db.Date
+  category    String
+  particulars String
+  vendor      String?
+  amount      Decimal    @db.Decimal(14, 2)
+  currency    String     @default("INR")
+  /// How much of the amount is for Operations and for Sales.
+  operations  Decimal?   @db.Decimal(14, 2)
+  sales       Decimal?   @db.Decimal(14, 2)
+  remarks     String?
+  source      String?
+  inCash      Boolean    @default(false)
+  bankDebitId String?
+  bankDebit   BankDebit? @relation(fields: [bankDebitId], references: [id])
+  createdById String
+  createdAt   DateTime   @default(now())
+
+  @@index([paidOn])
+  @@index([bankDebitId])
+}
+
+/// Money that left the bank, typed in from the statement and matched to expenses.
+model BankDebit {
+  id          String    @id @default(cuid())
+  debitedOn   DateTime  @db.Date
+  description String
+  account     String?
+  amount      Decimal   @db.Decimal(14, 2)
+  currency    String    @default("INR")
+  /// A transfer between own accounts, for example: nothing to match.
+  notExpense  Boolean   @default(false)
+  expenses    Expense[]
+  createdById String
+  createdAt   DateTime  @default(now())
+
+  @@index([debitedOn])
+}
+
+/// Sales incentive % per service, set by Admin (PRD 4.10). No row: no % set.
+model IncentiveRate {
+  department Department @id
+  percent    Decimal    @db.Decimal(5, 2)
+  updatedAt  DateTime   @updatedAt
+}
+
+/// The sales person's share of one invoice request; earned when the request is PAID.
+model Incentive {
+  id               String         @id @default(cuid())
+  billingRequestId String         @unique
+  billingRequest   BillingRequest @relation(fields: [billingRequestId], references: [id], onDelete: Cascade)
+  userId           String
+  user             User           @relation(fields: [userId], references: [id])
+  /// Copied from the rate when the invoice was asked for; null until Admin sets one.
+  percent          Decimal?       @db.Decimal(5, 2)
+  paidOutAt        DateTime?
+  paidOutById      String?
+  createdAt        DateTime       @default(now())
+
+  @@index([userId])
 }
 
 // PM and Accounts talk about one request (PRD 4.4). Bodies are scrubbed with maskBody on write.
@@ -1682,4 +1864,36 @@ model ResumeIntake {
   duplicates Int            @default(0)
 
   @@unique([date, sourceId, openingId])
+}
+
+/// Add-on requests (PRD 4.7, 28 Dec 2026): someone on a project asks for more than the package gives
+/// (e.g. 2 extra blogs to push rankings); the people who get quotation reminders turn it into a quotation.
+enum AddOnStatus {
+  OPEN
+  QUOTED
+  WON
+  DECLINED
+}
+
+model AddOnRequest {
+  id            String      @id @default(cuid())
+  projectId     String
+  project       Project     @relation(fields: [projectId], references: [id])
+  /// What is needed, e.g. "Blogs".
+  item          String
+  quantity      Int
+  /// Masked before storage (maskBody).
+  reason        String
+  status        AddOnStatus @default(OPEN)
+  requestedById String
+  quotationId   String?     @unique
+  quotation     Quotation?  @relation(fields: [quotationId], references: [id])
+  /// Why it was marked not needed, or why the client said no. Masked.
+  closeNote     String?
+  closedById    String?
+  closedAt      DateTime?
+  createdAt     DateTime    @default(now())
+
+  @@index([projectId])
+  @@index([status])
 }

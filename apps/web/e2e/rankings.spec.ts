@@ -72,6 +72,21 @@ test('PM writes the ranking report email and sends it with the keyword table', a
   await expect(page.getByRole('table', { name: 'Reports' }).getByRole('link', { name: 'View' })).toBeVisible();
 });
 
+test('the client picker lists only clients with a ranking run and can be searched', async ({ page }) => {
+  await signIn(page, 'admin@dev.local');
+  await page.goto('/rankings/clients');
+  const ranked = new Set(await page.getByRole('table', { name: 'Rankings' }).getByRole('row').filter({ has: page.locator('a[href*="?team="]') }).locator('td:first-child').allInnerTexts());
+  await page.goto('/rankings');
+  const picker = page.getByRole('combobox', { name: 'Client' });
+  await picker.click();
+  const names = (await page.getByRole('option').allInnerTexts()).filter((n) => n !== 'All clients');
+  expect(new Set(names)).toEqual(ranked);
+  await picker.fill('demo');
+  await page.getByRole('option', { name: 'Demo Co' }).click();
+  await expect(page).toHaveURL(/client=/);
+  await expect(picker).toHaveValue('Demo Co');
+});
+
 test('SEO member books a run slot and removes it', async ({ page }) => {
   await signIn(page, 'member.seo@dev.local');
   await page.goto('/rankings/slots');
@@ -110,7 +125,8 @@ const KEYWORD_XLSX = 'UEsDBBQAAAAIABlskF1bma6u5gAAAAsCAAATAAAAW0NvbnRlbnRfVHlwZX
 test('SEO member uploads a keyword file for a new run and takes it out of line', async ({ page }) => {
   await signIn(page, 'member.seo@dev.local');
   await page.goto('/rankings/new');
-  await page.getByRole('combobox', { name: 'Client' }).selectOption({ label: 'Demo Co' });
+  await page.getByRole('combobox', { name: 'Client' }).fill('demo');
+  await page.getByRole('option', { name: 'Demo Co' }).click();
   await page.getByLabel('Keyword Excel').setInputFiles({ name: 'Demo Co keywords.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(KEYWORD_XLSX, 'base64') });
   await page.getByRole('button', { name: 'Upload and start run' }).click();
   const status = page.getByRole('status');

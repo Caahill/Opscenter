@@ -19,7 +19,7 @@ import { AutoFilterForm } from '@/features/filters/auto-filter-form';
 import { BoardColumns } from './board-columns';
 import { BoardCalendar } from './board-calendar';
 import { BoardList } from './board-list';
-import { ScrollRow } from './scroll-row';
+import { BOARD_GROUPS, groupOf } from '@/features/boards/board-groups';
 
 type Params = { department: string };
 type Search = Record<string, string | undefined>;
@@ -38,6 +38,7 @@ export default async function BoardPage({ params, searchParams }: { params: Prom
   const { department } = await params;
   if (!(DEPARTMENTS as readonly string[]).includes(department)) notFound();
   const dept = department as Department;
+  const group = groupOf(dept);
   const me = await getMe();
   if (!me.permissions.includes('board.read')) return <NoAccess title="Boards" />;
   const search = await searchParams;
@@ -86,13 +87,28 @@ export default async function BoardPage({ params, searchParams }: { params: Prom
       <PageHeader title={`${DEPARTMENT_LABELS[dept]} board`} description={`${projects.length} ${projects.length === 1 ? 'project' : 'projects'} · stages version ${board.pipelineVersion}`} actions={views} />
 
       <div className="mb-4">
-        <ScrollRow navLabel="Departments" className="gap-2 pb-1">
-          {DEPARTMENTS.map((d) => (
-            <Link key={d} href={`/boards/${d}?view=${view}`} aria-current={d === dept ? 'page' : undefined} className="shrink-0">
+        <nav aria-label="Teams" className="flex flex-wrap gap-1 border-b border-border">
+          {BOARD_GROUPS.map((g) => {
+            const on = g === group;
+            return (
+              <Link
+                key={g.title}
+                href={`/boards/${g.departments[0]}?view=${view}`}
+                aria-current={on ? 'true' : undefined}
+                className={`-mb-px border-b-2 px-3 py-2 text-[14px] ${on ? 'border-accent font-semibold text-body' : 'border-transparent text-muted hover:text-body'}`}
+              >
+                {g.title}
+              </Link>
+            );
+          })}
+        </nav>
+        <nav aria-label={`${group.title} boards`} className="mt-3 flex flex-wrap gap-2">
+          {group.departments.map((d) => (
+            <Link key={d} href={`/boards/${d}?view=${view}`} aria-current={d === dept ? 'page' : undefined}>
               <Chip tone={d === dept ? 'accent' : 'neutral'}>{DEPARTMENT_LABELS[d]}</Chip>
             </Link>
           ))}
-        </ScrollRow>
+        </nav>
       </div>
 
       <AutoFilterForm key={`${view}|${filterQs}`} className="mb-4 flex flex-wrap items-center gap-2 text-[13px]" action={`/boards/${dept}`} aria-label="Filter projects">

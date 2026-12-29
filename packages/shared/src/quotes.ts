@@ -40,6 +40,86 @@ export const TimelinePhase = z.object({ phase: text(80), weeks: z.number().int()
 export type TimelinePhase = z.infer<typeof TimelinePhase>;
 const Timeline = z.array(TimelinePhase).max(20);
 
+// ---- Templates (Admin): what each service's quotation says (29 Dec 2026) ----
+
+const line = text(400);
+const Lines = z.array(line).max(60);
+/** A titled list, e.g. "Reports" and its lines. */
+export const QuoteSection = z.object({ title: text(120), items: Lines });
+export type QuoteSection = z.infer<typeof QuoteSection>;
+
+/** The template row that holds the terms printed on every quotation; it has no scope of its own. */
+export const COMMON_TERMS_ID = 'qt_common';
+/** The template row that holds the standard contract terms, as sections (PRD 4.9). */
+export const CONTRACT_TERMS_ID = 'qt_contract';
+/** Template rows that are not a service, so no price or quotation line can use them. */
+export const isServiceTemplate = (id: string) => id !== COMMON_TERMS_ID && id !== CONTRACT_TERMS_ID;
+
+export const QuoteTemplateInput = z.object({
+  name: text(120),
+  /** Plan or package names, e.g. "Plan 1"; none when the service has one offer. */
+  plans: z.array(text(60)).max(6).default([]),
+  /** Compared across the plans: one value per plan ("Yes", "No", "30"); one value when there are no plans. */
+  rows: z.array(z.object({ label: text(200), values: z.array(z.string().trim().max(120)).max(6) })).max(80).default([]),
+  sections: z.array(QuoteSection).max(20).default([]),
+  /** What we need from the client. */
+  clientNeeds: Lines.default([]),
+  terms: Lines.default([]),
+  active: z.boolean().optional(),
+  sortOrder: z.number().int().min(0).max(10_000).optional(),
+});
+export type QuoteTemplateInput = z.infer<typeof QuoteTemplateInput>;
+export const UpdateQuoteTemplateInput = QuoteTemplateInput;
+export type UpdateQuoteTemplateInput = z.infer<typeof UpdateQuoteTemplateInput>;
+
+export interface QuoteTemplateView {
+  id: string;
+  name: string;
+  plans: string[];
+  rows: Array<{ label: string; values: string[] }>;
+  sections: QuoteSection[];
+  clientNeeds: string[];
+  terms: string[];
+  active: boolean;
+  sortOrder: number;
+}
+
+/** The wording on one quotation line: copied from a template, then its own, so template edits never change it. */
+export const QuoteScope = z.object({
+  plan: text(60).nullable().default(null),
+  included: z.array(z.object({ label: text(200), value: z.string().trim().max(120) })).max(80).default([]),
+  sections: z.array(QuoteSection).max(20).default([]),
+  clientNeeds: Lines.default([]),
+  terms: Lines.default([]),
+});
+export type QuoteScope = z.infer<typeof QuoteScope>;
+
+/** The template's wording for one plan: rows marked No are left out, Yes prints the label alone. */
+export function scopeFromTemplate(t: Pick<QuoteTemplateView, 'plans' | 'rows' | 'sections' | 'clientNeeds' | 'terms'>, plan: string | null): QuoteScope {
+  const col = plan === null ? 0 : Math.max(0, t.plans.indexOf(plan));
+  return {
+    plan: t.plans.length ? plan : null,
+    included: t.rows
+      .map((r) => ({ label: r.label, value: r.values[col] ?? '' }))
+      .filter((r) => r.value.toLowerCase() !== 'no')
+      .map((r) => (r.value.toLowerCase() === 'yes' ? { ...r, value: '' } : r)),
+    sections: t.sections,
+    clientNeeds: t.clientNeeds,
+    terms: t.terms,
+  };
+}
+
+/** Square-bracket gaps like "[number]" still to be filled in; a quotation with any cannot be sent. */
+export function quoteGaps(texts: string[]): string[] {
+  return [...new Set(texts.flatMap((t) => t.match(/\[[^\]\n]+\]/g) ?? []))];
+}
+export const scopeTexts = (s: QuoteScope): string[] => [
+  ...s.included.flatMap((r) => [r.label, r.value]),
+  ...s.sections.flatMap((x) => [x.title, ...x.items]),
+  ...s.clientNeeds,
+  ...s.terms,
+];
+
 // ---- Price list (Admin) ----
 
 export const QuotePriceInput = z.object({
@@ -52,6 +132,9 @@ export const QuotePriceInput = z.object({
   price: Money.nullable().optional(),
   currency: z.enum(CURRENCIES).default('INR'),
   timeline: Timeline.default([]),
+  /** The template (and plan) its quotation wording comes from. */
+  templateId: id.nullable().optional(),
+  plan: text(60).nullable().optional(),
   active: z.boolean().optional(),
   sortOrder: z.number().int().min(0).max(10_000).optional(),
 });
@@ -68,6 +151,8 @@ export interface QuotePriceView {
   price: string | null;
   currency: string;
   timeline: TimelinePhase[];
+  templateId: string | null;
+  plan: string | null;
   active: boolean;
   sortOrder: number;
 }
@@ -100,6 +185,7 @@ export const QuoteItemInput = z.object({
   unit: z.enum(QUOTE_UNITS),
   price: Money,
   timeline: Timeline.default([]),
+  scope: QuoteScope.nullable().optional(),
 });
 export type QuoteItemInput = z.infer<typeof QuoteItemInput>;
 
@@ -114,11 +200,13 @@ export const CreateQuoteInput = z.object({
   validUntil: day.optional(),
   /** GST at 18%; on by default for clients in India. */
   gst: z.boolean().optional(),
+  /** The add-on request this quotation answers (PRD 4.7); it must be open and for the same client. */
+  addOnRequestId: id.optional(),
 });
 export type CreateQuoteInput = z.infer<typeof CreateQuoteInput>;
 
 /** Drafts only; the whole list of items is replaced when given. */
-export const UpdateQuoteInput = CreateQuoteInput.omit({ clientId: true }).partial();
+export const UpdateQuoteInput = CreateQuoteInput.omit({ clientId: true, addOnRequestId: true }).partial();
 export type UpdateQuoteInput = z.infer<typeof UpdateQuoteInput>;
 
 export const QuoteLostInput = z.object({ reason: text(500) });
@@ -127,7 +215,8 @@ export type QuoteLostInput = z.infer<typeof QuoteLostInput>;
 export const ListQuotesQuery = z.object({ clientId: id.optional(), status: z.enum(QUOTE_STATUSES).optional() });
 export type ListQuotesQuery = z.infer<typeof ListQuotesQuery>;
 
-export type QuoteAction = 'EDIT' | 'SEND' | 'WON' | 'LOST' | 'CANCEL';
+/** CONTRACT: a won quotation with no contract yet (won before contracts existed). */
+export type QuoteAction = 'EDIT' | 'SEND' | 'WON' | 'LOST' | 'CANCEL' | 'CONTRACT';
 
 export interface QuoteItemView {
   id: string;
@@ -136,6 +225,7 @@ export interface QuoteItemView {
   unit: QuoteUnit;
   price: string;
   timeline: TimelinePhase[];
+  scope: QuoteScope | null;
 }
 
 export interface QuoteView {
@@ -166,6 +256,9 @@ export interface QuoteView {
   lastReminderAt: string | null;
   closedAt: string | null;
   lostReason: string | null;
+  /** The contract made from it once won (PRD 4.9). */
+  contractId: string | null;
+  contractNumber: string | null;
   createdAt: string;
   can: QuoteAction[];
 }

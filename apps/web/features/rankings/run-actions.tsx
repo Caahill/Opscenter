@@ -2,7 +2,7 @@
 // New run (PRD 6.4, like SERP Console's "New Ranking Run"): upload the keyword Excel for a client,
 // take a run out of line, and Start all for a run slot.
 import type { RankingDepartment, RankingRunCreatedView, RankingSlotStartView } from '@opshub/shared';
-import { Button, Card, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Field, NativeSelect, useConfirm } from '@opshub/ui';
+import { Button, Card, Checkbox, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Field, NativeSelect, SearchSelect, useConfirm } from '@opshub/ui';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { send, SendError, useAction } from '@/lib/client';
@@ -21,12 +21,22 @@ async function uploadRun(clientId: string, department: RankingDepartment, file: 
   return body as RankingRunCreatedView;
 }
 
-/** `startTeam` and `startClient` come from a "Start a run" link; ones the viewer does not have are ignored. */
-export function NewRunForm({ teams, startTeam, startClient }: { teams: Team[]; startTeam?: string; startClient?: string }) {
+/**
+ * `startTeam` and `startClient` come from a "Start a run" link; ones the viewer does not have are ignored.
+ * `withRuns` holds "DEPARTMENT:clientId" of clients with a ranking run: the picker lists only those until
+ * "Show clients with no run yet" is ticked (for a client's first run).
+ */
+export function NewRunForm({ teams, withRuns, startTeam, startClient }: { teams: Team[]; withRuns: string[]; startTeam?: string; startClient?: string }) {
   const first = teams.find((t) => t.department === startTeam) ?? teams[0]!;
   const [department, setDepartment] = useState<RankingDepartment>(first.department);
   const team = teams.find((t) => t.department === department) ?? teams[0]!;
   const [clientId, setClientId] = useState(first.clients.some((c) => c.id === startClient) ? startClient! : '');
+  const hasRun = (d: RankingDepartment, id: string) => withRuns.includes(`${d}:${id}`);
+  const [showNew, setShowNew] = useState(!!clientId && !hasRun(department, clientId));
+  const ranked = team.clients.filter((c) => hasRun(department, c.id));
+  // A team with no runs at all has nothing to narrow to.
+  const canNarrow = ranked.length > 0 && ranked.length < team.clients.length;
+  const choices = canNarrow && !showNew ? ranked : team.clients;
   const [file, setFile] = useState<File | null>(null);
   const [done, setDone] = useState<RankingRunCreatedView | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -71,15 +81,29 @@ export function NewRunForm({ teams, startTeam, startClient }: { teams: Team[]; s
           </Field>
         ) : null}
         <Field label="Client">
-          <NativeSelect aria-label="Client" value={clientId} onChange={(e) => setClientId(e.target.value)}>
-            <option value="">Pick a client</option>
-            {team.clients.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </NativeSelect>
+          <SearchSelect
+            aria-label="Client"
+            options={choices.map((c) => ({ value: c.id, label: c.name, hint: hasRun(department, c.id) ? undefined : 'No run yet' }))}
+            value={clientId}
+            onChange={setClientId}
+            placeholder="Pick a client"
+            emptyText="No client matches"
+            limit={500}
+          />
         </Field>
+        {canNarrow ? (
+          <label className="flex items-center gap-2 text-[13px]">
+            <Checkbox
+              checked={showNew}
+              onCheckedChange={(v) => {
+                setShowNew(v === true);
+                if (v !== true && clientId && !hasRun(department, clientId)) setClientId('');
+              }}
+              aria-label="Show clients with no run yet"
+            />
+            Show clients with no run yet
+          </label>
+        ) : null}
       </div>
       <label className="grid cursor-pointer place-items-center gap-1 rounded-md border border-dashed border-border px-4 py-6 text-center hover:bg-surface-2">
         <span className="text-[14px] font-medium">{file ? file.name : 'Choose the keyword Excel'}</span>

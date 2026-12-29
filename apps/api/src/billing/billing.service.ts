@@ -19,11 +19,13 @@ import {
   INVOICE_TYPE_LABELS,
   type UploadInvoiceInput,
 } from '@opshub/shared';
+import { payRest } from '../accounts/ledger';
 import { ActivityService } from '../common/activity.service';
 import { DirectoryService } from '../common/directory.service';
 import { AppError, Errors } from '../common/errors';
 import type { AuthedViewer } from '../common/request';
 import { CryptoService } from '../crypto/crypto.service';
+import { IncentivesService } from '../incentives/incentives.service';
 import { NotifyService } from '../notifications/notify.service';
 import { AckDto } from '../policy/dtos';
 import { PrismaService } from '../prisma/prisma.service';
@@ -58,6 +60,7 @@ export class BillingService {
     private readonly notify: NotifyService,
     private readonly crypto: CryptoService,
     private readonly storage: StorageService,
+    private readonly incentives: IncentivesService,
   ) {}
 
   private names(rows: BillingRow[], extra: string[] = []) {
@@ -106,14 +109,16 @@ export class BillingService {
 
   async detail(v: AuthedViewer, scopes: Scope[], id: string) {
     const r = await this.require(v, scopes, id);
-    const [tasks, messages, contact, client, project] = await Promise.all([
+    const [tasks, messages, contact, client, project, incentive, payments] = await Promise.all([
       this.prisma.task.findMany({ where: { id: { in: r.taskIds } }, orderBy: { createdAt: 'asc' } }),
       this.prisma.billingMessage.findMany({ where: { requestId: id }, orderBy: { createdAt: 'asc' }, take: 200 }),
       this.prisma.contact.findFirst({ where: { clientId: r.clientId, role: 'BILLING' }, orderBy: { id: 'asc' } }),
       this.prisma.client.findUniqueOrThrow({ where: { id: r.clientId } }),
       this.prisma.project.findUniqueOrThrow({ where: { id: r.projectId }, select: { packageDetails: true, duration: true, billingCycle: true } }),
+      this.incentives.forRequest(v, r.id),
+      this.prisma.payment.findMany({ where: { billingRequestId: id }, orderBy: [{ receivedOn: 'asc' }, { createdAt: 'asc' }] }),
     ]);
-    const names = await this.names([r], [...messages.map((m) => m.authorId), ...(client.salesOwnerId ? [client.salesOwnerId] : [])]);
+    const names = await this.names([r], [...messages.map((m) => m.authorId), ...payments.flatMap((p) => (p.recordedById ? [p.recordedById] : [])), ...(client.salesOwnerId ? [client.salesOwnerId] : [])]);
     const ctx = { clientPmId: r.client.pmId, requestedById: r.raisedById, entityId: r.id };
     const invoiceDetails = present(
       InvoiceDetailsDto,
@@ -138,8 +143,10 @@ export class BillingService {
       ...(approver && r.status === 'AWAITING_APPROVAL' ? ['APPROVE'] : []),
       ...(processor && r.status === 'APPROVED' ? ['SEND'] : []),
       ...(owner && r.status === 'REQUESTED' ? ['EDIT', 'CANCEL'] : []),
+      // Payments and GST (PRD 4.11).
+      ...(processor && r.status !== 'CANCELLED' ? ['LEDGER'] : []),
     ];
-    return presentBillingDetail(r, names, { tasks, messages, billingContact: contact ? presentContact(contact, client, this.crypto) : null, invoiceDetails, can });
+    return presentBillingDetail(r, names, { tasks, messages, billingContact: contact ? presentContact(contact, client, this.crypto) : null, invoiceDetails, incentive, payments, can });
   }
 
   /** Where the viewer may raise a request: their own clients (PM), every active client (Pre-Sales, Admin). */
@@ -190,6 +197,16 @@ export class BillingService {
     const project = await this.projectFor(v, scopes, input.projectId);
     if (input.taskIds.length && !scopes.includes('ALL') && !scopes.includes('OWN_CLIENTS')) throw Errors.forbidden("Only the client's PM lists tasks on a request");
     const client = await this.prisma.client.findUniqueOrThrow({ where: { id: project.clientId } });
+    let quotedById: string | null = null;
+    if (input.contractId) {
+      // Only a signed contract of this client, asked for by someone who sees its prices (PRD 4.9).
+      const contract = await this.prisma.contract.findFirst({
+        where: { id: input.contractId, clientId: client.id, status: 'SIGNED', ...(v.roles.includes('ADMIN') || client.pmId === v.userId ? {} : { quotation: { createdById: v.userId } }) },
+        select: { quotation: { select: { createdById: true } } },
+      });
+      if (!contract) throw Errors.validation('contractId: pick a signed contract of this client');
+      quotedById = contract.quotation.createdById;
+    }
     const taskIds = [...new Set(input.taskIds)];
     if (taskIds.length) {
       const tasks = await this.prisma.task.findMany({ where: { id: { in: taskIds }, projectId: project.id }, select: { id: true } });
@@ -209,8 +226,11 @@ export class BillingService {
           invoiceType: input.invoiceType,
           raisedById: v.userId,
           taskIds,
+          contractId: input.contractId ?? null,
         },
       });
+      // A sale earns its sales person an incentive (PRD 4.10); extra work and renewals do not, unless Admin adds one.
+      if (r.reason === 'NEW_PACKAGE') await this.incentives.credit(tx, { id: r.id, department: project.department, raisedById: v.userId }, client, quotedById);
       // Listing a task on a request is the PM confirming it as billable (PRD 4.1).
       if (taskIds.length) await tx.task.updateMany({ where: { id: { in: taskIds } }, data: { billable: true, billableConfirmed: true } });
       await this.activity.log({ kind: 'BILLING_REQUESTED', actorId: v.userId, projectId: project.id, to: { billingRequestId: r.id, reason: r.reason, tasks: taskIds.length } }, tx);
@@ -260,6 +280,8 @@ export class BillingService {
     }
 
     await this.prisma.$transaction(async (tx) => {
+      // Marked paid as a whole: what is left becomes one payment (PRD 4.11).
+      if (input.status === 'PAID' && r.status !== 'PAID' && !(await payRest(tx, id, day(input.paidAt), v.userId))) throw Errors.invalidState('This request changed a moment ago. Refresh and try again.');
       await tx.billingRequest.update({ where: { id }, data });
       if (input.status && input.status !== r.status) {
         await this.activity.log({ kind: 'BILLING_STATUS', actorId: v.userId, projectId: r.projectId, from: { status: r.status }, to: { status: input.status, billingRequestId: id } }, tx);
