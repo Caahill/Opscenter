@@ -2,6 +2,7 @@ import type { QuoteView } from '@opshub/shared';
 import { QUOTE_UNIT_LABELS } from '@opshub/shared';
 import { Card, Field, Label, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
+import { Fragment } from 'react';
 import { api } from '@/lib/api';
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
 import { QuoteActions, QuoteStatusChip } from '@/features/quotes/quote-parts';
@@ -51,6 +52,35 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
                     <p className="mt-1 text-[13px] text-muted">
                       {i.timeline.map((p) => `${p.phase} (${p.weeks} wk)`).join(' · ')}
                     </p>
+                  ) : null}
+                  {i.scope ? (
+                    <details className="mt-1 text-[13px]">
+                      <summary className="cursor-pointer text-muted">Scope and terms{i.scope.plan ? `: ${i.scope.plan}` : ''}</summary>
+                      <div className="mt-2 grid gap-3">
+                        {i.scope.included.length ? (
+                          <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
+                            {i.scope.included.map((r, n) => (
+                              <Fragment key={n}>
+                                <dt>{r.label}</dt>
+                                <dd className="text-right text-muted">{r.value || 'Included'}</dd>
+                              </Fragment>
+                            ))}
+                          </dl>
+                        ) : null}
+                        {[...i.scope.sections, { title: 'What we need from the client', items: i.scope.clientNeeds }, { title: 'Terms', items: i.scope.terms }]
+                          .filter((s) => s.items.length)
+                          .map((s, n) => (
+                            <div key={n}>
+                              <p className="font-semibold">{s.title}</p>
+                              <ul className="list-disc pl-5 text-muted">
+                                {s.items.map((x, k) => (
+                                  <li key={k}>{x}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          ))}
+                      </div>
+                    </details>
                   ) : null}
                 </li>
               ))}

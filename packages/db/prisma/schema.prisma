@@ -161,6 +161,26 @@ enum QuoteStatus {
 }
 
 /// Admin's price list for quotations: a starting price and usual timeline per service and type.
+/// What each service's quotation says (PRD 4.6): plans, scope, client needs and terms. No prices here.
+/// The row with id "qt_common" holds the terms printed on every quotation.
+model QuoteTemplate {
+  id          String       @id @default(cuid())
+  name        String
+  /// ["Plan 1", "Plan 2"]
+  plans       Json         @default("[]")
+  /// [{ label, values }], one value per plan
+  rows        Json         @default("[]")
+  /// [{ title, items }]
+  sections    Json         @default("[]")
+  clientNeeds Json         @default("[]")
+  terms       Json         @default("[]")
+  active      Boolean      @default(true)
+  sortOrder   Int          @default(0)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  prices      QuotePrice[]
+}
+
 model QuotePrice {
   id          String    @id @default(cuid())
   group       String // "SEO", "Web development"
@@ -172,6 +192,10 @@ model QuotePrice {
   currency    String    @default("INR")
   /// [{ phase, weeks }]
   timeline    Json      @default("[]")
+  /// Where its quotation wording comes from; plan is one of the template's plans.
+  templateId  String?
+  template    QuoteTemplate? @relation(fields: [templateId], references: [id])
+  plan        String?
   active      Boolean   @default(true)
   sortOrder   Int       @default(0)
   createdAt   DateTime  @default(now())
@@ -207,6 +231,8 @@ model Quotation {
   /// Won, lost or cancelled.
   closedAt        DateTime?
   lostReason      String?
+  /// Common terms as they stood when it was sent; null on drafts and on quotations sent before templates.
+  terms           Json?
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
   items           QuotationItem[]
@@ -228,6 +254,8 @@ model QuotationItem {
   unit        QuoteUnit
   price       Decimal
   timeline    Json      @default("[]")
+  /// { plan, included, sections, clientNeeds, terms } copied from a template, then its own.
+  scope       Json?
 
   @@index([quotationId])
 }

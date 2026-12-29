@@ -10,9 +10,12 @@ import {
   QUOTE_UNITS,
   QUOTE_UNIT_LABELS,
   previewTotals,
+  scopeFromTemplate,
   type QuoteClientOption,
   type QuotePriceView,
+  type QuoteScope,
   type QuoteStatus,
+  type QuoteTemplateView,
   type QuoteUnit,
   type QuoteView,
   type TimelinePhase,
@@ -23,6 +26,7 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState, type FormEvent } from 'react';
 import { send, useAction } from '@/lib/client';
 import { formatMoney } from '@/lib/format';
+import { ScopeEditor, TemplatePicker, scopeNeedsPlan } from './quote-templates';
 
 const TONE: Record<QuoteStatus, 'neutral' | 'accent' | 'success' | 'warning' | 'muted' | 'danger'> = {
   DRAFT: 'neutral',
@@ -80,6 +84,8 @@ interface Line {
   unit: QuoteUnit;
   price: string;
   timeline: TimelinePhase[];
+  templateId: string;
+  scope: QuoteScope | null;
 }
 
 let nextKey = 1;
@@ -150,6 +156,7 @@ function LeadForm({ pms, me, onAdded, onClose }: { pms: UserView[]; me: string; 
 export function QuoteForm({
   clients: initialClients,
   prices,
+  templates,
   pms,
   me,
   quote,
@@ -158,6 +165,7 @@ export function QuoteForm({
 }: {
   clients: QuoteClientOption[];
   prices: QuotePriceView[];
+  templates: QuoteTemplateView[];
   pms: UserView[];
   me: string;
   quote?: QuoteView;
@@ -178,9 +186,9 @@ export function QuoteForm({
   const [notes, setNotes] = useState(quote?.notes ?? '');
   const [lines, setLines] = useState<Line[]>(
     quote
-      ? quote.items.map((i) => ({ key: nextKey++, priceId: null, name: i.name, description: i.description ?? '', unit: i.unit, price: i.price ?? '', timeline: i.timeline }))
+      ? quote.items.map((i) => ({ key: nextKey++, priceId: null, name: i.name, description: i.description ?? '', unit: i.unit, price: i.price ?? '', timeline: i.timeline, templateId: '', scope: i.scope }))
       : addOn
-        ? [{ key: nextKey++, priceId: null, name: `${addOn.item} x ${addOn.quantity}`, description: '', unit: 'ONE_TIME' as QuoteUnit, price: '', timeline: [] }]
+        ? [{ key: nextKey++, priceId: null, name: `${addOn.item} x ${addOn.quantity}`, description: '', unit: 'ONE_TIME' as QuoteUnit, price: '', timeline: [], templateId: '', scope: null }]
         : [],
   );
   const client = clients.find((c) => c.id === clientId);
@@ -201,17 +209,20 @@ export function QuoteForm({
     return [...m.entries()];
   }, [prices]);
 
-  const addFromPrice = (p: QuotePriceView) =>
+  const addFromPrice = (p: QuotePriceView) => {
+    const t = templates.find((x) => x.id === p.templateId);
     setLines((ls) => [
       ...ls,
-      { key: nextKey++, priceId: p.id, name: p.name, description: p.description ?? '', unit: p.unit, price: p.price && p.currency === currency ? p.price : '', timeline: p.timeline },
+      { key: nextKey++, priceId: p.id, name: p.name, description: p.description ?? '', unit: p.unit, price: p.price && p.currency === currency ? p.price : '', timeline: p.timeline, templateId: t?.id ?? '', scope: t ? scopeFromTemplate(t, p.plan) : null },
     ]);
+  };
   const setLine = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const totals = previewTotals(
     lines.map((l) => (MONEY.test(l.price) ? l.price : '0')),
     gst,
   );
   const badPrice = lines.some((l) => !MONEY.test(l.price));
+  const noPlan = lines.some((l) => scopeNeedsPlan(templates, l.templateId, l.scope));
   const badPhase = lines.some((l) => l.timeline.some((p) => !p.phase.trim()));
 
   const submit = async (e: FormEvent) => {
@@ -222,7 +233,7 @@ export function QuoteForm({
       gst,
       notes: notes.trim() || null,
       ...(validUntil ? { validUntil } : {}),
-      items: lines.map((l) => ({ priceId: l.priceId, name: l.name, description: l.description.trim() || null, unit: l.unit, price: l.price, timeline: l.timeline })),
+      items: lines.map((l) => ({ priceId: l.priceId, name: l.name, description: l.description.trim() || null, unit: l.unit, price: l.price, timeline: l.timeline, scope: l.scope })),
     };
     const saved = await run(() => (quote ? send<QuoteView>('PATCH', `/quotes/${quote.id}`, body) : send<QuoteView>('POST', '/quotes', { ...body, clientId, ...(addOn ? { addOnRequestId: addOn.id } : {}) })));
     if (saved) router.push(`/quotes/${saved.id}`);
@@ -331,6 +342,7 @@ export function QuoteForm({
                 <TimelineEditor label={`Timeline for ${l.name || `service ${i + 1}`}`} value={l.timeline} onChange={(t) => setLine(l.key, { timeline: t })} />
               </div>
             </details>
+            <ScopeEditor label={`Template for ${l.name || `service ${i + 1}`}`} templates={templates} templateId={l.templateId} scope={l.scope} onChange={(templateId, scope) => setLine(l.key, { templateId, scope })} />
             <div>
               <Button type="button" variant="ghost" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
                 Remove service
@@ -350,7 +362,7 @@ export function QuoteForm({
             </div>
           ))}
           <div>
-            <Button type="button" variant="ghost" onClick={() => setLines((ls) => [...ls, { key: nextKey++, priceId: null, name: '', description: '', unit: 'ONE_TIME', price: '', timeline: [] }])}>
+            <Button type="button" variant="ghost" onClick={() => setLines((ls) => [...ls, { key: nextKey++, priceId: null, name: '', description: '', unit: 'ONE_TIME', price: '', timeline: [], templateId: '', scope: null }])}>
               + Something else
             </Button>
           </div>
@@ -378,11 +390,11 @@ export function QuoteForm({
       </Card>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" disabled={busy || !clientId || !lines.length || badPrice || badPhase || lines.some((l) => !l.name.trim())}>
+        <Button type="submit" disabled={busy || !clientId || !lines.length || badPrice || badPhase || noPlan || lines.some((l) => !l.name.trim())}>
           {quote ? 'Save changes' : 'Save draft'}
         </Button>
         <span className="text-[13px] text-muted">
-          {!lines.length ? 'Add at least one service.' : badPrice ? 'Every service needs a price, like 45000.' : badPhase ? 'Every timeline phase needs a name.' : 'You can check the PDF before sending.'}
+          {!lines.length ? 'Add at least one service.' : badPrice ? 'Every service needs a price, like 45000.' : badPhase ? 'Every timeline phase needs a name.' : noPlan ? 'Pick a plan for every service that has plans.' : 'You can check the PDF before sending.'}
         </span>
       </div>
       {error ? <p className="text-[14px] text-error">{error}</p> : null}
@@ -472,15 +484,15 @@ export function QuoteActions({ quote }: { quote: QuoteView }) {
 }
 
 /** Admin > Quotation prices: one row per service and type. */
-export function PriceList({ prices }: { prices: QuotePriceView[] }) {
+export function PriceList({ prices, templates }: { prices: QuotePriceView[]; templates: QuoteTemplateView[] }) {
   const [adding, setAdding] = useState(false);
   return (
     <div className="grid gap-3">
       {prices.map((p) => (
-        <PriceRow key={p.id} price={p} />
+        <PriceRow key={p.id} price={p} templates={templates} />
       ))}
       {adding ? (
-        <PriceRow onDone={() => setAdding(false)} />
+        <PriceRow templates={templates} onDone={() => setAdding(false)} />
       ) : (
         <div>
           <Button variant="tertiary" onClick={() => setAdding(true)}>
@@ -492,7 +504,7 @@ export function PriceList({ prices }: { prices: QuotePriceView[] }) {
   );
 }
 
-function PriceRow({ price, onDone }: { price?: QuotePriceView; onDone?: () => void }) {
+function PriceRow({ price, templates, onDone }: { price?: QuotePriceView; templates: QuoteTemplateView[]; onDone?: () => void }) {
   const { run, busy, error } = useAction();
   const [open, setOpen] = useState(!price);
   const [f, setF] = useState({
@@ -503,6 +515,8 @@ function PriceRow({ price, onDone }: { price?: QuotePriceView; onDone?: () => vo
     price: price?.price ?? '',
     currency: price?.currency ?? 'INR',
     timeline: price?.timeline ?? [],
+    templateId: price?.templateId ?? '',
+    plan: price?.plan ?? '',
     active: price?.active ?? true,
   });
   const bad = (f.price !== '' && !MONEY.test(f.price)) || !f.name.trim() || !f.group.trim() || f.timeline.some((t) => !t.phase.trim());
@@ -515,6 +529,7 @@ function PriceRow({ price, onDone }: { price?: QuotePriceView; onDone?: () => vo
             <p className="text-[13px] text-muted">
               {price.group} · {QUOTE_UNIT_LABELS[price.unit]} · {price.price ? `from ${formatMoney(price.price, price.currency)}` : 'no price yet'}
               {price.timeline.length ? ` · ${weeksOf(price.timeline)} weeks` : ''}
+              {price.templateId ? ` · template: ${templates.find((t) => t.id === price.templateId)?.name ?? ''}${price.plan ? `, ${price.plan}` : ''}` : ' · no template'}
               {price.active ? '' : ' · hidden'}
             </p>
           ) : null}
@@ -547,6 +562,7 @@ function PriceRow({ price, onDone }: { price?: QuotePriceView; onDone?: () => vo
             </div>
           </div>
           <Textarea className="min-h-14" aria-label="What is included" placeholder="What is included (copied onto quotations)" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
+          <TemplatePicker templates={templates} templateId={f.templateId} plan={f.plan} onChange={(templateId, plan) => setF({ ...f, templateId, plan })} />
           <p className="text-[13px] text-muted">Usual timeline</p>
           <TimelineEditor label="Usual timeline" value={f.timeline} onChange={(t) => setF({ ...f, timeline: t })} />
           <label className="flex items-center gap-2 text-[14px]">
@@ -556,7 +572,7 @@ function PriceRow({ price, onDone }: { price?: QuotePriceView; onDone?: () => vo
             <Button
               disabled={busy || bad}
               onClick={async () => {
-                const body = { ...f, price: f.price || null, description: f.description.trim() || null };
+                const body = { ...f, price: f.price || null, templateId: f.templateId || null, plan: f.plan || null, description: f.description.trim() || null };
                 const ok = await run(() => (price ? send('PATCH', `/quote-prices/${price.id}`, body) : send('POST', '/quote-prices', body)));
                 if (ok) {
                   setOpen(!price ? true : false);

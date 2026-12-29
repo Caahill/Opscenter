@@ -84,6 +84,7 @@ const ADMIN: NavItem[] = [
   { href: '/admin/teams', label: 'Teams', icon: 'teams', needs: 'team.manage' },
   { href: '/admin/pipelines', label: 'Pipelines', icon: 'pipelines', needs: 'pipeline.manage' },
   { href: '/admin/packages', label: 'Packages', icon: 'packages', needs: 'pipeline.manage' },
+  { href: '/admin/quote-templates', label: 'Quotation templates', icon: 'billing', needs: 'quote.prices' },
   { href: '/admin/quote-prices', label: 'Quotation prices', icon: 'billing', needs: 'quote.prices' },
   { href: '/admin/mailboxes', label: 'Mailboxes', icon: 'mail', needs: 'mailbox.manage' },
   { href: '/admin/import', label: 'Import', icon: 'upload', needs: 'data.import' },

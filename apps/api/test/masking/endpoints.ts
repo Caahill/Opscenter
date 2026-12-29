@@ -245,6 +245,7 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
   { route: '/api/v1/ndas' },
   { route: '/api/v1/ndas/:id', url: async (c) => `/api/v1/ndas/${await demoNda(c)}` },
   { route: '/api/v1/quote-prices' },
+  { route: '/api/v1/quote-templates' },
   { route: '/api/v1/quote-clients' },
   { route: '/api/v1/quotes', url: async (c) => (await demoQuote(c), '/api/v1/quotes') },
   // Add-on requests (PRD 4.7).

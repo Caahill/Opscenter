@@ -6,15 +6,19 @@ import {
   ListQuotesQuery,
   QuoteLostInput,
   QuotePriceInput,
+  QuoteTemplateInput,
   UpdateQuoteInput,
   UpdateQuotePriceInput,
+  UpdateQuoteTemplateInput,
   type CreateLeadInput as CreateLead,
   type CreateQuoteInput as CreateQuote,
   type ListQuotesQuery as ListQuotes,
   type QuoteLostInput as QuoteLost,
   type QuotePriceInput as QuotePrice,
+  type QuoteTemplateInput as QuoteTemplate,
   type UpdateQuoteInput as UpdateQuote,
   type UpdateQuotePriceInput as UpdateQuotePrice,
+  type UpdateQuoteTemplateInput as UpdateQuoteTemplate,
 } from '@opshub/shared';
 import type { Response } from 'express';
 import { CurrentViewer, GrantedScopes, Requires } from '../auth/access.decorators';
@@ -45,6 +49,26 @@ export class QuotesController {
   @Requires('quote.prices')
   updatePrice(@Param('id') id: string, @Body(new ZodPipe(UpdateQuotePriceInput)) body: UpdateQuotePrice) {
     return this.quotes.updatePrice(id, body);
+  }
+
+  // ---- Templates per service: quotation makers read them, Admin edits them ----
+
+  @Get('quote-templates')
+  @Requires('quote.read')
+  templates(@CurrentViewer() v: AuthedViewer) {
+    return this.quotes.templates(v);
+  }
+
+  @Post('quote-templates')
+  @Requires('quote.prices')
+  createTemplate(@Body(new ZodPipe(QuoteTemplateInput)) body: QuoteTemplate) {
+    return this.quotes.createTemplate(body);
+  }
+
+  @Patch('quote-templates/:id')
+  @Requires('quote.prices')
+  updateTemplate(@Param('id') id: string, @Body(new ZodPipe(UpdateQuoteTemplateInput)) body: UpdateQuoteTemplate) {
+    return this.quotes.updateTemplate(id, body);
   }
 
   // ---- Clients and leads to quote for ----

@@ -6,16 +6,21 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@opshub/db';
 import { maskBody, scopesFor, type Scope } from '@opshub/policy';
 import {
+  COMMON_TERMS_ID,
   QUOTE_GST_PERCENT,
   QUOTE_VALID_DAYS,
   quoteEmail,
+  quoteGaps,
   quoteNumber,
+  scopeTexts,
   type CreateLeadInput,
   type CreateQuoteInput,
   type ListQuotesQuery,
   type QuoteAction,
   type QuoteItemInput,
   type QuotePriceInput,
+  type QuoteScope,
+  type QuoteTemplateInput,
   type UpdateQuoteInput,
   type UpdateQuotePriceInput,
 } from '@opshub/shared';
@@ -28,7 +33,7 @@ import { CryptoService } from '../crypto/crypto.service';
 import { SendService } from '../inbox/send.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { buildQuotePdf } from './quote-pdf';
-import { QUOTE_INCLUDE, presentQuote, presentQuoteClient, presentQuotePrice, timelineOf, type QuoteRow } from './quotes.dto';
+import { QUOTE_INCLUDE, presentQuote, presentQuoteClient, presentQuotePrice, presentQuoteTemplate, linesOf, scopeOf, timelineOf, type QuoteRow } from './quotes.dto';
 
 const OPEN_FOR_CLIENT = ['SENT', 'REPLIED'] as const;
 
@@ -43,6 +48,18 @@ export function quoteTotals(items: Array<Pick<QuoteItemInput, 'price'>>, gstPerc
   const subtotal = items.reduce((s, i) => s.plus(i.price), new Prisma.Decimal(0)).toDecimalPlaces(2);
   const tax = gstPercent ? subtotal.times(gstPercent).dividedBy(100).toDecimalPlaces(2) : new Prisma.Decimal(0);
   return { subtotal, tax, total: subtotal.plus(tax) };
+}
+
+/** Scope wording as stored: free text goes through maskBody, like notes. */
+function maskScope(s: QuoteScope): QuoteScope {
+  const all = (xs: string[]) => xs.map(maskBody);
+  return {
+    plan: s.plan,
+    included: s.included.map((r) => ({ label: maskBody(r.label), value: maskBody(r.value) })),
+    sections: s.sections.map((x) => ({ title: maskBody(x.title), items: all(x.items) })),
+    clientNeeds: all(s.clientNeeds),
+    terms: all(s.terms),
+  };
 }
 
 @Injectable()
@@ -64,7 +81,19 @@ export class QuotesService {
     return rows.map(presentQuotePrice);
   }
 
+  /** A price row may point at a template and one of its plans. */
+  private async checkTemplate(templateId: string | null | undefined, plan: string | null | undefined) {
+    if (!templateId) {
+      if (plan) throw Errors.validation('plan: pick a template first');
+      return;
+    }
+    const t = templateId === COMMON_TERMS_ID ? null : await this.prisma.quoteTemplate.findUnique({ where: { id: templateId }, select: { plans: true } });
+    if (!t) throw Errors.validation('templateId: pick a template from the list');
+    if (plan && !linesOf(t.plans).includes(plan)) throw Errors.validation('plan: pick one of the plans in this template');
+  }
+
   async createPrice(input: QuotePriceInput) {
+    await this.checkTemplate(input.templateId, input.plan);
     const last = await this.prisma.quotePrice.aggregate({ _max: { sortOrder: true } });
     const row = await this.prisma.quotePrice.create({
       data: {
@@ -75,6 +104,8 @@ export class QuotesService {
         price: input.price ?? null,
         currency: input.currency,
         timeline: input.timeline,
+        templateId: input.templateId ?? null,
+        plan: input.plan ?? null,
         active: input.active ?? true,
         sortOrder: input.sortOrder ?? (last._max.sortOrder ?? 0) + 10,
       },
@@ -83,8 +114,11 @@ export class QuotesService {
   }
 
   async updatePrice(id: string, input: UpdateQuotePriceInput) {
-    const found = await this.prisma.quotePrice.findUnique({ where: { id }, select: { id: true } });
+    const found = await this.prisma.quotePrice.findUnique({ where: { id }, select: { templateId: true, plan: true } });
     if (!found) throw Errors.notFound('Price');
+    if (input.templateId !== undefined || input.plan !== undefined) {
+      await this.checkTemplate(input.templateId === undefined ? found.templateId : input.templateId, input.plan === undefined ? found.plan : input.plan);
+    }
     const row = await this.prisma.quotePrice.update({
       where: { id },
       data: {
@@ -95,11 +129,52 @@ export class QuotesService {
         price: input.price,
         currency: input.currency,
         timeline: input.timeline,
+        templateId: input.templateId,
+        plan: input.plan,
         active: input.active,
         sortOrder: input.sortOrder,
       },
     });
     return presentQuotePrice(row);
+  }
+
+  // ---- Templates per service ----
+
+  async templates(v: AuthedViewer) {
+    const admin = scopesFor(v.roles, 'quote.prices', undefined, v.extraAccess).length > 0;
+    const rows = await this.prisma.quoteTemplate.findMany({ where: admin ? {} : { active: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] });
+    return rows.map(presentQuoteTemplate);
+  }
+
+  /** Every row needs one value per plan (one value when there are no plans). */
+  private checkRows(input: QuoteTemplateInput) {
+    const want = Math.max(1, input.plans.length);
+    const bad = input.rows.find((r) => r.values.length !== want);
+    if (bad) throw Errors.validation(`rows: "${bad.label}" needs ${want} value${want === 1 ? '' : 's'}`);
+    if (new Set(input.plans).size !== input.plans.length) throw Errors.validation('plans: each plan needs its own name');
+  }
+
+  async createTemplate(input: QuoteTemplateInput) {
+    this.checkRows(input);
+    const last = await this.prisma.quoteTemplate.aggregate({ _max: { sortOrder: true } });
+    const row = await this.prisma.quoteTemplate.create({ data: { ...input, active: input.active ?? true, sortOrder: input.sortOrder ?? (last._max.sortOrder ?? 0) + 10 } });
+    return presentQuoteTemplate(row);
+  }
+
+  async updateTemplate(id: string, input: QuoteTemplateInput) {
+    const found = await this.prisma.quoteTemplate.findUnique({ where: { id }, select: { id: true } });
+    if (!found) throw Errors.notFound('Template');
+    this.checkRows(input);
+    // A plan still used by the price list cannot disappear under it.
+    const used = await this.prisma.quotePrice.findFirst({ where: { templateId: id, plan: { not: null, notIn: input.plans } }, select: { name: true, plan: true } });
+    if (used) throw Errors.validation(`plans: "${used.plan}" is used by "${used.name}" in the price list. Change it there first.`);
+    return presentQuoteTemplate(await this.prisma.quoteTemplate.update({ where: { id }, data: input }));
+  }
+
+  /** The terms printed on every quotation, as Admin has them now. */
+  private async commonTerms(): Promise<string[]> {
+    const t = await this.prisma.quoteTemplate.findUnique({ where: { id: COMMON_TERMS_ID }, select: { terms: true } });
+    return linesOf(t?.terms);
   }
 
   // ---- Leads ----
@@ -200,6 +275,7 @@ export class QuotesService {
       unit: i.unit,
       price: i.price,
       timeline: i.timeline,
+      scope: i.scope ? maskScope(i.scope) : Prisma.DbNull,
     }));
   }
 
@@ -284,12 +360,14 @@ export class QuotesService {
       website: r.client.website,
       contactName: await this.contactName(r.contactId),
       currency: r.currency,
-      items: r.items.map((i) => ({ name: i.name, description: i.description, unit: i.unit, price: i.price.toFixed(2), timeline: timelineOf(i.timeline) })),
+      items: r.items.map((i) => ({ name: i.name, description: i.description, unit: i.unit, price: i.price.toFixed(2), timeline: timelineOf(i.timeline), scope: scopeOf(i.scope) })),
       gstPercent: r.gstPercent?.toString() ?? null,
       subtotal: r.subtotal.toFixed(2),
       tax: r.tax.toFixed(2),
       total: r.total.toFixed(2),
       notes: r.notes,
+      // A draft follows Admin's common terms; once sent it keeps the ones it was sent with.
+      commonTerms: r.status === 'DRAFT' ? await this.commonTerms() : r.terms === null ? null : linesOf(r.terms),
       preparedBy,
     });
     const fileName = `Quotation ${quoteNumber(r.number)} - ${r.client.companyName.replace(/[^\w .-]+/g, '_').slice(0, 80)}.pdf`;
@@ -308,12 +386,15 @@ export class QuotesService {
     const r = await this.requireEditable(v, scopes, id, 'SEND');
     if (!r.contactId) throw Errors.validation('contactId: pick who the quotation goes to first');
     await this.checkContact(r.clientId, r.contactId);
+    const terms = await this.commonTerms();
+    const gaps = quoteGaps([...r.items.flatMap((i) => scopeTexts(scopeOf(i.scope) ?? { plan: null, included: [], sections: [], clientNeeds: [], terms: [] })), ...terms]);
+    if (gaps.length) throw Errors.validation(`Fill in ${gaps.slice(0, 5).join(', ')} before sending`);
     // Claim it first so two clicks never send twice.
     const sentAt = new Date();
-    const claimed = await this.prisma.quotation.updateMany({ where: { id, status: 'DRAFT' }, data: { status: 'SENT', sentAt, sentById: v.userId } });
+    const claimed = await this.prisma.quotation.updateMany({ where: { id, status: 'DRAFT' }, data: { status: 'SENT', sentAt, sentById: v.userId, terms } });
     if (!claimed.count) throw Errors.invalidState('This quotation was already sent');
     try {
-      const pdf = await this.pdfFor({ ...r, sentAt, sentById: v.userId });
+      const pdf = await this.pdfFor({ ...r, status: 'SENT', sentAt, sentById: v.userId, terms });
       const mail = quoteEmail({ number: quoteNumber(r.number), contactName: await this.contactName(r.contactId), companyName: r.client.companyName });
       const commId = await this.sender.deliver(
         v,
@@ -324,7 +405,7 @@ export class QuotesService {
       );
       await this.prisma.quotation.update({ where: { id }, data: { communicationId: commId } });
     } catch (err) {
-      await this.prisma.quotation.update({ where: { id }, data: { status: 'DRAFT', sentAt: null, sentById: null } });
+      await this.prisma.quotation.update({ where: { id }, data: { status: 'DRAFT', sentAt: null, sentById: null, terms: Prisma.DbNull } });
       throw err;
     }
     return this.detail(v, scopes, id);

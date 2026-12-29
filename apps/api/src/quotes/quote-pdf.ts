@@ -1,7 +1,7 @@
 // Quotation PDF (PRD 4.6). Built with pdf-lib from the stored row each time it is needed, so the PDF
 // always matches the quotation. Standard PDF fonts only print Latin text, so amounts read "INR 45,000.00".
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
-import type { QuoteUnit, TimelinePhase } from '@opshub/shared';
+import type { QuoteScope, QuoteUnit, TimelinePhase } from '@opshub/shared';
 
 export interface QuotePdfInput {
   number: string;
@@ -11,12 +11,14 @@ export interface QuotePdfInput {
   website: string | null;
   contactName: string | null;
   currency: string;
-  items: Array<{ name: string; description: string | null; unit: QuoteUnit; price: string; timeline: TimelinePhase[] }>;
+  items: Array<{ name: string; description: string | null; unit: QuoteUnit; price: string; timeline: TimelinePhase[]; scope?: QuoteScope | null }>;
   gstPercent: string | null;
   subtotal: string;
   tax: string;
   total: string;
   notes: string | null;
+  /** Terms on every quotation; null for ones sent before templates, which keep the old wording. */
+  commonTerms?: string[] | null;
   preparedBy: string | null;
 }
 
@@ -119,6 +121,27 @@ class Writer {
 
   rule(color = LINE) {
     this.page.drawLine({ start: { x: M, y: this.y }, end: { x: W - M, y: this.y }, thickness: 0.7, color });
+  }
+
+  /** A smaller title inside a section. */
+  subheading(t: string) {
+    this.room(34);
+    this.y -= 6;
+    this.text(t, M, 9.5, { font: this.bold });
+    this.y -= 14;
+  }
+
+  /** One "- line" per item, wrapped. */
+  bullets(items: string[]) {
+    for (const item of items) {
+      const lines = this.wrap(item, W - 2 * M - 14, 8.5);
+      this.room(lines.length * 12);
+      this.text('-', M + 2, 8.5, { color: MUTED });
+      for (const l of lines) {
+        this.text(l, M + 14, 8.5);
+        this.y -= 12;
+      }
+    }
   }
 
   heading(t: string) {
@@ -238,6 +261,35 @@ export async function buildQuotePdf(q: QuotePdfInput): Promise<Uint8Array> {
     }
   }
 
+  // Scope per service, from its template (PRD 4.6)
+  for (const it of q.items) {
+    const s = it.scope;
+    if (!s || !(s.included.length || s.sections.length || s.clientNeeds.length)) continue;
+    w.heading(`Scope: ${it.name}${s.plan && !it.name.includes(s.plan) ? ` (${s.plan})` : ''}`);
+    if (s.included.length) {
+      w.subheading('What is included');
+      for (const r of s.included) {
+        const label = w.wrap(r.label, 330, 8.5);
+        const value = w.wrap(r.value || 'Included', 140, 8.5);
+        const n = Math.max(label.length, value.length);
+        w.room(n * 12);
+        for (let i = 0; i < n; i++) {
+          if (label[i]) w.text(label[i]!, M + 2, 8.5);
+          if (value[i]) w.right(value[i]!, W - M, 8.5, { font: r.value ? bold : font, color: r.value ? INK : MUTED });
+          w.y -= 12;
+        }
+      }
+    }
+    for (const x of s.sections) {
+      w.subheading(x.title);
+      w.bullets(x.items);
+    }
+    if (s.clientNeeds.length) {
+      w.subheading('What we need from you');
+      w.bullets(s.clientNeeds);
+    }
+  }
+
   if (q.notes) {
     w.heading('Notes');
     for (const l of w.wrap(q.notes, W - 2 * M, 9)) {
@@ -251,8 +303,7 @@ export async function buildQuotePdf(q: QuotePdfInput): Promise<Uint8Array> {
   const terms = [
     `Prices are in ${q.currency}${q.gstPercent ? ` and GST at ${Number(q.gstPercent)}% is added as shown` : ''}.`,
     `This quotation is valid until ${pdfDate(q.validUntil)}.`,
-    'Timelines start once we have the content, access and approvals we need from you.',
-    'Work outside the scope above is quoted separately.',
+    ...(q.commonTerms ?? ['Timelines start once we have the content, access and approvals we need from you.', 'Work outside the scope above is quoted separately.']),
   ];
   for (const [i, t] of terms.entries()) {
     const lines = w.wrap(t, W - 2 * M - 16, 8.5);
@@ -262,6 +313,12 @@ export async function buildQuotePdf(q: QuotePdfInput): Promise<Uint8Array> {
       w.text(l, M + 16, 8.5, { color: MUTED });
       w.y -= 12;
     }
+  }
+
+  for (const it of q.items) {
+    if (!it.scope?.terms.length) continue;
+    w.subheading(`${it.name}: terms`);
+    w.bullets(it.scope.terms);
   }
 
   // Signature
