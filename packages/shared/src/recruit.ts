@@ -256,17 +256,26 @@ export const LogCallInput = z
   .refine((v) => !v.stage || !RECRUIT_NEEDS_REASON.includes(v.stage) || v.reason, { message: 'Give a reason', path: ['reason'] });
 export type LogCallInput = z.infer<typeof LogCallInput>;
 
-export const ScheduleInterviewInput = z.object({
-  round: z.enum(INTERVIEW_ROUNDS),
-  at: z.string().datetime({ offset: true }),
-  interviewer: name(),
-  mode: z.enum(INTERVIEW_MODES),
-});
+// Pods (PRD 9): an in-office interview can book a pod for its length; moving or cancelling the
+// interview moves or cancels the booking. podSpaceId null on update gives the pod back.
+const interviewMinutes = z.coerce.number().int().min(15).max(480).multipleOf(15);
+export const ScheduleInterviewInput = z
+  .object({
+    round: z.enum(INTERVIEW_ROUNDS),
+    at: z.string().datetime({ offset: true }),
+    interviewer: name(),
+    mode: z.enum(INTERVIEW_MODES),
+    durationMinutes: interviewMinutes.default(60),
+    podSpaceId: id.nullish(),
+  })
+  .refine((v) => !v.podSpaceId || v.mode === 'IN_OFFICE', { message: 'A pod is only for in-office interviews', path: ['podSpaceId'] });
 export type ScheduleInterviewInput = z.infer<typeof ScheduleInterviewInput>;
 export const UpdateInterviewInput = some({
   at: z.string().datetime({ offset: true }),
   interviewer: name(),
   mode: z.enum(INTERVIEW_MODES),
+  durationMinutes: interviewMinutes,
+  podSpaceId: id.nullable(),
   status: z.enum(INTERVIEW_STATUSES),
   feedback: longText,
   result: z.enum(INTERVIEW_RESULTS).nullable(),
@@ -416,6 +425,10 @@ export interface RecruitInterviewView {
   at: string;
   interviewer: string;
   mode: InterviewMode;
+  durationMinutes: number;
+  /** The pod booked for it (PRD 9), or null. */
+  podSpaceId: string | null;
+  podName: string | null;
   status: InterviewStatus;
   feedback: string | null;
   result: InterviewResult | null;

@@ -1619,12 +1619,15 @@ model RecruitInterview {
   interviewer     String
   mode            String // IN_OFFICE, VIDEO, PHONE
   status          InterviewStatus @default(SCHEDULED)
+  /// Length in minutes (PRD 9 Pods); 60 for interviews scheduled before pods.
+  durationMinutes Int             @default(60)
   feedback        String?
   result          String? // SHORTLISTED, REJECTED, ON_HOLD
   rejectionReason String?
   createdById     String
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
+  podBookings     PodBooking[]
 
   @@index([at])
   @@index([applicationId])
@@ -1716,4 +1719,45 @@ model AddOnRequest {
 
   @@index([projectId])
   @@index([status])
+}
+
+// ---- Pods (PRD 9, 29 Dec 2026): the office spaces used for interviews and meetings ----
+
+enum PodBookingKind {
+  INTERVIEW
+  MEETING
+}
+
+/// A bookable office space (Conference Room, Pod 1, Pod 2). Admin renames, adds or switches one off.
+model PodSpace {
+  id        String       @id @default(cuid())
+  name      String       @unique
+  active    Boolean      @default(true)
+  sortOrder Int          @default(0)
+  createdAt DateTime     @default(now())
+  bookings  PodBooking[]
+}
+
+/// One booking of one space. Two live bookings on one space never overlap: the migration adds the
+/// exclusion constraint "PodBooking_no_overlap" (Prisma cannot describe it, so never use db push).
+/// Cancelled bookings stay as history and do not block the time.
+model PodBooking {
+  id            String            @id @default(cuid())
+  spaceId       String
+  space         PodSpace          @relation(fields: [spaceId], references: [id])
+  startsAt      DateTime
+  endsAt        DateTime
+  kind          PodBookingKind
+  bookedById    String
+  /// Set when HR Recruitment booked it for an interview; moving or cancelling the interview moves or cancels it.
+  interviewId   String?
+  interview     RecruitInterview? @relation(fields: [interviewId], references: [id])
+  cancelledAt   DateTime?
+  cancelledById String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@index([startsAt])
+  @@index([spaceId, startsAt])
+  @@index([interviewId])
 }

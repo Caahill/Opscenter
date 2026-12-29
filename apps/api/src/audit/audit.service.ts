@@ -36,7 +36,10 @@ export type AuditAction =
   | 'WHATSAPP_IMPORT'
   | 'CANDIDATE_IMPORT'
   | 'TEAM_CHANGED'
-  | 'TEAM_DELETED';
+  | 'TEAM_DELETED'
+  | 'POD_SPACE_CHANGED'
+  | 'POD_BOOKING_CHANGED'
+  | 'POD_BOOKING_CANCELLED';
 
 type Tx = Pick<PrismaService, 'auditLog'>;
 

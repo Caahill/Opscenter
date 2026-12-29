@@ -14,6 +14,8 @@ import { AddOnsController } from './add-ons/add-ons.controller';
 import { AddOnsService } from './add-ons/add-ons.service';
 import { QuotesController } from './quotes/quotes.controller';
 import { QuotesService } from './quotes/quotes.service';
+import { PodsController } from './pods/pods.controller';
+import { PodsService } from './pods/pods.service';
 import { RecruitController } from './recruit/recruit.controller';
 import { RecruitMisService } from './recruit/recruit-mis.service';
 import { RecruitService } from './recruit/recruit.service';
@@ -127,6 +129,7 @@ export class AppModule {
         QuotesController,
         AddOnsController,
         RecruitController,
+        PodsController,
         ChatController,
         DashboardsController,
         WorkLogController,
@@ -195,6 +198,7 @@ export class AppModule {
         QuotesService,
         AddOnsService,
         RecruitService,
+        PodsService,
         RecruitMisService,
         RenewalsService,
         RouteCatalog,

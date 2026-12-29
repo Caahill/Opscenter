@@ -14,6 +14,7 @@ import {
   RECRUIT_REMINDER_LABELS,
   RECRUIT_STAGE_LABELS,
   RECRUIT_STAGES,
+  type InterviewMode,
   type InterviewResult,
   type RecruitInterviewView,
   type RecruitReminderView,
@@ -24,6 +25,7 @@ import Link from 'next/link';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Icon } from '@/components/icons';
 import { send, useAction } from '@/lib/client';
+import { PodPicker } from '@/features/pods/pod-picker';
 import { formatDay } from '@/lib/format';
 
 export const ErrorLine = ({ children }: { children: ReactNode }) => (children ? <p role="alert" className="text-sm text-error">{children}</p> : null);
@@ -198,9 +200,29 @@ export function StageSelect({ applicationId, stage, name, className }: { applica
   );
 }
 
+/** Interview lengths offered; the pod is booked for this long (PRD 9). */
+const LENGTHS = [15, 30, 45, 60, 90, 120, 180, 240] as const;
+const lengthLabel = (m: number) => (m < 60 ? `${m} minutes` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : m === 60 ? '1 hour' : `${m / 60} hours`);
+
+function LengthSelect({ id, value, onChange }: { id: string; value: number; onChange: (m: number) => void }) {
+  return (
+    <NativeSelect id={id} name="durationMinutes" value={value} onChange={(e) => onChange(Number(e.target.value))}>
+      {LENGTHS.map((m) => (
+        <option key={m} value={m}>
+          {lengthLabel(m)}
+        </option>
+      ))}
+    </NativeSelect>
+  );
+}
+
 export function ScheduleInterview({ applicationId, name }: { applicationId: string; name: string }) {
   const [open, setOpen] = useState(false);
   const { run, busy, error, setError } = useAction();
+  const [at, setAt] = useState('');
+  const [mode, setMode] = useState<InterviewMode>(INTERVIEW_MODES[0]);
+  const [minutes, setMinutes] = useState(60);
+  const [pod, setPod] = useState('');
   return (
     <>
       <Button
@@ -224,14 +246,27 @@ export function ScheduleInterview({ applicationId, name }: { applicationId: stri
             onSubmit={async (e) => {
               const v = valuesOf(e);
               if (!v.at || !v.interviewer) return setError('Pick the date and time, and who takes the interview');
-              if (await run(() => send('POST', `/recruit/applications/${applicationId}/interviews`, { ...v, at: istTime(v.at!) }))) setOpen(false);
+              const body = { ...v, at: istTime(v.at!), durationMinutes: minutes, podSpaceId: mode === 'IN_OFFICE' && pod ? pod : null };
+              if (await run(() => send('POST', `/recruit/applications/${applicationId}/interviews`, body))) setOpen(false);
             }}
           >
             <div className="grid gap-4 sm:grid-cols-2">
               <Labelled label="Round">{(id) => <Options id={id} name="round" values={INTERVIEW_ROUNDS} labels={INTERVIEW_ROUND_LABELS} />}</Labelled>
-              <Labelled label="Date and time (IST)">{(id) => <Input id={id} name="at" type="datetime-local" required />}</Labelled>
+              <Labelled label="Date and time (IST)">{(id) => <Input id={id} name="at" type="datetime-local" required value={at} onChange={(e) => setAt(e.target.value)} />}</Labelled>
               <Labelled label="Interviewer">{(id) => <Input id={id} name="interviewer" maxLength={120} required />}</Labelled>
-              <Labelled label="How">{(id) => <Options id={id} name="mode" values={INTERVIEW_MODES} labels={INTERVIEW_MODE_LABELS} />}</Labelled>
+              <Labelled label="How">
+                {(id) => (
+                  <NativeSelect id={id} name="mode" value={mode} onChange={(e) => setMode(e.target.value as InterviewMode)}>
+                    {INTERVIEW_MODES.map((m) => (
+                      <option key={m} value={m}>
+                        {INTERVIEW_MODE_LABELS[m]}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                )}
+              </Labelled>
+              <Labelled label="Length">{(id) => <LengthSelect id={id} value={minutes} onChange={setMinutes} />}</Labelled>
+              {mode === 'IN_OFFICE' ? <Labelled label="Pod">{(id) => <PodPicker id={id} at={at} minutes={minutes} value={pod} onChange={setPod} />}</Labelled> : null}
             </div>
             <ErrorLine>{error}</ErrorLine>
             <DialogFooter>
@@ -263,10 +298,16 @@ export function InterviewActions({ interview: i }: { interview: RecruitInterview
   const [open, setOpen] = useState<'result' | 'move' | null>(null);
   const [result, setResult] = useState<InterviewResult | ''>('');
   const { run, busy, error, setError } = useAction();
+  const [at, setAt] = useState('');
+  const [minutes, setMinutes] = useState(i.durationMinutes);
+  const [pod, setPod] = useState(i.podSpaceId ?? '');
   const save = (body: object) => run(() => send('PATCH', `/recruit/interviews/${i.id}`, body));
   const show = (what: 'result' | 'move') => {
     setError(null);
     setResult(i.result ?? '');
+    setAt('');
+    setMinutes(i.durationMinutes);
+    setPod(i.podSpaceId ?? '');
     setOpen(what);
   };
   const waiting = i.status === 'SCHEDULED' || i.status === 'RESCHEDULED' || i.status === 'CONFIRMED';
@@ -310,10 +351,13 @@ export function InterviewActions({ interview: i }: { interview: RecruitInterview
               onSubmit={async (e) => {
                 const v = valuesOf(e);
                 if (!v.at) return setError('Pick the date and time');
-                if (await save({ at: istTime(v.at), status: 'RESCHEDULED', ...(v.interviewer ? { interviewer: v.interviewer } : {}) })) setOpen(null);
+                const podChange = i.mode === 'IN_OFFICE' ? { podSpaceId: pod || null } : {};
+                if (await save({ at: istTime(v.at), durationMinutes: minutes, status: 'RESCHEDULED', ...podChange, ...(v.interviewer ? { interviewer: v.interviewer } : {}) })) setOpen(null);
               }}
             >
-              <Labelled label="Date and time (IST)">{(id) => <Input id={id} name="at" type="datetime-local" required />}</Labelled>
+              <Labelled label="Date and time (IST)">{(id) => <Input id={id} name="at" type="datetime-local" required value={at} onChange={(e) => setAt(e.target.value)} />}</Labelled>
+              <Labelled label="Length">{(id) => <LengthSelect id={id} value={minutes} onChange={setMinutes} />}</Labelled>
+              {i.mode === 'IN_OFFICE' ? <Labelled label="Pod">{(id) => <PodPicker id={id} at={at} minutes={minutes} value={pod} onChange={setPod} except={i.id} />}</Labelled> : null}
               <Labelled label="Interviewer">{(id) => <Input id={id} name="interviewer" defaultValue={i.interviewer} maxLength={120} />}</Labelled>
               <ErrorLine>{error}</ErrorLine>
               <DialogFooter>

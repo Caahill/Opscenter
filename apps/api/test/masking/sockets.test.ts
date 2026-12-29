@@ -88,6 +88,17 @@ beforeAll(async () => {
     .send({ body: `${mentionToken('user', pm, 'Pavan')} ${mentionToken('client', project.clientId, 'priya@demo.example.com')} ${RUN}\nThe client login: demoadmin / Hunter2!\nCall her on +91 98200 12345 or priya@demo.example.com` });
   expect(post.status, JSON.stringify(post.body)).toBe(201);
   await settle();
+
+  // pods.changed: a meeting booked on a space of this run's own, on a weekday far ahead.
+  const space = await ctx.prisma.podSpace.create({ data: { name: `Socket pod ${RUN}` } });
+  const day = new Date(Date.UTC(2031, 0, 6) + (parseInt(RUN.slice(-4), 16) % 500) * 7 * 86_400_000).toISOString().slice(0, 10);
+  const pod = await ctx
+    .http()
+    .post('/api/v1/pods/bookings')
+    .set('Cookie', await ctx.cookieFor(AS.TEAM_MEMBER))
+    .send({ spaceId: space.id, kind: 'MEETING', startsAt: `${day}T10:00:00+05:30`, endsAt: `${day}T11:00:00+05:30` });
+  expect(pod.status, JSON.stringify(pod.body)).toBe(201);
+  await settle();
 });
 
 afterAll(async () => {
@@ -113,9 +124,10 @@ describe('the crawl reaches real events', () => {
     expect(all.length).toBeGreaterThan(0);
   });
 
-  it('delivers per scope: the PM gets all three, HR gets no client events', () => {
+  it('delivers per scope: the PM gets every event, HR gets no client events, everyone gets pods.changed', () => {
     const events = (who: Who) => new Set(received.get(who)!.map((r) => r.event));
     expect(events('PM_OWN')).toEqual(new Set(SOCKET_EVENTS));
+    for (const who of VIEWERS) expect(events(who).has('pods.changed'), who).toBe(true);
     expect(events('HR').has('inbox.message_new')).toBe(false);
     expect(events('HR').has('chat.message_new')).toBe(false);
   });

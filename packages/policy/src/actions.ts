@@ -108,6 +108,12 @@ export const ACTIONS = [
   // HR Recruitment (PRD 8, 22 Dec 2026): candidates, calls, interviews and MIS. HR and Admin only.
   'recruit.read',
   'recruit.manage',
+  // Pods (PRD 9, 29 Dec 2026): every signed-in person sees the office spaces and books a free time;
+  // pods.book ASSIGNED changes or cancels only their own bookings, ALL (Admin) any. pods.manage
+  // (Admin) renames, adds or switches off a space.
+  'pods.read',
+  'pods.book',
+  'pods.manage',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -120,6 +126,8 @@ const EXTRA_IMPLIES: Partial<Record<string, Action[]>> = { 'nda.make': ['nda.rea
 export const ROLE_GRANTS: Record<Role, Grants> = {
   ADMIN: Object.fromEntries(ACTIONS.filter((a) => a !== 'mis.read').map((a) => [a, 'ALL'])) as Grants,
   PM: {
+    'pods.read': 'ALL',
+    'pods.book': 'ASSIGNED',
     'user.read': 'ALL',
     'team.read': 'ALL',
     // NDA requests on their own clients.
@@ -175,6 +183,8 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'rankings.run': 'ALL',
   },
   TEAM_LEADER: {
+    'pods.read': 'ALL',
+    'pods.book': 'ASSIGNED',
     'user.read': 'ALL',
     'team.read': 'ALL',
     'client.read': 'OWN_TEAM',
@@ -222,6 +232,8 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'quote.create': 'SALES_TEAM',
   },
   TEAM_MEMBER: {
+    'pods.read': 'ALL',
+    'pods.book': 'ASSIGNED',
     'user.read': 'ALL',
     'team.read': 'ALL',
     'client.read': 'ASSIGNED',
@@ -259,6 +271,8 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'quote.create': 'SALES_TEAM',
   },
   ACCOUNTS: {
+    'pods.read': 'ALL',
+    'pods.book': 'ASSIGNED',
     'user.read': 'ALL',
     'team.read': 'ALL',
     'client.read': 'BILLING',
@@ -278,6 +292,8 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'leave.request': 'ASSIGNED',
   },
   HR: {
+    'pods.read': 'ALL',
+    'pods.book': 'ASSIGNED',
     'user.read': 'ALL',
     'team.read': 'ALL',
     // Records leave and holidays; sees capacity (hours only, no client data), never the planner.

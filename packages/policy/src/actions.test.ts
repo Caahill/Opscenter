@@ -31,7 +31,19 @@ describe('action grants', () => {
       'ASSIGNED',
       'OWN_TEAM',
     ]);
-    expect(permissionsFor(['HR'])).toEqual(['user.read', 'team.read', 'worklog.write', 'leave.read', 'leave.manage', 'leave.request', 'leave.approve', 'holiday.manage', 'capacity.read', 'dashboard.hr', 'recruit.read', 'recruit.manage']);
+    expect(permissionsFor(['HR'])).toEqual(['user.read', 'team.read', 'worklog.write', 'leave.read', 'leave.manage', 'leave.request', 'leave.approve', 'holiday.manage', 'capacity.read', 'dashboard.hr', 'recruit.read', 'recruit.manage', 'pods.read', 'pods.book']);
+  });
+});
+
+describe('pods (PRD 9)', () => {
+  it('everyone sees and books; own bookings only, Admin any; only Admin manages spaces', () => {
+    for (const role of ['PM', 'TEAM_LEADER', 'TEAM_MEMBER', 'ACCOUNTS', 'HR'] as const) {
+      expect(scopesFor([role], 'pods.read'), role).toEqual(['ALL']);
+      expect(scopesFor([role], 'pods.book'), role).toEqual(['ASSIGNED']);
+      expect(scopesFor([role], 'pods.manage'), role).toEqual([]);
+    }
+    expect(scopesFor(['ADMIN'], 'pods.book')).toEqual(['ALL']);
+    expect(scopesFor(['ADMIN'], 'pods.manage')).toEqual(['ALL']);
   });
 });
 
