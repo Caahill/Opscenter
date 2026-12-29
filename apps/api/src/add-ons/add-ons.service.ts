@@ -78,8 +78,9 @@ export class AddOnsService {
     return this.present(rows);
   }
 
-  async create(v: AuthedViewer, scopes: Scope[], projectId: string, input: CreateAddOnInput) {
+  async create(v: AuthedViewer, scopes: Scope[], projectId: string, parse: (raw: unknown) => CreateAddOnInput, raw: unknown) {
     const p = await this.project(v, scopes, projectId);
+    const input = parse(raw);
     const row = await this.prisma.addOnRequest.create({
       data: { projectId, item: input.item, quantity: input.quantity, reason: maskBody(input.reason), requestedById: v.userId },
       include: INCLUDE,
