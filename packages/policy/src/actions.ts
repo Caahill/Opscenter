@@ -111,6 +111,8 @@ export const ACTIONS = [
   'incentive.read',
   'incentive.manage',
   'incentive.pay',
+  // Accounts module (PRD 4.11, 29 Dec 2026): client payments, outstanding, expenses and bank debits.
+  'accounts.manage',
   // HR Recruitment (PRD 8, 22 Dec 2026): candidates, calls, interviews and MIS. HR and Admin only.
   'recruit.read',
   'recruit.manage',
@@ -283,6 +285,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'renewal.read': 'BILLING',
     'incentive.read': 'BILLING',
     'incentive.pay': 'BILLING',
+    'accounts.manage': 'BILLING',
     'dashboard.accounts': 'BILLING',
     'worklog.write': 'ASSIGNED',
     // Their own leave and requests only (22 Dec 2026).

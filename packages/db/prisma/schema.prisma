@@ -786,6 +786,11 @@ model BillingRequest {
   renewalKey          String?          @unique
   messages            BillingMessage[]
   incentive           Incentive?
+  /// GST on top of amount; null until Accounts enters it (PRD 4.11).
+  gst                 Decimal?         @db.Decimal(14, 2)
+  /// Accounts' remark in the outstanding tracker.
+  accountsRemark      String?
+  payments            Payment[]
   createdAt           DateTime         @default(now())
   updatedAt           DateTime         @default(now()) @updatedAt
 
@@ -793,6 +798,62 @@ model BillingRequest {
   @@index([clientId])
   @@index([projectId])
   @@index([contractId])
+}
+
+/// Money a client paid on an invoice request, and the TDS they kept back (PRD 4.11).
+model Payment {
+  id               String         @id @default(cuid())
+  billingRequestId String
+  billingRequest   BillingRequest @relation(fields: [billingRequestId], references: [id], onDelete: Cascade)
+  receivedOn       DateTime       @db.Date
+  amount           Decimal        @db.Decimal(14, 2)
+  tds              Decimal        @default(0) @db.Decimal(14, 2)
+  note             String?
+  recordedById     String?
+  createdAt        DateTime       @default(now())
+
+  @@index([billingRequestId])
+}
+
+/// SySpree's own spending, as in the expense sheet (PRD 4.11).
+model Expense {
+  id          String     @id @default(cuid())
+  paidOn      DateTime   @db.Date
+  category    String
+  particulars String
+  vendor      String?
+  amount      Decimal    @db.Decimal(14, 2)
+  currency    String     @default("INR")
+  /// How much of the amount is for Operations and for Sales.
+  operations  Decimal?   @db.Decimal(14, 2)
+  sales       Decimal?   @db.Decimal(14, 2)
+  remarks     String?
+  source      String?
+  inCash      Boolean    @default(false)
+  bankDebitId String?
+  bankDebit   BankDebit? @relation(fields: [bankDebitId], references: [id])
+  createdById String
+  createdAt   DateTime   @default(now())
+
+  @@index([paidOn])
+  @@index([bankDebitId])
+}
+
+/// Money that left the bank, typed in from the statement and matched to expenses.
+model BankDebit {
+  id          String    @id @default(cuid())
+  debitedOn   DateTime  @db.Date
+  description String
+  account     String?
+  amount      Decimal   @db.Decimal(14, 2)
+  currency    String    @default("INR")
+  /// A transfer between own accounts, for example: nothing to match.
+  notExpense  Boolean   @default(false)
+  expenses    Expense[]
+  createdById String
+  createdAt   DateTime  @default(now())
+
+  @@index([debitedOn])
 }
 
 /// Sales incentive % per service, set by Admin (PRD 4.10). No row: no % set.

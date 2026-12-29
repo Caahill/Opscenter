@@ -19,6 +19,7 @@ import {
   INVOICE_TYPE_LABELS,
   type UploadInvoiceInput,
 } from '@opshub/shared';
+import { payRest } from '../accounts/ledger';
 import { ActivityService } from '../common/activity.service';
 import { DirectoryService } from '../common/directory.service';
 import { AppError, Errors } from '../common/errors';
@@ -108,15 +109,16 @@ export class BillingService {
 
   async detail(v: AuthedViewer, scopes: Scope[], id: string) {
     const r = await this.require(v, scopes, id);
-    const [tasks, messages, contact, client, project, incentive] = await Promise.all([
+    const [tasks, messages, contact, client, project, incentive, payments] = await Promise.all([
       this.prisma.task.findMany({ where: { id: { in: r.taskIds } }, orderBy: { createdAt: 'asc' } }),
       this.prisma.billingMessage.findMany({ where: { requestId: id }, orderBy: { createdAt: 'asc' }, take: 200 }),
       this.prisma.contact.findFirst({ where: { clientId: r.clientId, role: 'BILLING' }, orderBy: { id: 'asc' } }),
       this.prisma.client.findUniqueOrThrow({ where: { id: r.clientId } }),
       this.prisma.project.findUniqueOrThrow({ where: { id: r.projectId }, select: { packageDetails: true, duration: true, billingCycle: true } }),
       this.incentives.forRequest(v, r.id),
+      this.prisma.payment.findMany({ where: { billingRequestId: id }, orderBy: [{ receivedOn: 'asc' }, { createdAt: 'asc' }] }),
     ]);
-    const names = await this.names([r], [...messages.map((m) => m.authorId), ...(client.salesOwnerId ? [client.salesOwnerId] : [])]);
+    const names = await this.names([r], [...messages.map((m) => m.authorId), ...payments.flatMap((p) => (p.recordedById ? [p.recordedById] : [])), ...(client.salesOwnerId ? [client.salesOwnerId] : [])]);
     const ctx = { clientPmId: r.client.pmId, requestedById: r.raisedById, entityId: r.id };
     const invoiceDetails = present(
       InvoiceDetailsDto,
@@ -141,8 +143,10 @@ export class BillingService {
       ...(approver && r.status === 'AWAITING_APPROVAL' ? ['APPROVE'] : []),
       ...(processor && r.status === 'APPROVED' ? ['SEND'] : []),
       ...(owner && r.status === 'REQUESTED' ? ['EDIT', 'CANCEL'] : []),
+      // Payments and GST (PRD 4.11).
+      ...(processor && r.status !== 'CANCELLED' ? ['LEDGER'] : []),
     ];
-    return presentBillingDetail(r, names, { tasks, messages, billingContact: contact ? presentContact(contact, client, this.crypto) : null, invoiceDetails, incentive, can });
+    return presentBillingDetail(r, names, { tasks, messages, billingContact: contact ? presentContact(contact, client, this.crypto) : null, invoiceDetails, incentive, payments, can });
   }
 
   /** Where the viewer may raise a request: their own clients (PM), every active client (Pre-Sales, Admin). */
@@ -276,6 +280,8 @@ export class BillingService {
     }
 
     await this.prisma.$transaction(async (tx) => {
+      // Marked paid as a whole: what is left becomes one payment (PRD 4.11).
+      if (input.status === 'PAID' && r.status !== 'PAID' && !(await payRest(tx, id, day(input.paidAt), v.userId))) throw Errors.invalidState('This request changed a moment ago. Refresh and try again.');
       await tx.billingRequest.update({ where: { id }, data });
       if (input.status && input.status !== r.status) {
         await this.activity.log({ kind: 'BILLING_STATUS', actorId: v.userId, projectId: r.projectId, from: { status: r.status }, to: { status: input.status, billingRequestId: id } }, tx);

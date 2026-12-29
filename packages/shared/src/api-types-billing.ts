@@ -1,6 +1,7 @@
 // Phase 1E response shapes. Amounts reach the client's PM, Admin and Accounts only; nobody here
 // ever receives the project value.
 import type { BillingReason, BillingStatus, Department, StatusType } from './enums';
+import type { BillingLedgerView } from './accounts';
 import type { IncentiveView } from './incentives';
 import type { ContactView } from './api-types-work';
 
@@ -63,6 +64,8 @@ export interface BillingRequestDetailView extends BillingRequestView {
   invoiceDetails: InvoiceDetailsView;
   /** The sales person's incentive (PRD 4.10): Admin, Accounts and that person; null for others or when there is none. */
   incentive: IncentiveView | null;
+  /** GST, payments and what is left (PRD 4.11). */
+  ledger: BillingLedgerView;
   /**
    * What the viewer may do: PROCESS and UPLOAD (Accounts, Admin); APPROVE (the person who asked, or Admin,
    * while it waits for approval); EDIT and CANCEL (the person who asked or the client's PM, while Requested).

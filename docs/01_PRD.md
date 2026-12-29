@@ -339,6 +339,14 @@ P0 ships in v1, P1 follows soon after, P2 is designed for but not built. Each re
     - **When.** Ready to pay out once the client has paid (the request is Paid). A cancelled request earns nothing. Accounts or Admin marks incentives paid out, and can undo it. Ops Hub only records this, it moves no money.
     - **Who sees it.** Admin and Accounts see everyone's on the **Incentives** page and on each request. A sales person sees only their own, with the invoice amount it is worked out on, also when a PM asked for the invoice. PMs, Team Leaders outside sales, other sales people and HR see none.
     - Accept when no sales person can see another's incentive, only Admin sets a %, an incentive cannot be paid out before the client pays, and it cannot be paid out twice.
+11. **P0 Accounts module** (asked for by Vedika on 29 Dec 2026, after the expense sheet and the Outstanding Domestic Sales sheet). For Accounts and Admin only, under **Accounts**.
+    - **Client payments.** On a sent invoice, Accounts records each payment: date, amount received, TDS the client kept, a note. Part payments are fine. When nothing is left the request becomes Paid by itself. A payment recorded by mistake can be removed; a Paid request then goes back to Invoiced, unless its sales incentive was already paid out.
+    - **GST.** Entered on the invoice request (18% is suggested for clients in India). It must be entered, 0 if none, before the first payment on an invoice in India.
+    - **Outstanding.** Every sent invoice not fully paid, oldest first, with the sheet's columns: client, service, Proforma or Tax number, invoice date, pending month (that of the invoice date, with the days since), taxable amount, GST, total, paid, TDS, outstanding, remark. Outstanding = total - paid - TDS. **Domestic** is clients in India, **International** all others; totals are per currency.
+    - **Expenses.** The month's expense sheet: office expense, particulars, vendor or department, paid amount, how much of it is for Operations and for Sales, remarks, date of payment, payment source, and whether it was paid in cash. Monthly totals.
+    - **Reconcile.** Accounts types in the debits from the bank statement and ticks the expenses each one paid. A debit is Matched when the amounts agree, otherwise the difference shows. A debit can be marked as not an expense. Expenses with no debit yet are listed, without cash ones. No automatic matching.
+    - **Who sees it.** The client's PM and whoever asked for an invoice see its GST, payments and what is left on the request itself, not the remark. Nobody else sees any of it.
+    - Accept when paid plus TDS can never exceed the total, an invoice leaves the tracker only when fully paid or cancelled, one expense belongs to at most one debit, and every other role is refused.
 
 ### 5. Internal chat
 

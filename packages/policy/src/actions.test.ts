@@ -93,6 +93,12 @@ describe('sales incentives (PRD 4.10)', () => {
   });
 });
 
+describe('accounts module (PRD 4.11)', () => {
+  it('is for Accounts and Admin only', () => {
+    for (const role of ROLES) expect(scopesFor([role], 'accounts.manage'), role).toEqual(role === 'ADMIN' ? ['ALL'] : role === 'ACCOUNTS' ? ['BILLING'] : []);
+  });
+});
+
 describe('inbox (PRD access matrix: client email and WhatsApp threads)', () => {
   it('HR has no inbox; only Admin manages mailboxes', () => {
     expect(scopesFor(['HR'], 'inbox.read')).toEqual([]);

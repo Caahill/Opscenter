@@ -16,6 +16,9 @@ import { SalesTeamController } from './sales-team/sales-team.controller';
 import { SalesTeamService } from './sales-team/sales-team.service';
 import { ContractsController } from './contracts/contracts.controller';
 import { ContractsService } from './contracts/contracts.service';
+import { AccountsController } from './accounts/accounts.controller';
+import { ExpensesService } from './accounts/expenses.service';
+import { PaymentsService } from './accounts/payments.service';
 import { IncentivesController } from './incentives/incentives.controller';
 import { IncentivesService } from './incentives/incentives.service';
 import { QuotesController } from './quotes/quotes.controller';
@@ -133,6 +136,7 @@ export class AppModule {
         QuotesController,
         ContractsController,
         IncentivesController,
+        AccountsController,
         SalesTeamController,
         AddOnsController,
         RecruitController,
@@ -204,6 +208,8 @@ export class AppModule {
         QuotesService,
         ContractsService,
         IncentivesService,
+        PaymentsService,
+        ExpensesService,
         SalesTeamService,
         AddOnsService,
         RecruitService,
