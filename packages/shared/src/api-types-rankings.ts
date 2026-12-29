@@ -2,6 +2,8 @@
 import type { RankingDepartment, ReportVariant } from './schemas-rankings';
 
 export interface RankingSummaryView {
+  /** The latest run, for Download Excel. */
+  checkId: string;
   clientId: string;
   clientName: string;
   department: RankingDepartment;
@@ -25,6 +27,9 @@ export interface RankingKeywordView {
   previousPosition: number | null;
   baselinePosition: number | null;
   rankingUrl: string | null;
+  /** Known for runs started in Ops Hub only. */
+  locationName: string | null;
+  languageName: string | null;
 }
 
 export interface RankingHistoryView {
@@ -75,6 +80,17 @@ export interface RankingOverviewView {
 export interface RankingRunDetailView {
   run: RankingRunView;
   keywordRows: RankingKeywordView[];
+  source: 'OPS_HUB' | 'SERP_CONSOLE';
+  /** The Ops Hub run behind it: "Rerun failed" works on that one. */
+  queueRunId: string | null;
+  /** Keywords the run could not check, with the reason. */
+  failedRows: Array<{ keyword: string; locationName: string; error: string | null }>;
+  /** Being checked again ("Rerun failed"). */
+  busy: boolean;
+  reportId: string | null;
+  reportStatus: 'DRAFT' | 'SENDING' | 'SENT' | 'REJECTED' | null;
+  /** The last verified Excel uploaded, if any. */
+  verifiedFilename: string | null;
 }
 
 /** Reports tab row: every run, with where its client email stands. */
@@ -85,8 +101,8 @@ export interface RankingReportRowView {
   clientName: string;
   department: RankingDepartment;
   checkedOn: string;
-  /** NO_DRAFT, DRAFT, SENT (from Ops Hub) or SENT_ELSEWHERE (sent from SERP Console). */
-  status: 'NO_DRAFT' | 'DRAFT' | 'SENT' | 'SENT_ELSEWHERE';
+  /** NO_DRAFT, DRAFT, REJECTED, SENT (from Ops Hub), SENT_MANUALLY or SENT_ELSEWHERE (sent from SERP Console). */
+  status: 'NO_DRAFT' | 'DRAFT' | 'REJECTED' | 'SENT' | 'SENT_MANUALLY' | 'SENT_ELSEWHERE';
   sentAt: string | null;
 }
 
@@ -104,7 +120,13 @@ export interface RankingReportView {
   body: string;
   contactIds: string[];
   ccContactIds: string[];
-  status: 'DRAFT' | 'SENDING' | 'SENT';
+  status: 'DRAFT' | 'SENDING' | 'SENT' | 'REJECTED';
+  /** Times it went to the client; a corrected report is a draft again with 1 or more here. */
+  sendCount: number;
+  /** Marked as sent outside Ops Hub: no email went from here. */
+  sentManually: boolean;
+  /** "Compare against": the earlier runs and uploaded previous rankings to pick from, newest first. */
+  compareOptions: Array<{ id: string; date: string; label: string }>;
   sentAt: string | null;
   sentByName: string | null;
   /** The sent email in the inbox. */
@@ -236,6 +258,8 @@ export interface RankingClientView {
   baseline: RankingBaselineView | null;
   /** Sends the consolidated Excel instead of the two-date one. */
   consolidated: boolean;
+  /** The team has confirmed which report the client gets. */
+  reportConfirmed: boolean;
   /** The last consolidated Excel the client received, if uploaded. */
   consolidatedHistory: ConsolidatedHistoryView | null;
 }
@@ -247,8 +271,11 @@ export interface RankingQueueRunView {
   clientName: string;
   department: RankingDepartment;
   sourceFilename: string;
-  /** QUEUED, RUNNING, DONE or FAILED. */
-  status: 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED';
+  /** UPLOADED waits for "Start run". */
+  status: 'UPLOADED' | 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED' | 'CANCELLED';
+  /** Goes before the others in line. */
+  urgent: boolean;
+  urgentReason: string | null;
   totalRows: number;
   done: number;
   failed: number;
@@ -263,10 +290,34 @@ export interface RankingQueueRunView {
   checkId: string | null;
 }
 
+/** One run in the shared line. Another team's run shows its team only, not the client. */
+export interface RankingLineView {
+  /** 0 is being checked now. */
+  position: number;
+  department: RankingDepartment;
+  own: boolean;
+  runId: string | null;
+  clientName: string | null;
+  running: boolean;
+  urgent: boolean;
+  urgentReason: string | null;
+  checked: number;
+  totalRows: number;
+}
+
+/** A keyword Excel, read before the run is made. */
+export interface RankingFileCheckView {
+  rows: number;
+  columns: string[];
+  problems: Array<{ rowNumber: number; reason: string }>;
+  problemCount: number;
+}
+
 export interface RankingQueueRowView {
   rowNumber: number;
   keyword: string;
   locationName: string;
+  languageName: string;
   status: 'PENDING' | 'DONE' | 'FAILED';
   /** "7" or "Not in 100". */
   rank: string | null;

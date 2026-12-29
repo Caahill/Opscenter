@@ -2,6 +2,7 @@
 import { defineDto } from '@opshub/policy';
 
 export const RankingSummaryDto = defineDto('RankingSummary', {
+  checkId: 'rankingSummary.checkId',
   clientId: 'rankingSummary.clientId',
   clientName: 'rankingSummary.clientName',
   department: 'rankingSummary.department',
@@ -40,6 +41,13 @@ export const RankingRunDto = defineDto('RankingRun', {
 export const RankingRunDetailDto = defineDto('RankingRunDetail', {
   run: 'rankingRunDetail.run',
   keywordRows: 'rankingRunDetail.keywordRows',
+  source: 'rankingRunDetail.source',
+  queueRunId: 'rankingRunDetail.queueRunId',
+  failedRows: 'rankingRunDetail.failedRows',
+  busy: 'rankingRunDetail.busy',
+  reportId: 'rankingRunDetail.reportId',
+  reportStatus: 'rankingRunDetail.reportStatus',
+  verifiedFilename: 'rankingRunDetail.verifiedFilename',
 });
 
 export const RankingOverviewDto = defineDto('RankingOverview', {
@@ -83,6 +91,9 @@ export const RankingReportDto = defineDto('RankingReport', {
   contactIds: 'rankingReport.contactIds',
   ccContactIds: 'rankingReport.ccContactIds',
   status: 'rankingReport.status',
+  sendCount: 'rankingReport.sendCount',
+  sentManually: 'rankingReport.sentManually',
+  compareOptions: 'rankingReport.compareOptions',
   sentAt: 'rankingReport.sentAt',
   sentByName: 'rankingReport.sentByName',
   communicationId: 'rankingReport.communicationId',
@@ -171,6 +182,7 @@ export const RankingClientDto = defineDto('RankingClient', {
   recipients: 'rankingClient.recipients',
   baseline: 'rankingClient.baseline',
   consolidated: 'rankingClient.consolidated',
+  reportConfirmed: 'rankingClient.reportConfirmed',
   consolidatedHistory: 'rankingClient.consolidatedHistory',
 });
 
@@ -182,6 +194,8 @@ export const RankingQueueRunDto = defineDto('RankingQueueRun', {
   department: 'rankingQueueRun.department',
   sourceFilename: 'rankingQueueRun.sourceFilename',
   status: 'rankingQueueRun.status',
+  urgent: 'rankingQueueRun.urgent',
+  urgentReason: 'rankingQueueRun.urgentReason',
   totalRows: 'rankingQueueRun.totalRows',
   done: 'rankingQueueRun.done',
   failed: 'rankingQueueRun.failed',
@@ -198,11 +212,32 @@ export const RankingQueueRowDto = defineDto('RankingQueueRow', {
   rowNumber: 'rankingQueueRow.rowNumber',
   keyword: 'rankingQueueRow.keyword',
   locationName: 'rankingQueueRow.locationName',
+  languageName: 'rankingQueueRow.languageName',
   status: 'rankingQueueRow.status',
   rank: 'rankingQueueRow.rank',
   rankingUrl: 'rankingQueueRow.rankingUrl',
   attempts: 'rankingQueueRow.attempts',
   error: 'rankingQueueRow.error',
+});
+
+export const RankingLineDto = defineDto('RankingLine', {
+  position: 'rankingLine.position',
+  department: 'rankingLine.department',
+  own: 'rankingLine.own',
+  runId: 'rankingLine.runId',
+  clientName: 'rankingLine.clientName',
+  running: 'rankingLine.running',
+  urgent: 'rankingLine.urgent',
+  urgentReason: 'rankingLine.urgentReason',
+  checked: 'rankingLine.checked',
+  totalRows: 'rankingLine.totalRows',
+});
+
+export const RankingFileCheckDto = defineDto('RankingFileCheck', {
+  rows: 'rankingFileCheck.rows',
+  columns: 'rankingFileCheck.columns',
+  problems: 'rankingFileCheck.problems',
+  problemCount: 'rankingFileCheck.problemCount',
 });
 
 export const RankingQueueDetailDto = defineDto('RankingQueueDetail', {

@@ -10,3 +10,4 @@ export * from './dataforseo/client';
 export * from './dataforseo/serper';
 export * from './dataforseo/keyword-excel';
 export * from './dataforseo/baseline-excel';
+export * from './dataforseo/verified-excel';

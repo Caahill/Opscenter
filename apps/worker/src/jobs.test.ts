@@ -31,7 +31,8 @@ describe('rankings.sync (PRD 6.4)', () => {
       rankingKeyword: { deleteMany: vi.fn(), createMany: vi.fn(async (a: { data: Array<{ position: number | null }> }) => void saved.at(-1)!.keywords.push(...a.data)) },
     };
     const prisma = {
-      rankingCheck: { aggregate: vi.fn().mockResolvedValue({ _max: { syncedAt: new Date('2026-12-20T00:00:00Z') } }) },
+      rankingCheck: { aggregate: vi.fn().mockResolvedValue({ _max: { syncedAt: new Date('2026-12-20T00:00:00Z') } }), findMany: vi.fn().mockResolvedValue([]), findUnique: vi.fn().mockResolvedValue(null) },
+      rankingDeletedRun: { findMany: vi.fn().mockResolvedValue([]) },
       importLink: {
         findUnique: vi.fn(async () => (mark.set ? { id: 'mark' } : null)),
         deleteMany: vi.fn(async () => void (mark.set = false)),

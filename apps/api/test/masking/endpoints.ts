@@ -168,6 +168,7 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
     },
   },
   { route: '/api/v1/social/reminder' },
+  { route: '/api/v1/rankings/queue/line', url: async () => '/api/v1/rankings/queue/line' },
   { route: '/api/v1/rankings/queue', url: async () => '/api/v1/rankings/queue' },
   {
     route: '/api/v1/rankings/queue/:id',
@@ -315,6 +316,7 @@ export const MASKING_EXEMPT: Record<string, string> = {
   '/api/v1/auth/dev/users': 'seed staff list, dev only',
   '/api/v1/me/mis/export': 'Excel download of your own log; same fields as /me/worklog (worklog.api.test)',
   '/api/v1/mis/export': 'Excel download; same people and fields as /mis/team (worklog.api.test)',
+  '/api/v1/rankings/runs/:checkId/excel': 'Excel download of the run; same scope and data as /rankings/runs/:checkId (rankings-buttons.api.test)',
   '/api/v1/rankings/reports/:id/attachment': 'Excel download of the keyword table; same run data as /rankings/runs/:checkId (rankings-reports.api.test)',
   '/api/v1/rankings/reports/:id/attachment/preview': 'the same Excel as /reports/:id/attachment shown as a table (report-files.api.test)',
   '/api/v1/rankings/reports/:id/files/:fileId': 'a file the team added to the report email; same scope as /rankings/reports/:id (report-files.api.test)',

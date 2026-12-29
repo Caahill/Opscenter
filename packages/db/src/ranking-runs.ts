@@ -2,7 +2,7 @@
 // time, a batch of keywords per tick, like SERP Console's run queue. A keyword gets up to three tries;
 // a failed try waits for the next tick. A finished run becomes a RankingCheck (externalId "ops-run:<id>")
 // with each keyword's previous and baseline position, and the person who started it is told.
-import type { Department, PrismaClient } from '@prisma/client';
+import type { Department, Prisma, PrismaClient } from '@prisma/client';
 
 export interface RankCheckRow {
   keyword: string;
@@ -39,13 +39,35 @@ function istDay(at: Date): Date {
   return new Date(`${ymd}T00:00:00.000Z`);
 }
 
+/** The run's own finished check, when it is worked on again: never compared with itself or a later one. */
+type OwnCheck = { id: string; checkedOn: Date };
+const earlierThan = (own?: OwnCheck | null): Prisma.RankingCheckWhereInput => (own ? { id: { not: own.id }, checkedOn: { lte: own.checkedOn } } : {});
+
+/** Upload order, urgent runs first (as SERP Console's queue). */
+export const RUN_QUEUE_ORDER = [{ urgent: 'desc' }, { queuedAt: 'asc' }, { id: 'asc' }] satisfies Prisma.RankingRunOrderByWithRelationInput[];
+
+/**
+ * The name each row of a run has in its check: the same keyword for another location keeps the location in
+ * its name; a second copy of a row has none (null).
+ */
+export function runKeywordNames(rows: ReadonlyArray<{ keyword: string; locationName: string }>): Array<string | null> {
+  const seen = new Set<string>();
+  return rows.map((r) => {
+    let name = r.keyword.trim();
+    if (seen.has(norm(name))) name = `${name} (${r.locationName})`;
+    if (seen.has(norm(name))) return null;
+    seen.add(norm(name));
+    return name;
+  });
+}
+
 /**
  * The check a run is compared with: the client's newest one holding most of the same keywords, so a client
  * with two keyword lists compares each with its own. Without a good match, the newest one.
  */
-async function previousCheck(prisma: PrismaClient, clientId: string, department: Department, keywords: string[]) {
+async function previousCheck(prisma: PrismaClient, clientId: string, department: Department, keywords: string[], own?: OwnCheck | null) {
   const recent = await prisma.rankingCheck.findMany({
-    where: { clientId, department },
+    where: { clientId, department, ...earlierThan(own) },
     orderBy: [{ checkedOn: 'desc' }, { syncedAt: 'desc' }],
     take: 12,
     include: { keywords: true },
@@ -62,7 +84,7 @@ export async function processRankingRuns(prisma: PrismaClient, check: RankChecke
   const deadline = opts.deadline ?? Date.now() + 50_000;
   const run =
     (await prisma.rankingRun.findFirst({ where: { status: 'RUNNING' }, orderBy: { startedAt: 'asc' } })) ??
-    (await prisma.rankingRun.findFirst({ where: { status: 'QUEUED' }, orderBy: { queuedAt: 'asc' } }));
+    (await prisma.rankingRun.findFirst({ where: { status: 'QUEUED' }, orderBy: RUN_QUEUE_ORDER }));
   if (!run) return { runId: null, checked: 0 };
   if (run.status === 'QUEUED') {
     // Claimed so two workers never run it twice.
@@ -71,7 +93,8 @@ export async function processRankingRuns(prisma: PrismaClient, check: RankChecke
   }
   const rows = await prisma.rankingRunRow.findMany({ where: { runId: run.id, status: 'PENDING' }, orderBy: { rowNumber: 'asc' }, take: maxRows });
   const all = await prisma.rankingRunRow.findMany({ where: { runId: run.id }, select: { keyword: true } });
-  const before = await previousCheck(prisma, run.clientId, run.department, all.map((r) => r.keyword));
+  const own = run.checkId ? await prisma.rankingCheck.findUnique({ where: { id: run.checkId }, select: { id: true, checkedOn: true } }) : null;
+  const before = await previousCheck(prisma, run.clientId, run.department, all.map((r) => r.keyword), own);
   const last = new Map((before?.keywords ?? []).map((k) => [norm(k.keyword), k.position]));
   let checked = 0;
   const one = async (row: (typeof rows)[number]) => {
@@ -98,6 +121,8 @@ export async function processRankingRuns(prisma: PrismaClient, check: RankChecke
       while (Date.now() <= deadline) {
         const row = waiting.shift();
         if (!row) return;
+        // Cancel run stops it between two keywords.
+        if (!(await prisma.rankingRun.count({ where: { id: run.id, status: 'RUNNING' } }))) return;
         await one(row);
       }
     }),
@@ -107,10 +132,30 @@ export async function processRankingRuns(prisma: PrismaClient, check: RankChecke
   return { runId: run.id, checked, left };
 }
 
+/** What a run's keywords are compared with: the previous check, and the uploaded previous ranking or first check. */
+export async function rankingComparison(prisma: PrismaClient, run: { clientId: string; department: Department }, keywords: string[], own?: OwnCheck | null) {
+  const { clientId, department } = run;
+  const [previous, first, uploaded] = await Promise.all([
+    previousCheck(prisma, clientId, department, keywords, own),
+    prisma.rankingCheck.findFirst({ where: { clientId, department, ...earlierThan(own) }, orderBy: [{ checkedOn: 'asc' }, { syncedAt: 'asc' }], include: { keywords: true } }),
+    // An uploaded previous ranking wins over the first run (newest date, then newest upload).
+    prisma.rankingBaseline.findFirst({ where: { clientId, department }, orderBy: [{ baselineOn: 'desc' }, { createdAt: 'desc' }], include: { rows: true } }),
+  ]);
+  const prev = new Map((previous?.keywords ?? []).map((k) => [norm(k.keyword), k.position]));
+  const base = uploaded
+    ? new Map(uploaded.rows.map((r) => [r.normalizedKeyword, r.position]))
+    : new Map((first?.keywords ?? []).map((k) => [norm(k.keyword), k.baselinePosition ?? k.position]));
+  return {
+    baselineOn: uploaded ? uploaded.baselineOn : first ? first.checkedOn : null,
+    previous: (keyword: string) => prev.get(norm(keyword)) ?? null,
+    baseline: (keyword: string) => base.get(norm(keyword)) ?? null,
+  };
+}
+
 /** Turns a run with no keywords left into a RankingCheck. Safe to call twice. */
 export async function finishRankingRun(prisma: PrismaClient, runId: string, at: Date) {
   const run = await prisma.rankingRun.findUniqueOrThrow({ where: { id: runId }, include: { rows: { orderBy: { rowNumber: 'asc' } }, client: { select: { companyName: true } } } });
-  if (run.status === 'DONE' || run.status === 'FAILED') return run;
+  if (run.status !== 'RUNNING') return run;
   const done = run.rows.filter((r) => r.status === 'DONE');
   if (!done.length) {
     const failed = await prisma.rankingRun.update({ where: { id: run.id }, data: { status: 'FAILED', completedAt: at } });
@@ -119,36 +164,32 @@ export async function finishRankingRun(prisma: PrismaClient, runId: string, at: 
   }
   const department = run.department as Department;
   const checkedOn = istDay(at);
-  const [previous, first, uploaded] = await Promise.all([
-    previousCheck(prisma, run.clientId, department, done.map((r) => r.keyword)),
-    prisma.rankingCheck.findFirst({ where: { clientId: run.clientId, department }, orderBy: [{ checkedOn: 'asc' }, { syncedAt: 'asc' }], include: { keywords: true } }),
-    // An uploaded previous ranking wins over the first run (newest date, then newest upload).
-    prisma.rankingBaseline.findFirst({ where: { clientId: run.clientId, department }, orderBy: [{ baselineOn: 'desc' }, { createdAt: 'desc' }], include: { rows: true } }),
-  ]);
-  const prev = new Map((previous?.keywords ?? []).map((k) => [norm(k.keyword), k]));
-  const base = uploaded
-    ? new Map(uploaded.rows.map((r) => [r.normalizedKeyword, r.position]))
-    : new Map((first?.keywords ?? []).map((k) => [norm(k.keyword), k.baselinePosition ?? k.position]));
-  const baselineOn = uploaded ? uploaded.baselineOn : first ? first.checkedOn : null;
-  // One row per keyword; the same keyword for another location keeps the location in its name.
-  const seen = new Set<string>();
-  const keywords = done.flatMap((r) => {
-    let name = r.keyword.trim();
-    if (seen.has(norm(name))) name = `${name} (${r.locationName})`;
-    if (seen.has(norm(name))) return [];
-    seen.add(norm(name));
-    const p = prev.get(norm(name));
-    return [{ keyword: name, position: r.position, previousPosition: p?.position ?? null, baselinePosition: base.get(norm(name)) ?? null, rankingUrl: r.rankingUrl }];
+  // "Rerun failed" works on a run that already has its check: the check is refreshed in place.
+  const own = run.checkId ? await prisma.rankingCheck.findUnique({ where: { id: run.checkId }, select: { id: true, checkedOn: true } }) : null;
+  const compare = await rankingComparison(prisma, { clientId: run.clientId, department }, done.map((r) => r.keyword), own);
+  const names = runKeywordNames(done);
+  const keywords = done.flatMap((r, i) => {
+    const name = names[i];
+    return name ? [{ keyword: name, position: r.position, previousPosition: compare.previous(name), baselinePosition: compare.baseline(name), rankingUrl: r.rankingUrl }] : [];
   });
   const externalId = `ops-run:${run.id}`;
   const result = await prisma.$transaction(async (tx) => {
+    // Claimed first, so a run cancelled this moment never gets results.
+    const claimed = await tx.rankingRun.updateMany({ where: { id: run.id, status: 'RUNNING' }, data: { status: 'DONE', completedAt: at } });
+    if (!claimed.count) return null;
+    if (own) {
+      await tx.rankingKeyword.deleteMany({ where: { checkId: own.id } });
+      await tx.rankingKeyword.createMany({ data: keywords.map((k) => ({ checkId: own.id, ...k })) });
+      return tx.rankingRun.findUniqueOrThrow({ where: { id: run.id } });
+    }
     const check = await tx.rankingCheck.upsert({
       where: { externalId },
       update: {},
-      create: { externalId, clientId: run.clientId, department, checkedOn, baselineOn, keywords: { create: keywords } },
+      create: { externalId, clientId: run.clientId, department, checkedOn, baselineOn: compare.baselineOn, keywords: { create: keywords } },
     });
-    return tx.rankingRun.update({ where: { id: run.id }, data: { status: 'DONE', completedAt: at, checkId: check.id } });
+    return tx.rankingRun.update({ where: { id: run.id }, data: { checkId: check.id } });
   });
+  if (!result) return prisma.rankingRun.findUniqueOrThrow({ where: { id: run.id } });
   const failed = run.rows.length - done.length;
   await notify(
     prisma,

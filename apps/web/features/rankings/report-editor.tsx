@@ -17,10 +17,12 @@ import {
   Field,
   Input,
   Textarea,
+  useConfirm,
 } from '@opshub/ui';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { formatDate } from '@/lib/format';
-import { send, useAction } from '@/lib/client';
+import { send, SendError, useAction } from '@/lib/client';
+import { ReopenButton, ReportActions } from './report-actions';
 import { ReportAttachments } from './report-attachments';
 
 const TEMPLATES: Array<{ value: ReportVariant; label: string }> = [
@@ -37,6 +39,8 @@ export function ReportEditor({ report }: { report: RankingReportView }) {
   const [confirm, setConfirm] = useState(false);
   const [saved, setSaved] = useState(false);
   const { run, busy, error } = useAction();
+  const [sameSubject, setSameSubject] = useState(false);
+  const [askTemplate, templateDialog] = useConfirm();
   const sent = report.status !== 'DRAFT';
   const label = (id: string) =>
     report.recipients.find((c) => c.contactId === id)?.label ?? 'Contact';
@@ -45,6 +49,23 @@ export function ReportEditor({ report }: { report: RankingReportView }) {
     body !== report.body ||
     to.join() !== report.contactIds.join() ||
     cc.join() !== report.ccContactIds.join();
+
+  // Closing or reloading the page with unsaved changes asks first.
+  useEffect(() => {
+    if (!dirty || sent) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty, sent]);
+
+  const fill = (r: RankingReportView) => {
+    setVariant(r.variant);
+    setSubject(r.subject);
+    setBody(r.body);
+  };
+  const saveText = async () => {
+    if (dirty) await send('PATCH', `/rankings/reports/${report.id}`, { subject, body, contactIds: to, ccContactIds: cc });
+  };
 
   const save = () =>
     run(async () => {
@@ -60,6 +81,7 @@ export function ReportEditor({ report }: { report: RankingReportView }) {
 
   const template = async (next: ReportVariant) => {
     if (next === variant) return;
+    if (!(await askTemplate({ title: 'Change the template?', description: 'The subject and text are written again. Your changes to them are lost.', confirmLabel: 'Change template' }))) return;
     const r = await run(() =>
       send<RankingReportView>('PATCH', `/rankings/reports/${report.id}`, {
         variant: next,
@@ -67,25 +89,22 @@ export function ReportEditor({ report }: { report: RankingReportView }) {
         ccContactIds: cc,
       }),
     );
-    if (r) {
-      setVariant(r.variant);
-      setSubject(r.subject);
-      setBody(r.body);
-    }
+    if (r) fill(r);
   };
 
   const approve = async () => {
     const r = await run(async () => {
-      if (dirty)
-        await send('PATCH', `/rankings/reports/${report.id}`, {
-          subject,
-          body,
-          contactIds: to,
-          ccContactIds: cc,
-        });
-      return send<RankingReportView>('POST', `/rankings/reports/${report.id}/send`, {});
+      await saveText();
+      try {
+        return await send<RankingReportView>('POST', `/rankings/reports/${report.id}/send`, { sameSubject });
+      } catch (e) {
+        // The client already got an email with this subject: the button becomes "Send anyway".
+        if (e instanceof SendError && e.code === 'SAME_SUBJECT') return 'ask' as const;
+        throw e;
+      }
     });
-    if (r) setConfirm(false);
+    if (r === 'ask') setSameSubject(true);
+    else if (r) setConfirm(false);
   };
 
   const toggle = (list: string[], set: (v: string[]) => void, id: string) => {
@@ -98,11 +117,24 @@ export function ReportEditor({ report }: { report: RankingReportView }) {
     ...report.files.map((f) => f.fileName),
   ];
 
+  if (report.status === 'REJECTED') {
+    return (
+      <Card className="grid justify-items-start gap-3">
+        <p className="flex flex-wrap items-center gap-2 text-[14px]">
+          <Chip tone="danger">Rejected</Chip>
+          This report does not go to the client.
+        </p>
+        <p className="text-[14px]">{report.subject}</p>
+        <ReopenButton id={report.id} />
+      </Card>
+    );
+  }
+
   if (sent) {
     return (
       <Card className="grid gap-3">
         <p className="flex flex-wrap items-center gap-2 text-[14px]">
-          <Chip tone="success">Sent</Chip>
+          <Chip tone="success">{report.sentManually ? 'Sent manually' : 'Sent'}</Chip>
           {report.sentAt ? formatDate(report.sentAt) : ''}
           {report.sentByName ? ` by ${report.sentByName}` : ''}
         </p>
@@ -122,7 +154,9 @@ export function ReportEditor({ report }: { report: RankingReportView }) {
           {report.body}
         </p>
         <p className="text-[13px] text-muted">
-          The email is also in the client&apos;s inbox thread, so replies come back to Ops Hub.
+          {report.sentManually
+            ? 'Marked as sent by hand. No email went from Ops Hub, so the text above was not sent.'
+            : "The email is also in the client's inbox thread, so replies come back to Ops Hub."}
         </p>
         <ReportAttachments report={report} />
       </Card>
@@ -163,6 +197,11 @@ export function ReportEditor({ report }: { report: RankingReportView }) {
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
       <div className="grid min-w-0 content-start gap-4">
+        {report.sendCount ? (
+          <p className="rounded-md bg-surface-alt px-3 py-2 text-[14px]">
+            The client already got this report. This is the corrected one, and it has not been sent yet.
+          </p>
+        ) : null}
         <Card className="grid gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle>Email draft</CardTitle>
@@ -224,7 +263,10 @@ export function ReportEditor({ report }: { report: RankingReportView }) {
           </Button>
           <Button
             disabled={busy || to.length === 0 || /\[[a-z ]+\]/i.test(body)}
-            onClick={() => setConfirm(true)}
+            onClick={() => {
+              setSameSubject(false);
+              setConfirm(true);
+            }}
           >
             Approve and send
           </Button>
@@ -236,6 +278,8 @@ export function ReportEditor({ report }: { report: RankingReportView }) {
           ) : null}
           {error && !confirm ? <p className="text-[13px] text-error">{error}</p> : null}
         </div>
+        <ReportActions report={report} save={saveText} changed={fill} />
+        {templateDialog}
       </div>
 
       <Dialog open={confirm} onOpenChange={setConfirm}>
@@ -260,12 +304,13 @@ export function ReportEditor({ report }: { report: RankingReportView }) {
             {body}
           </p>
           {error ? <p className="text-[13px] text-error">{error}</p> : null}
+          {sameSubject ? <p className="text-[13px] text-warning">An email with this subject was already sent to this client. Send it again?</p> : null}
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirm(false)} disabled={busy}>
               Cancel
             </Button>
             <Button onClick={approve} disabled={busy}>
-              {busy ? 'Sending…' : 'Send email'}
+              {busy ? 'Sending…' : sameSubject ? 'Send anyway' : 'Send email'}
             </Button>
           </DialogFooter>
         </DialogContent>

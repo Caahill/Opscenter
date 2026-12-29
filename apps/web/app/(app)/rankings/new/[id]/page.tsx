@@ -1,14 +1,16 @@
-// One run started in Ops Hub (PRD 6.4 New run): each keyword's state while it runs, and why a
-// keyword could not be checked. Finished results are on the Runs tab.
+// One run started in Ops Hub (PRD 6.4 New run), before and while it is checked: Start run, its place in
+// line, Make urgent and Cancel run. A finished run opens on its results page.
 import type { RankingQueueDetailView } from '@opshub/shared';
-import { Card, Chip, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
+import { Chip } from '@opshub/ui';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { AutoRefresh } from '@/components/auto-refresh';
 import { NoAccess } from '@/components/no-access';
 import { apiIfAllowed, getMe } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
 import { teamLabel } from '@/features/rankings/parts';
+import { CancelRunButton, DeleteRunButton, MakeUrgentButton, RerunFailedButton, StartRunBar } from '@/features/rankings/run-buttons';
+import { QueueKeywords } from '@/features/rankings/run-keywords';
 import { RunStatus } from '@/features/rankings/run-status';
 
 export default async function RankingQueueRunPage({ params }: { params: Promise<{ id: string }> }) {
@@ -17,73 +19,40 @@ export default async function RankingQueueRunPage({ params }: { params: Promise<
   const detail = await apiIfAllowed<RankingQueueDetailView>(`/rankings/queue/${id}`).catch(() => null);
   if (!detail) notFound();
   const { run, rows } = detail;
-  const tz = (await getMe()).timezone || 'Asia/Kolkata';
+  if (run.checkId && run.status === 'DONE') redirect(`/rankings/runs/${run.checkId}`);
+  const me = await getMe();
+  const canRun = me.permissions.includes('rankings.run');
+  const active = run.status === 'QUEUED' || run.status === 'RUNNING';
 
   return (
     <div className="grid gap-4">
-      {run.status === 'QUEUED' || run.status === 'RUNNING' ? <AutoRefresh seconds={10} /> : null}
-      <Link href="/rankings/new" className="text-[13px] text-muted hover:underline">
-        Back to New run
+      {active ? <AutoRefresh seconds={10} /> : null}
+      <Link href="/rankings/runs" className="text-[14px] text-muted hover:text-accent">
+        ← Runs
       </Link>
-      <Card className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-[18px] font-semibold">{run.clientName}</h2>
-          <p className="text-[13px] text-muted">
-            {teamLabel(run.department)}, {run.sourceFilename}, added {formatDateTime(run.queuedAt, tz)}
+          <h2 className="flex flex-wrap items-center gap-2 text-[20px] font-semibold">
+            {run.clientName} <RunStatus r={run} />
+            {run.urgent ? <Chip tone="danger">Urgent</Chip> : null}
+          </h2>
+          <p className="mt-1 text-[14px] text-muted">
+            {teamLabel(run.department)}, {run.sourceFilename}, added {formatDateTime(run.queuedAt, me.timezone || 'Asia/Kolkata')}
             {run.createdByName ? ` by ${run.createdByName}` : ''}
           </p>
+          {run.urgentReason ? <p className="text-[14px] text-muted">Urgent: {run.urgentReason}</p> : null}
         </div>
-        <div className="flex items-center gap-3">
-          <RunStatus r={run} />
-          {run.checkId ? (
-            <Link href={`/rankings/runs/${run.checkId}`} className="text-[14px] font-medium text-accent hover:underline">
-              See results
-            </Link>
-          ) : null}
-        </div>
-      </Card>
-      <Table aria-label="Keywords of this run">
-        <TableHeader>
-          <TableRow>
-            <TableHead>Row</TableHead>
-            <TableHead>Keyword</TableHead>
-            <TableHead>Location</TableHead>
-            <TableHead>Rank</TableHead>
-            <TableHead>Ranking URL</TableHead>
-            <TableHead>State</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((r) => (
-            <TableRow key={r.rowNumber}>
-              <TableCell className="text-muted">{r.rowNumber}</TableCell>
-              <TableCell className="font-medium">{r.keyword}</TableCell>
-              <TableCell className="text-muted">{r.locationName}</TableCell>
-              <TableCell>{r.rank ?? '-'}</TableCell>
-              <TableCell className="max-w-[280px] truncate text-muted" title={r.rankingUrl ?? undefined}>
-                {r.rankingUrl ?? '-'}
-              </TableCell>
-              <TableCell>
-                {r.status === 'DONE' ? (
-                  <Chip tone="success">Checked</Chip>
-                ) : r.status === 'FAILED' ? (
-                  <span>
-                    <Chip tone="danger">Not checked</Chip>
-                    {r.error ? <span className="block text-[12px] text-muted">{r.error}</span> : null}
-                  </span>
-                ) : r.attempts ? (
-                  <span>
-                    <Chip tone="warning">Trying again</Chip>
-                    {r.error ? <span className="block text-[12px] text-muted">{r.error}</span> : null}
-                  </span>
-                ) : (
-                  <Chip tone="neutral">Waiting</Chip>
-                )}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+        {canRun ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {run.status === 'QUEUED' && !run.urgent ? <MakeUrgentButton id={run.id} /> : null}
+            {active || run.status === 'UPLOADED' ? <CancelRunButton id={run.id} again={!!run.checkId} /> : null}
+            {run.status === 'FAILED' && run.failed ? <RerunFailedButton id={run.id} failed={run.failed} /> : null}
+            {!active && !run.checkId ? <DeleteRunButton path={`queue/${run.id}`} name={run.clientName} /> : null}
+          </div>
+        ) : null}
+      </div>
+      {run.status === 'UPLOADED' && canRun ? <StartRunBar id={run.id} rows={run.totalRows} /> : null}
+      <QueueKeywords rows={rows} />
     </div>
   );
 }

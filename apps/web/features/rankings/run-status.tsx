@@ -3,6 +3,8 @@ import type { RankingQueueRunView } from '@opshub/shared';
 import { Chip } from '@opshub/ui';
 
 export function RunStatus({ r }: { r: RankingQueueRunView }) {
+  if (r.status === 'UPLOADED') return <Chip tone="warning">Not started</Chip>;
+  if (r.status === 'CANCELLED') return <Chip tone="muted">Cancelled</Chip>;
   if (r.status === 'QUEUED') return <Chip tone="neutral">{r.inLine ? `In line (${r.inLine} ahead)` : 'Next in line'}</Chip>;
   if (r.status === 'RUNNING')
     return (

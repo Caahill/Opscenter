@@ -87,6 +87,33 @@ describe('rankings.run', () => {
     ]);
   });
 
+  it('checks an urgent run first, leaves an uploaded one alone, and stops at Cancel run', async () => {
+    const make = (file: string, data: object) =>
+      prisma.rankingRun.create({ data: { clientId, department: 'SEO', sourceFilename: file, totalRows: 2, createdById: userId, rows: { create: [kw('demo widgets', 2), kw('more widgets', 3)] }, ...data } });
+    const uploaded = await make('uploaded.xlsx', { status: 'UPLOADED', queuedAt: new Date('2020-01-01') });
+    const waiting = await make('waiting.xlsx', { queuedAt: new Date('2020-01-02') });
+    const urgent = await make('urgent.xlsx', { urgent: true, urgentReason: 'due today', urgentById: userId });
+    let asked = 0;
+    const cancels = async () => {
+      asked++;
+      await prisma.rankingRun.update({ where: { id: urgent.id }, data: { status: 'CANCELLED' } });
+      return { ok: true as const, position: 3, display: '3', rankingUrl: null };
+    };
+    expect(await processRankingRuns(prisma, cancels, { parallel: 1, recheckDelayMs: 1 })).toMatchObject({ runId: urgent.id });
+    expect(asked).toBe(1);
+    expect(await prisma.rankingRun.findUniqueOrThrow({ where: { id: urgent.id } })).toMatchObject({ status: 'CANCELLED', checkId: null });
+    // A run cancelled on its last keyword gets no results either.
+    await prisma.rankingRunRow.deleteMany({ where: { runId: waiting.id, keyword: 'more widgets' } });
+    const last = async () => {
+      await prisma.rankingRun.update({ where: { id: waiting.id }, data: { status: 'CANCELLED' } });
+      return { ok: true as const, position: 3, display: '3', rankingUrl: null };
+    };
+    expect(await processRankingRuns(prisma, last, { recheckDelayMs: 1 })).toMatchObject({ runId: waiting.id, left: 0 });
+    expect(await prisma.rankingRun.findUniqueOrThrow({ where: { id: waiting.id } })).toMatchObject({ status: 'CANCELLED', checkId: null });
+    expect((await prisma.rankingRun.findUniqueOrThrow({ where: { id: uploaded.id } })).status).toBe('UPLOADED');
+    await prisma.rankingRun.deleteMany({ where: { id: { in: [uploaded.id, waiting.id, urgent.id] } } });
+  });
+
   it('leaves runs waiting while no rank source is connected', async () => {
     const run = await prisma.rankingRun.create({ data: { clientId, department: 'SEO', sourceFilename: 'w.xlsx', totalRows: 1, createdById: userId, rows: { create: [kw('demo widgets', 2)] } } });
     expect(await JOBS['rankings.run'].run({ prisma, now: () => new Date(), dataForSeo: null } as JobContext, {})).toEqual({ mode: 'off', checked: 0 });

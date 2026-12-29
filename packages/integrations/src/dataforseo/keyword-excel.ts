@@ -31,6 +31,8 @@ export interface KeywordExcelRow {
 
 export interface KeywordExcel {
   rows: KeywordExcelRow[];
+  /** The template columns found in the first row. */
+  columns: string[];
   /** Rows that cannot be checked, with the reason (shown before the run starts). */
   problems: Array<{ rowNumber: number; reason: string }>;
 }
@@ -122,5 +124,5 @@ export function readKeywordExcel(bytes: Uint8Array, maxRows = 2000): KeywordExce
     rows.push({ rowNumber, ...values, fullUrl: values.fullUrl || null, concatenate: values.concatenate || null });
   }
   if (rows.length > maxRows) throw new KeywordExcelError(`At most ${maxRows} keywords per run`);
-  return { rows, problems };
+  return { rows, problems, columns: (Object.keys(KEYWORD_COLUMNS) as Array<keyof typeof KEYWORD_COLUMNS>).filter((k) => cols[k] !== undefined).map((k) => KEYWORD_COLUMNS[k]) };
 }

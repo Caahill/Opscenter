@@ -18,6 +18,16 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { present, type Scope } from '@opshub/policy';
 import {
+  BulkRankingClientsInput,
+  type BulkRankingClientsInput as BulkInput,
+  ManualSendInput,
+  type ManualSendInput as ManualInput,
+  StartRankingRunInput,
+  type StartRankingRunInput as StartInput,
+  UrgentRankingRunInput,
+  type UrgentRankingRunInput as UrgentInput,
+  VerifiedRankingInput,
+  type VerifiedRankingInput as VerifiedInput,
   CreateRankingRunInput,
   type CreateRankingRunInput as CreateRun,
   CreateRankingSlotInput,
@@ -42,6 +52,7 @@ import { AckDto } from '../policy/dtos';
 import { sendXlsx } from '../worklog/worklog.controller';
 import { uploadLimits } from '../projects/projects.controller';
 import type { IncomingFile } from '../projects/projects.service';
+import { RankingChecksService } from './ranking-checks.service';
 import { RankingClientsService } from './ranking-clients.service';
 import { RankingRunsService } from './ranking-runs.service';
 import { RankingSlotsService } from './ranking-slots.service';
@@ -56,6 +67,7 @@ export class RankingsController {
     private readonly slots: RankingSlotsService,
     private readonly clients: RankingClientsService,
     private readonly queue: RankingRunsService,
+    private readonly checks: RankingChecksService,
   ) {}
 
   @Get()
@@ -97,6 +109,44 @@ export class RankingsController {
     @Param('checkId') checkId: string,
   ) {
     return this.rankings.runDetail(v, s, checkId);
+  }
+
+  /** Download Excel: the keyword template with the ranks filled in, for any run. */
+  @Get('runs/:checkId/excel')
+  @Requires('rankings.read')
+  async runExcel(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Param('checkId') checkId: string,
+    @Res() res: Response,
+  ) {
+    sendXlsx(res, await this.checks.excel(v, s, checkId));
+  }
+
+  /** Upload verified Excel: the corrected download replaces the run's ranks and writes the report. */
+  @Post('runs/:checkId/verified')
+  @HttpCode(200)
+  @Requires('rankings.report')
+  @UseInterceptors(FileInterceptor('file', { limits: uploadLimits() }))
+  verified(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Param('checkId') checkId: string,
+    @Body(new ZodPipe(VerifiedRankingInput)) body: VerifiedInput,
+    @UploadedFile() file: IncomingFile | undefined,
+  ) {
+    return this.checks.uploadVerified(v, s, checkId, body.resend === 'true', file);
+  }
+
+  @Delete('runs/:checkId')
+  @Requires('rankings.run')
+  async deleteRun(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Param('checkId') checkId: string,
+  ) {
+    await this.checks.remove(v, s, checkId);
+    return present(AckDto, { ok: true });
   }
 
   /** Reports tab (PRD 6.4): every run and where its client email stands. */
@@ -246,6 +296,43 @@ export class RankingsController {
     return this.reports.removeFile(v, s, id, fileId);
   }
 
+  @Post('reports/:id/regenerate')
+  @HttpCode(200)
+  @Requires('rankings.report')
+  regenerate(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string) {
+    return this.reports.regenerate(v, s, id);
+  }
+
+  @Post('reports/:id/reject')
+  @HttpCode(200)
+  @Requires('rankings.report')
+  reject(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string) {
+    return this.reports.setRejected(v, s, id, true);
+  }
+
+  /** Back to draft. */
+  @Post('reports/:id/reopen')
+  @HttpCode(200)
+  @Requires('rankings.report')
+  reopen(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string) {
+    return this.reports.setRejected(v, s, id, false);
+  }
+
+  /** Mark as sent manually: the date and the file the client got; no email goes out. */
+  @Post('reports/:id/sent-manually')
+  @HttpCode(200)
+  @Requires('rankings.report')
+  @UseInterceptors(FileInterceptor('file', { limits: uploadLimits() }))
+  sentManually(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Param('id') id: string,
+    @Body(new ZodPipe(ManualSendInput)) body: ManualInput,
+    @UploadedFile() file: IncomingFile | undefined,
+  ) {
+    return this.reports.markSent(v, s, id, body.sentOn, file);
+  }
+
   /** Approve and send, through the Ops Hub inbox. */
   @Post('reports/:id/send')
   @Requires('rankings.report')
@@ -329,6 +416,13 @@ export class RankingsController {
     return this.queue.list(v, s);
   }
 
+  /** Run queue: every team's runs in line. Declared before queue/:id. */
+  @Get('queue/line')
+  @Requires('rankings.read')
+  queueLine(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[]) {
+    return this.queue.line(v, s);
+  }
+
   @Get('queue/:id')
   @Requires('rankings.read')
   queueDetail(
@@ -339,7 +433,54 @@ export class RankingsController {
     return this.queue.detail(v, s, id);
   }
 
-  /** Upload the keyword Excel; the run joins the line straight away. */
+  /** Reads the chosen keyword Excel and saves nothing. */
+  @Post('queue/check')
+  @HttpCode(200)
+  @Requires('rankings.run')
+  @UseInterceptors(FileInterceptor('file', { limits: uploadLimits() }))
+  checkFile(@UploadedFile() file: IncomingFile | undefined) {
+    return this.queue.checkFile(file);
+  }
+
+  @Post('queue/:id/start')
+  @HttpCode(200)
+  @Requires('rankings.run')
+  start(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Param('id') id: string,
+    @Body(new ZodPipe(StartRankingRunInput)) body: StartInput,
+  ) {
+    return this.queue.start(v, s, id, body);
+  }
+
+  @Post('queue/:id/urgent')
+  @HttpCode(200)
+  @Requires('rankings.run')
+  urgent(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Param('id') id: string,
+    @Body(new ZodPipe(UrgentRankingRunInput)) body: UrgentInput,
+  ) {
+    return this.queue.makeUrgent(v, s, id, body.reason);
+  }
+
+  @Post('queue/:id/cancel')
+  @HttpCode(200)
+  @Requires('rankings.run')
+  cancel(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string) {
+    return this.queue.cancel(v, s, id);
+  }
+
+  @Post('queue/:id/rerun-failed')
+  @HttpCode(200)
+  @Requires('rankings.run')
+  rerunFailed(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string) {
+    return this.queue.rerunFailed(v, s, id);
+  }
+
+  /** Upload the keyword Excel; the run waits for Start run. */
   @Post('queue')
   @Requires('rankings.run')
   @UseInterceptors(FileInterceptor('file', { limits: uploadLimits() }))
@@ -354,7 +495,7 @@ export class RankingsController {
 
   @Delete('queue/:id')
   @Requires('rankings.run')
-  async cancelRun(
+  async removeRun(
     @CurrentViewer() v: AuthedViewer,
     @GrantedScopes() s: Scope[],
     @Param('id') id: string,
@@ -368,6 +509,19 @@ export class RankingsController {
   @Requires('rankings.read')
   manage(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[]) {
     return this.clients.list(v, s);
+  }
+
+  /** Set report type for the ticked clients; Pause and Activate. */
+  @Post('manage/bulk')
+  @HttpCode(200)
+  @Requires('rankings.manage')
+  async bulkClients(
+    @CurrentViewer() v: AuthedViewer,
+    @GrantedScopes() s: Scope[],
+    @Body(new ZodPipe(BulkRankingClientsInput)) body: BulkInput,
+  ) {
+    await this.clients.updateMany(v, s, body);
+    return present(AckDto, { ok: true });
   }
 
   @Put('manage/:clientId')

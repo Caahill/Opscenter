@@ -1,17 +1,20 @@
 // Rankings > Reports (PRD 6.4, like SERP Console's Reports): each run's client email. Write it from
 // the template, check it, then send it through the Ops Hub inbox with the keyword table attached.
 import type { RankingReportRowView, RankingSummaryView } from '@opshub/shared';
-import { Chip, EmptyState, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
+import { buttonVariants, Chip, EmptyState, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
 import Link from 'next/link';
 import { NoAccess } from '@/components/no-access';
 import { apiIfAllowed } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { ClientPicker } from '@/features/rankings/client-picker';
+import { DownloadExcel } from '@/features/rankings/download-excel';
 import { clientOptions, rankDay, teamLabel } from '@/features/rankings/parts';
 import { WriteReportButton } from '@/features/rankings/write-report-button';
 
 function Status({ row }: { row: RankingReportRowView }) {
   if (row.status === 'SENT') return <Chip tone="success">Sent {row.sentAt ? formatDate(row.sentAt) : ''}</Chip>;
+  if (row.status === 'SENT_MANUALLY') return <Chip tone="success">Sent manually {row.sentAt ? formatDate(row.sentAt) : ''}</Chip>;
+  if (row.status === 'REJECTED') return <Chip tone="danger">Rejected</Chip>;
   if (row.status === 'SENT_ELSEWHERE') return <Chip tone="muted">Sent from SERP Console</Chip>;
   if (row.status === 'DRAFT') return <Chip tone="accent">Draft</Chip>;
   return <Chip tone="warning">Not written</Chip>;
@@ -63,14 +66,17 @@ export default async function RankingReportsPage({ searchParams }: { searchParam
                 <TableCell>
                   <Status row={r} />
                 </TableCell>
-                <TableCell className="text-right">
-                  {r.reportId ? (
-                    <Link href={`/rankings/reports/${r.reportId}`} className="text-[13px] font-medium text-accent hover:underline">
-                      {r.status === 'SENT' ? 'View' : 'Open draft'}
-                    </Link>
-                  ) : r.status === 'NO_DRAFT' ? (
-                    <WriteReportButton checkId={r.checkId} />
-                  ) : null}
+                <TableCell>
+                  <span className="flex items-start justify-end gap-1.5">
+                    <DownloadExcel checkId={r.checkId} name={`${r.clientName}, ${rankDay(r.checkedOn)}`} />
+                    {r.reportId ? (
+                      <Link href={`/rankings/reports/${r.reportId}`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                        {r.status === 'DRAFT' ? 'Open draft' : 'View'}
+                      </Link>
+                    ) : r.status === 'NO_DRAFT' ? (
+                      <WriteReportButton checkId={r.checkId} />
+                    ) : null}
+                  </span>
                 </TableCell>
               </TableRow>
             ))}

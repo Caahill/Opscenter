@@ -1,11 +1,12 @@
 'use client';
 // New run (PRD 6.4, like SERP Console's "New Ranking Run"): upload the keyword Excel for a client,
-// take a run out of line, and Start all for a run slot.
-import type { RankingDepartment, RankingRunCreatedView, RankingSlotStartView } from '@opshub/shared';
-import { Button, Card, Checkbox, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Field, NativeSelect, SearchSelect, useConfirm } from '@opshub/ui';
+// and Start all for a run slot. The file is read first; the run starts from its own page.
+import type { RankingDepartment, RankingFileCheckView, RankingRunCreatedView, RankingSlotStartView } from '@opshub/shared';
+import { Button, Card, Checkbox, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Field, NativeSelect, SearchSelect } from '@opshub/ui';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
-import { send, SendError, useAction } from '@/lib/client';
+import { send, SendError, upload, useAction } from '@/lib/client';
 import { teamLabel } from './parts';
 
 type Team = { department: RankingDepartment; clients: Array<{ id: string; name: string }> };
@@ -38,7 +39,8 @@ export function NewRunForm({ teams, withRuns, startTeam, startClient }: { teams:
   const canNarrow = ranked.length > 0 && ranked.length < team.clients.length;
   const choices = canNarrow && !showNew ? ranked : team.clients;
   const [file, setFile] = useState<File | null>(null);
-  const [done, setDone] = useState<RankingRunCreatedView | null>(null);
+  const [found, setFound] = useState<RankingFileCheckView | null>(null);
+  const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const { run, busy, error, setError } = useAction();
 
@@ -46,8 +48,18 @@ export function NewRunForm({ teams, withRuns, startTeam, startClient }: { teams:
     if (!clientId) return setError('Pick a client');
     if (!file) return setError('Add the keyword Excel (.xlsx)');
     const out = await run(() => uploadRun(clientId, department, file));
-    if (out) {
-      setDone(out);
+    if (out) router.push(`/rankings/new/${out.run.id}`);
+  };
+
+  const choose = async (next: File | null) => {
+    setFile(next);
+    setFound(null);
+    setError(null);
+    if (!next) return;
+    const r = await run(() => upload<RankingFileCheckView>('/rankings/queue/check', next));
+    if (r) setFound(r);
+    else {
+      // A file that cannot be read is not kept.
       setFile(null);
       if (input.current) input.current.value = '';
     }
@@ -105,7 +117,7 @@ export function NewRunForm({ teams, withRuns, startTeam, startClient }: { teams:
           </label>
         ) : null}
       </div>
-      <label className="grid cursor-pointer place-items-center gap-1 rounded-md border border-dashed border-border px-4 py-6 text-center hover:bg-surface-2">
+      <label className="grid cursor-pointer place-items-center gap-1 rounded-md border border-dashed border-border px-4 py-6 text-center hover:bg-surface-alt">
         <span className="text-[14px] font-medium">{file ? file.name : 'Choose the keyword Excel'}</span>
         <span className="text-[12px] text-muted">{file ? `${Math.max(1, Math.round(file.size / 1024))} KB` : '.xlsx only'}</span>
         <input
@@ -114,24 +126,22 @@ export function NewRunForm({ teams, withRuns, startTeam, startClient }: { teams:
           aria-label="Keyword Excel"
           accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
           className="sr-only"
-          onChange={(e) => {
-            setFile(e.target.files?.[0] ?? null);
-            setDone(null);
-            setError(null);
-          }}
+          onChange={(e) => choose(e.target.files?.[0] ?? null)}
         />
       </label>
-      {error ? <p className="text-[13px] text-error" role="alert">{error}</p> : null}
-      {done ? (
-        <div className="rounded-md bg-surface-2 px-3 py-2 text-[13px]" role="status">
+      {error ? <p className="text-[13px] text-error" role="alert">{error.replace(/^file: /, '')}</p> : null}
+      {found ? (
+        <div className="rounded-md bg-surface-alt px-3 py-2 text-[13px]" role="status">
           <p>
-            Run added for <strong>{done.run.clientName}</strong> with {done.run.totalRows} {done.run.totalRows === 1 ? 'keyword' : 'keywords'}. It runs in the order it was added; you get a notification when it is done.
+            <strong>{found.rows}</strong> {found.rows === 1 ? 'keyword' : 'keywords'} ready. Columns found: {found.columns.join(', ')}.
           </p>
-          {done.problems.length ? (
+          {found.problemCount ? (
             <div className="mt-2">
-              <p className="font-medium">{done.problems.length} {done.problems.length === 1 ? 'row was' : 'rows were'} left out:</p>
+              <p className="font-medium">
+                {found.problemCount} {found.problemCount === 1 ? 'row is' : 'rows are'} left out:
+              </p>
               <ul className="mt-1 list-disc pl-5 text-muted">
-                {done.problems.slice(0, 10).map((p) => (
+                {found.problems.map((p) => (
                   <li key={p.rowNumber}>
                     Row {p.rowNumber}: {p.reason}
                   </li>
@@ -142,33 +152,14 @@ export function NewRunForm({ teams, withRuns, startTeam, startClient }: { teams:
         </div>
       ) : null}
       <div>
-        <Button variant="primary" disabled={busy} onClick={submit}>
-          {busy ? 'Uploading…' : 'Upload and start run'}
+        <Button variant="primary" disabled={busy || !found?.rows} onClick={submit}>
+          {busy ? (found ? 'Uploading…' : 'Reading the file…') : 'Upload and create run'}
+        </Button>
+        <Button variant="outline" className="ml-2" asChild>
+          <Link href="/rankings/runs">Cancel</Link>
         </Button>
       </div>
     </Card>
-  );
-}
-
-export function CancelRunButton({ id }: { id: string }) {
-  const { run, busy } = useAction();
-  const [confirm, dialog] = useConfirm();
-  return (
-    <>
-      <Button
-        size="inline"
-        variant="link"
-        disabled={busy}
-        onClick={async () => {
-          if (await confirm({ title: 'Take this run out of line?', description: 'No keyword has been checked yet. You can upload it again later.', confirmLabel: 'Remove', destructive: true })) {
-            await run(() => send('DELETE', `/rankings/queue/${id}`));
-          }
-        }}
-      >
-        Remove
-      </Button>
-      {dialog}
-    </>
   );
 }
 
@@ -221,7 +212,7 @@ export function StartAllButton({ slotId }: { slotId: string }) {
               Close
             </Button>
             <Button variant="primary" asChild>
-              <Link href="/rankings/new">See the runs</Link>
+              <Link href="/rankings/runs">See the runs</Link>
             </Button>
           </DialogFooter>
         </DialogContent>

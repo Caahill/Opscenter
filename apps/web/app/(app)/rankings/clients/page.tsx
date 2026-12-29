@@ -1,12 +1,13 @@
-// Rankings > Clients (PRD 6.4): each SEO and Advanced SEO client's latest run, and the
-// clients with no run yet.
+// Rankings > Clients (PRD 6.4): each SEO and Advanced SEO client's latest run and its ranking settings.
+// Clients are added, renamed and removed on the Clients page.
 // Admin and PMs see every client; the SEO and Advanced SEO teams see their own department's clients.
 import { RANKING_DEPARTMENTS, type RankingClientView, type RankingDepartment, type RankingSummaryView } from '@opshub/shared';
-import { Button, EmptyState, Input, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
+import { Button, EmptyState, Input } from '@opshub/ui';
 import Link from 'next/link';
 import { NoAccess } from '@/components/no-access';
-import { apiIfAllowed } from '@/lib/api';
-import { rankDay, ReportChip, Stat, teamLabel } from '@/features/rankings/parts';
+import { apiIfAllowed, getMe } from '@/lib/api';
+import { ClientsTable, type ClientRow } from '@/features/rankings/clients-table';
+import { Stat, teamLabel } from '@/features/rankings/parts';
 
 export default async function RankingsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const q = await searchParams;
@@ -19,20 +20,39 @@ export default async function RankingsPage({ searchParams }: { searchParams: Pro
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const wanted = (r: { department: RankingDepartment; clientName: string }) => (!team || r.department === team) && words.every((w) => r.clientName.toLowerCase().includes(w));
   const rows = all.filter(wanted);
-  const noRun = (tracked ?? []).filter((c) => c.active && c.runs === 0 && wanted(c));
+  const me = await getMe();
+  const merged = new Map<string, ClientRow>();
+  for (const s of rows) merged.set(`${s.clientId}:${s.department}`, { key: `${s.clientId}:${s.department}`, clientId: s.clientId, clientName: s.clientName, department: s.department, summary: s, settings: null });
+  for (const c of (tracked ?? []).filter(wanted)) {
+    const key = `${c.clientId}:${c.department}`;
+    merged.set(key, { key, clientId: c.clientId, clientName: c.clientName, department: c.department, summary: merged.get(key)?.summary ?? null, settings: c });
+  }
+  const everyone = [...merged.values()].sort((a, b) => a.clientName.localeCompare(b.clientName));
+  const has: Record<string, (r: ClientRow) => boolean> = {
+    active: (r) => r.settings?.active ?? false,
+    paused: (r) => r.settings?.active === false,
+    unconfirmed: (r) => r.settings?.reportConfirmed === false,
+  };
+  const show = q.show && q.show in has ? q.show : '';
+  const shown = show ? everyone.filter(has[show]!) : everyone;
+  const filters = [
+    { key: '', label: 'All', count: everyone.length },
+    { key: 'active', label: 'Active', count: everyone.filter(has.active!).length },
+    { key: 'paused', label: 'Paused', count: everyone.filter(has.paused!).length },
+    { key: 'unconfirmed', label: 'Report not confirmed', count: everyone.filter(has.unconfirmed!).length },
+  ];
   const sum = (k: 'keywords' | 'top10' | 'improved' | 'declined') => rows.reduce((n, r) => n + r[k], 0);
-  const link = (t?: RankingDepartment) => {
-    const s = new URLSearchParams({ ...(t ? { team: t } : {}), ...(search ? { q: search } : {}) }).toString();
+  const link = (t: RankingDepartment | undefined, f = show) => {
+    const s = new URLSearchParams({ ...(t ? { team: t } : {}), ...(search ? { q: search } : {}), ...(f ? { show: f } : {}) }).toString();
     return `/rankings/clients${s ? `?${s}` : ''}`;
   };
   const tab = (active: boolean) => `rounded-md px-3 py-1.5 text-[14px] font-medium ${active ? 'bg-primary text-on-primary' : 'text-muted hover:bg-surface-alt'}`;
 
   return (
     <div>
-
       {teams.length > 1 ? (
         <nav aria-label="Which team" className="mb-4 inline-flex gap-1 rounded-lg border border-border bg-canvas p-1">
-          <Link href={link()} className={tab(!team)} aria-current={!team ? 'page' : undefined}>
+          <Link href={link(undefined)} className={tab(!team)} aria-current={!team ? 'page' : undefined}>
             All
           </Link>
           {teams.map((d) => (
@@ -44,7 +64,7 @@ export default async function RankingsPage({ searchParams }: { searchParams: Pro
       ) : null}
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Clients" value={rows.length + noRun.length} hint={`${sum('keywords')} keywords tracked`} />
+        <Stat label="Clients" value={everyone.length} hint={`${sum('keywords')} keywords tracked`} />
         <Stat label="Keywords in top 10" value={sum('top10')} />
         <Stat label="Moved up" value={sum('improved')} tone="success" hint="Since the check before" />
         <Stat label="Moved down" value={sum('declined')} tone="error" hint="Since the check before" />
@@ -52,70 +72,42 @@ export default async function RankingsPage({ searchParams }: { searchParams: Pro
 
       <form className="mb-3 flex gap-2" action="/rankings/clients">
         {team ? <input type="hidden" name="team" value={team} /> : null}
+        {show ? <input type="hidden" name="show" value={show} /> : null}
         <Input name="q" defaultValue={search} placeholder="Search clients..." aria-label="Search clients" className="max-w-xs" />
         <Button type="submit" variant="secondary">
           Search
         </Button>
       </form>
 
-      {rows.length + noRun.length === 0 ? (
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <nav aria-label="Show clients" className="flex flex-wrap gap-1.5">
+          {filters.map((f) => (
+            <Link
+              key={f.key}
+              href={link(team, f.key)}
+              aria-current={show === f.key ? 'page' : undefined}
+              className={`rounded-full border px-3 py-1 text-[13px] font-medium ${show === f.key ? 'border-primary bg-primary text-on-primary' : 'border-border text-muted hover:text-ink'}`}
+            >
+              {f.label} ({f.count})
+            </Link>
+          ))}
+        </nav>
+        <p className="text-[13px] text-muted">
+          Add, rename or remove a client on the{' '}
+          <Link href="/clients" className="text-accent hover:underline">
+            Clients page
+          </Link>
+          .
+        </p>
+      </div>
+
+      {shown.length === 0 ? (
         <EmptyState
-          title={search || team ? 'No clients match' : 'No SEO clients yet'}
-          hint={search || team ? 'Try another search or team.' : 'A client shows here once it has an SEO or Advanced SEO project.'}
+          title={search || team || show ? 'No clients match' : 'No SEO clients yet'}
+          hint={search || team || show ? 'Try another search or filter.' : 'A client shows here once it has an SEO or Advanced SEO project.'}
         />
       ) : (
-        <Table aria-label="Rankings">
-          <TableHeader>
-            <TableRow>
-              <TableHead>Client</TableHead>
-              <TableHead>Team</TableHead>
-              <TableHead>Last checked</TableHead>
-              <TableHead className="text-right">Keywords</TableHead>
-              <TableHead className="text-right">Top 3</TableHead>
-              <TableHead className="text-right">Top 10</TableHead>
-              <TableHead className="text-right">Not ranking</TableHead>
-              <TableHead className="text-right">Up</TableHead>
-              <TableHead className="text-right">Down</TableHead>
-              <TableHead className="text-right">Avg position</TableHead>
-              <TableHead>Report</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((r) => (
-              <TableRow key={`${r.clientId}-${r.department}`}>
-                <TableCell>
-                  <Link href={`/rankings/${r.clientId}?team=${r.department}`} className="whitespace-nowrap font-medium hover:text-accent hover:underline">
-                    {r.clientName}
-                  </Link>
-                </TableCell>
-                <TableCell className="text-muted">{teamLabel(r.department)}</TableCell>
-                <TableCell className="whitespace-nowrap">{rankDay(r.checkedOn)}</TableCell>
-                <TableCell className="text-right">{r.keywords}</TableCell>
-                <TableCell className="text-right">{r.top3}</TableCell>
-                <TableCell className="text-right font-medium">{r.top10}</TableCell>
-                <TableCell className="text-right text-muted">{r.notRanking}</TableCell>
-                <TableCell className="text-right text-success">{r.improved || '-'}</TableCell>
-                <TableCell className="text-right text-error">{r.declined || '-'}</TableCell>
-                <TableCell className="text-right">{r.averagePosition ?? '-'}</TableCell>
-                <TableCell>
-                  <ReportChip sentAt={r.reportSentAt} />
-                </TableCell>
-              </TableRow>
-            ))}
-            {noRun.map((c) => (
-              <TableRow key={`${c.clientId}-${c.department}`}>
-                <TableCell className="whitespace-nowrap font-medium">{c.clientName}</TableCell>
-                <TableCell className="text-muted">{teamLabel(c.department)}</TableCell>
-                <TableCell colSpan={9} className="text-muted">
-                  No run yet.{' '}
-                  <Link href={`/rankings/new?client=${c.clientId}&team=${c.department}`} className="font-medium text-accent hover:underline">
-                    Start a run
-                  </Link>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <ClientsTable rows={shown} canEdit={me.permissions.includes('rankings.manage')} canRun={me.permissions.includes('rankings.run')} />
       )}
     </div>
   );
