@@ -1,7 +1,8 @@
 // Phase 1E response DTOs and mappers. Every property names a row in packages/policy fields.ts.
 // No DTO here carries the project value: Accounts sees the billed amount only (PRD OQ4 default).
-import type { BillingMessage, BillingRequest, Client, Package, Project, Task } from '@opshub/db';
+import type { BillingMessage, Payment, BillingRequest, Client, Package, Project, Task } from '@opshub/db';
 import { defineDto, present, type Presentable } from '@opshub/policy';
+import { presentLedger } from '../accounts/accounts.dto';
 
 export const BILLING_INCLUDE = {
   client: { select: { companyName: true, pmId: true, market: true } },
@@ -56,6 +57,8 @@ export const BillingRequestDetailDto = defineDto('BillingRequest', {
   messages: 'billingRequest.messages',
   billingContact: 'billingRequest.billingContact',
   invoiceDetails: 'billingRequest.invoiceDetails',
+  incentive: 'billingRequest.incentive',
+  ledger: 'billingRequest.ledger',
   can: 'billingRequest.can',
 });
 
@@ -129,7 +132,7 @@ export const BillingMessageDto = defineDto('BillingMessage', {
 export function presentBillingDetail(
   r: BillingRow,
   names: Map<string, string>,
-  parts: { tasks: Task[]; messages: BillingMessage[]; billingContact: Presentable | null; invoiceDetails: Presentable; can: string[] },
+  parts: { tasks: Task[]; messages: BillingMessage[]; billingContact: Presentable | null; invoiceDetails: Presentable; incentive: Presentable | null; payments: Payment[]; can: string[] },
 ) {
   const ctx = { clientPmId: r.client.pmId, requestedById: r.raisedById, entityId: r.id };
   return present(
@@ -142,6 +145,8 @@ export function presentBillingDetail(
       ),
       billingContact: parts.billingContact,
       invoiceDetails: parts.invoiceDetails,
+      incentive: parts.incentive,
+      ledger: presentLedger(r, parts.payments, names, ctx),
       can: parts.can,
     },
     ctx,

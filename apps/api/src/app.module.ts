@@ -12,6 +12,15 @@ import { NdaController } from './nda/nda.controller';
 import { NdaService } from './nda/nda.service';
 import { AddOnsController } from './add-ons/add-ons.controller';
 import { AddOnsService } from './add-ons/add-ons.service';
+import { SalesTeamController } from './sales-team/sales-team.controller';
+import { SalesTeamService } from './sales-team/sales-team.service';
+import { ContractsController } from './contracts/contracts.controller';
+import { ContractsService } from './contracts/contracts.service';
+import { AccountsController } from './accounts/accounts.controller';
+import { ExpensesService } from './accounts/expenses.service';
+import { PaymentsService } from './accounts/payments.service';
+import { IncentivesController } from './incentives/incentives.controller';
+import { IncentivesService } from './incentives/incentives.service';
 import { QuotesController } from './quotes/quotes.controller';
 import { QuotesService } from './quotes/quotes.service';
 import { PodsController } from './pods/pods.controller';
@@ -127,6 +136,10 @@ export class AppModule {
         BillingController,
         NdaController,
         QuotesController,
+        ContractsController,
+        IncentivesController,
+        AccountsController,
+        SalesTeamController,
         AddOnsController,
         RecruitController,
         PodsController,
@@ -196,6 +209,11 @@ export class AppModule {
         BillingService,
         NdaService,
         QuotesService,
+        ContractsService,
+        IncentivesService,
+        PaymentsService,
+        ExpensesService,
+        SalesTeamService,
         AddOnsService,
         RecruitService,
         PodsService,

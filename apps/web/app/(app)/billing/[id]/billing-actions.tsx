@@ -4,38 +4,18 @@ import { Button, Card, Input, Label, NativeSelect, Textarea } from '@opshub/ui';
 import { useState, type FormEvent } from 'react';
 import { send, useAction } from '@/lib/client';
 
-const today = () => new Date().toISOString().slice(0, 10);
-
 /**
  * Accounts (TechSpec 9.4): the invoice itself goes out through upload and approval (invoice-actions);
- * here Accounts marks it paid, or cancels (a credit note once invoiced).
+ * payments are in the ledger card; here Accounts cancels (a credit note once invoiced).
  */
 export function ProcessActions({ request }: { request: BillingRequestDetailView }) {
   const { run, error, busy } = useAction();
-  const [form, setForm] = useState({ paidAt: today(), cancelReason: '' });
+  const [form, setForm] = useState({ cancelReason: '' });
   const patch = (body: Record<string, unknown>) => run(() => send('PATCH', `/billing-requests/${request.id}`, body));
   return (
     <Card>
-      <Label>{request.status === 'INVOICED' ? 'Payment' : 'Cancel'}</Label>
-      {request.status === 'INVOICED' ? (
-        <form
-          className="mt-3 grid gap-2"
-          aria-label="Mark paid"
-          onSubmit={(e: FormEvent) => {
-            e.preventDefault();
-            void patch({ status: 'PAID', paidAt: form.paidAt });
-          }}
-        >
-          <label className="text-[13px] text-muted">
-            Paid on
-            <Input type="date" value={form.paidAt} onChange={(e) => setForm({ ...form, paidAt: e.target.value })} />
-          </label>
-          <Button type="submit" disabled={busy}>
-            Mark paid
-          </Button>
-        </form>
-      ) : null}
-      <div className={request.status === 'INVOICED' ? 'mt-4 grid gap-2 border-t border-surface-alt pt-3' : 'mt-3 grid gap-2'}>
+      <Label>Cancel</Label>
+      <div className="mt-3 grid gap-2">
         <Input aria-label="Cancel reason" placeholder={request.status === 'INVOICED' ? 'Reason (credit note)' : 'Reason'} value={form.cancelReason} onChange={(e) => setForm({ ...form, cancelReason: e.target.value })} />
         <Button type="button" variant="danger" disabled={busy || !form.cancelReason} onClick={() => void patch({ status: 'CANCELLED', cancelReason: form.cancelReason })}>
           Cancel request

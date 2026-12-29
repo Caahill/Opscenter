@@ -1,8 +1,8 @@
-import { BILLING_REASON_LABELS, BILLING_STATUS_LABELS, BILLING_STATUSES, DEPARTMENT_LABELS, type BillingOptionsView, type BillingRequestView, type BillingStatus, type MeView, type RenewalView } from '@opshub/shared';
+import { BILLING_REASON_LABELS, BILLING_STATUS_LABELS, BILLING_STATUSES, DEPARTMENT_LABELS, type BillingOptionsView, type BillingRequestView, type BillingStatus, type ContractView, type MeView, type RenewalView } from '@opshub/shared';
 import { Card, Chip, EmptyState, Masked, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { api } from '@/lib/api';
+import { api, apiIfAllowed } from '@/lib/api';
 import { AutoRefresh } from '@/components/auto-refresh';
 import { formatDate, formatMoney, plural } from '@/lib/format';
 import { RenewalActions } from './renewal-actions';
@@ -11,8 +11,8 @@ import { RequestInvoice } from './request-invoice';
 const TONE: Record<BillingStatus, 'accent' | 'warning' | 'success' | 'muted'> = { REQUESTED: 'warning', AWAITING_APPROVAL: 'warning', APPROVED: 'accent', INVOICED: 'accent', PAID: 'success', CANCELLED: 'muted' };
 
 /** PRD 4.4 Accounts workspace (and the PM's own requests): billing requests by status, and renewals due. */
-export default async function BillingPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const { tab: raw } = await searchParams;
+export default async function BillingPage({ searchParams }: { searchParams: Promise<{ tab?: string; contract?: string }> }) {
+  const { tab: raw, contract: contractId } = await searchParams;
   const me = await api<MeView>('/me');
   if (!me.permissions.includes('billing.read') && !me.permissions.includes('renewal.read')) redirect('/no-access');
   const tab = raw === 'renewals' || (BILLING_STATUSES as readonly string[]).includes(raw ?? '') ? raw! : 'REQUESTED';
@@ -23,6 +23,8 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const accounts = me.roles.includes('ACCOUNTS');
   const canAsk = me.permissions.includes('billing.create');
   const options = canAsk ? await api<BillingOptionsView>('/billing-requests/options') : null;
+  // From a signed contract (PRD 4.9): the form opens filled in from it.
+  const contract = canAsk && contractId ? await apiIfAllowed<ContractView>(`/contracts/${encodeURIComponent(contractId)}`) : null;
 
   return (
     <>
@@ -34,7 +36,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             ? 'Invoice requests from Sales and PMs, by status. Upload the invoice for approval, record payments, and message whoever asked.'
             : 'Invoices you asked for. Accounts makes the invoice, you approve it, then Accounts sends it to the client.'
         }
-        actions={options ? <RequestInvoice options={options} /> : undefined}
+        actions={options ? <RequestInvoice key={contract?.id ?? ''} options={options} contract={contract?.can.includes('INVOICE') ? contract : null} /> : undefined}
       />
       <nav className="mb-4 flex flex-wrap gap-2" aria-label="Billing views">
         {BILLING_STATUSES.map((s) => (

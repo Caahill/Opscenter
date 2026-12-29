@@ -34,8 +34,20 @@ test('PRD 1.1: a PM moves a project between stages and the move is logged', asyn
 test('PRD 1.1: all 12 department boards are reachable', async ({ page }) => {
   await signIn(page, PM);
   await page.goto('/boards/SEO');
-  const tabs = page.getByRole('navigation', { name: 'Departments' }).getByRole('link');
-  await expect(tabs).toHaveCount(12);
+  // Team tabs, then that team's boards (28 Dec 2026). Every tab is clicked and every board it lists is opened.
+  const teams = page.getByRole('navigation', { name: 'Teams', exact: true }).getByRole('link');
+  const boards = new Set<string>();
+  for (const team of await teams.allTextContents()) {
+    await teams.filter({ hasText: team }).click();
+    const list = page.getByRole('navigation', { name: `${team} boards`, exact: true }).getByRole('link');
+    await expect(list.first()).toBeVisible();
+    for (const name of await list.allTextContents()) {
+      await list.getByText(name, { exact: true }).click();
+      await expect(page.getByRole('heading', { level: 1, name: `${name} board`, exact: true })).toBeVisible();
+      boards.add(name);
+    }
+  }
+  expect(boards.size).toBe(12);
 });
 
 test('PRD 1.2: a client with SEO, Google Ads and AMC shows all three on one page', async ({ page }) => {

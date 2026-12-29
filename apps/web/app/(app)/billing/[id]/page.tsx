@@ -9,9 +9,12 @@ import {
   type BillingRequestDetailView,
   type Duration,
   type MeView,
+  type SalesPersonView,
 } from '@opshub/shared';
 import { Card, Chip, Field, Label, Masked, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
+import { LedgerCard } from '@/features/accounts/ledger-card';
+import { RequestIncentive } from '@/features/incentives/incentive-parts';
 import { api } from '@/lib/api';
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
 import { BillingMessages, OwnerActions, ProcessActions } from './billing-actions';
@@ -20,6 +23,7 @@ import { ApproveInvoice, InvoiceStatus, RequestProgress, SendInvoice, UploadInvo
 export default async function BillingRequestPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const [me, r] = await Promise.all([api<MeView>('/me'), api<BillingRequestDetailView>(`/billing-requests/${id}`)]);
+  const people = me.permissions.includes('incentive.manage') ? await api<SalesPersonView[]>('/sales-team') : null;
   const contact = r.billingContact;
   const d = r.invoiceDetails;
   // Admin and the client's PM can fill gaps under Clients; others ask them.
@@ -99,7 +103,7 @@ export default async function BillingRequestPage({ params }: { params: Promise<{
               <Field label="Email">{contact ? show(contact.email) : missing}</Field>
               <Field label="Address">{show(d.billingAddress, true)}</Field>
               <Field label="GST number">{d.market === 'IN' ? show(d.taxId) : d.taxId ? <Masked value={d.taxId} /> : <span className="text-muted">Not needed outside India</span>}</Field>
-              <Field label="Total amount">
+              <Field label="Amount before GST">
                 <Masked value={r.amount === undefined ? undefined : formatMoney(r.amount, r.currency)} />
               </Field>
               <Field label="Package">
@@ -149,8 +153,10 @@ export default async function BillingRequestPage({ params }: { params: Promise<{
           {r.can.includes('SEND') ? <SendInvoice request={r} /> : null}
           {r.can.includes('APPROVE') ? <ApproveInvoice request={r} /> : null}
           {r.can.includes('UPLOAD') ? <UploadInvoice request={r} /> : null}
+          <LedgerCard request={r} />
           {r.can.includes('PROCESS') ? <ProcessActions request={r} /> : null}
           {r.can.includes('EDIT') ? <OwnerActions request={r} /> : null}
+          <RequestIncentive requestId={r.id} incentive={r.incentive} people={people} cancelled={r.status === 'CANCELLED'} />
         </div>
       </div>
     </>

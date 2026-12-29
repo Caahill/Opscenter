@@ -100,12 +100,12 @@ describe('TechSpec 9.4 state machine and the Accounts workspace (PRD 4.4)', () =
 
     const invoiced = await patch('ACCOUNTS', url, { status: 'INVOICED', invoiceNo: `INV-${RUN}`, invoicedAt: '2026-11-10' });
     expect(invoiced.status).toBe(200);
-    expect(invoiced.body).toMatchObject({ status: 'INVOICED', invoiceNo: `INV-${RUN}`, invoicedAt: '2026-11-10T00:00:00.000Z', can: ['PROCESS'] });
+    expect(invoiced.body).toMatchObject({ status: 'INVOICED', invoiceNo: `INV-${RUN}`, invoicedAt: '2026-11-10T00:00:00.000Z', can: ['PROCESS', 'LEDGER'] });
     expect((await patch('PM_OWN', url, { amount: '1' })).status).toBe(422); // too late to edit
     expect((await patch('PM_OWN', url, { status: 'CANCELLED', cancelReason: 'x' })).status).toBe(403); // Accounts issues a credit note
 
     const paid = await patch('ACCOUNTS', url, { status: 'PAID', paidAt: '2026-11-20' });
-    expect(paid.body).toMatchObject({ status: 'PAID', paidAt: '2026-11-20T00:00:00.000Z', can: [] });
+    expect(paid.body).toMatchObject({ status: 'PAID', paidAt: '2026-11-20T00:00:00.000Z', can: ['LEDGER'], ledger: { outstanding: '0.00' } });
     expect((await patch('ACCOUNTS', url, { status: 'CANCELLED', cancelReason: 'x' })).status).toBe(422);
     const pm = await get('PM_OWN', '/api/v1/notifications');
     expect(pm.body.items.some((x: { link: string; title: string }) => x.link === `/billing/${r.id}` && x.title.endsWith('paid'))).toBe(true);

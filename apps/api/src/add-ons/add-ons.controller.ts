@@ -4,7 +4,6 @@ import {
   CreateAddOnInput,
   DeclineAddOnInput,
   ListAddOnsQuery,
-  type CreateAddOnInput as CreateAddOn,
   type DeclineAddOnInput as DeclineAddOn,
   type ListAddOnsQuery as ListAddOns,
 } from '@opshub/shared';
@@ -26,8 +25,9 @@ export class AddOnsController {
 
   @Post('projects/:id/add-ons')
   @Requires('addon.request')
-  create(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string, @Body(new ZodPipe(CreateAddOnInput)) body: CreateAddOn) {
-    return this.addOns.create(v, s, id, body);
+  // The body is checked after the project scope, so someone outside it gets 404 and learns nothing.
+  create(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string, @Body() body: unknown) {
+    return this.addOns.create(v, s, id, (input) => new ZodPipe(CreateAddOnInput).transform(input), body);
   }
 
   @Get('add-ons')

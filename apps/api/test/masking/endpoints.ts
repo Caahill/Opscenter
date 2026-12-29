@@ -31,6 +31,12 @@ const demoBilling = async (ctx: TestContext) =>
   (await ctx.prisma.billingRequest.findFirstOrThrow({ where: { client: { companyName: 'Demo Co' }, reason: 'ADDITIONAL_TASK' }, orderBy: { createdAt: 'asc' } })).id;
 
 // A Demo Co quotation by its PM: 38475.50 plus GST 18% (6925.59) is 45401.09 (quotes.api.test covers the flow).
+/** The contract of the Demo Co quotation (PRD 4.9), made once per database. */
+const demoContract = async (ctx: TestContext) => {
+  const quotationId = await demoQuote(ctx);
+  const { clientId } = await ctx.prisma.quotation.findUniqueOrThrow({ where: { id: quotationId } });
+  return (await ctx.prisma.contract.upsert({ where: { quotationId }, update: {}, create: { quotationId, clientId } })).id;
+};
 /** An open add-on request on the Demo Co SEO project (PRD 4.7), made once per database. */
 const demoAddOn = async (ctx: TestContext) => {
   const projectId = await demoProject(ctx, 'SEO');
@@ -93,6 +99,7 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
   { route: '/api/v1/users' },
   { route: '/api/v1/users', url: async () => '/api/v1/users?includeInactive=true' },
   { route: '/api/v1/teams' },
+  { route: '/api/v1/sales-team' },
   { route: '/api/v1/audit-log' },
   { route: '/api/v1/dev/policy-preview' },
 
@@ -242,9 +249,17 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
   { route: '/api/v1/billing-requests', url: async (c) => `/api/v1/billing-requests?clientId=${await demoClient(c)}` },
   { route: '/api/v1/billing-requests/:id', url: async (c) => `/api/v1/billing-requests/${await demoBilling(c)}` },
   { route: '/api/v1/billing-requests/options' },
+  { route: '/api/v1/accounts/outstanding' },
+  { route: '/api/v1/accounts/expenses', url: async () => '/api/v1/accounts/expenses?month=2026-12' },
+  { route: '/api/v1/accounts/reconcile', url: async () => '/api/v1/accounts/reconcile?month=2026-12' },
+  { route: '/api/v1/incentives' },
+  { route: '/api/v1/incentive-rates' },
+  { route: '/api/v1/contracts' },
+  { route: '/api/v1/contracts/:id', url: async (c) => `/api/v1/contracts/${await demoContract(c)}` },
   { route: '/api/v1/ndas' },
   { route: '/api/v1/ndas/:id', url: async (c) => `/api/v1/ndas/${await demoNda(c)}` },
   { route: '/api/v1/quote-prices' },
+  { route: '/api/v1/quote-templates' },
   { route: '/api/v1/quote-clients' },
   { route: '/api/v1/quotes', url: async (c) => (await demoQuote(c), '/api/v1/quotes') },
   // Add-on requests (PRD 4.7).
@@ -290,6 +305,8 @@ export const MASKING_EXEMPT: Record<string, string> = {
   '/api/v1/billing-requests/:id/invoice': 'invoice PDF download; same row scope as /billing-requests/:id (invoice.api.test)',
   '/api/v1/ndas/:id/file': 'NDA PDF download; same row scope as /ndas/:id (nda.api.test)',
   '/api/v1/quotes/:id/pdf': 'quotation PDF; only Admin, the client PM and whoever made it (quotes.api.test)',
+  '/api/v1/contracts/:id/pdf': 'contract PDF; only Admin, the client PM and whoever made the quotation (contracts.api.test)',
+  '/api/v1/contracts/:id/signed': 'signed contract PDF; same people as /contracts/:id/pdf (contracts.api.test)',
   '/api/v1/recruit/files/:id': 'resume download; HR and Admin only (recruit.api.test)',
   '/api/v1/recruit/mis/export': 'Excel download of /recruit/mis; HR and Admin only (recruit.api.test)',
   '/healthz': 'static status',

@@ -74,10 +74,10 @@ export class SendService {
   /**
    * Sends with every rule of send() and returns the new message id (used by ranking reports, PRD 6.4).
    * `checkedBy` names a caller that already decided this person may send this one message (an approved
-   * invoice to the client's billing contact, PRD 4.4, or a quotation sent by whoever may make it, PRD 4.6); it
+   * invoice to the client's billing contact, PRD 4.4, or a quotation or contract sent by whoever may make it, PRD 4.6, 4.9); it
    * skips only the role check on messaging the client.
    */
-  async deliver(v: AuthedViewer, scopes: Scope[], input: SendMessageInput, files: IncomingFile[] = [], checkedBy?: 'billing-approval' | 'quotation'): Promise<string> {
+  async deliver(v: AuthedViewer, scopes: Scope[], input: SendMessageInput, files: IncomingFile[] = [], checkedBy?: 'billing-approval' | 'quotation' | 'contract'): Promise<string> {
     const original = input.replyToId ? await this.scopes.requireCommunication(v, scopesFor(v.roles, 'inbox.read'), input.replyToId) : null;
     if (original && !original.clientId) throw Errors.invalidState('Link this message to a client before replying');
     const clientId = original?.clientId ?? input.clientId!;

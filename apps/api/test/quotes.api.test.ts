@@ -2,7 +2,8 @@
 // contact id, replies spotted from the client's email, and the 3-day no-reply reminder. Invented data only.
 import { FakeGmailClient, mimeToGmailPayload, parseGmailMessage } from '@opshub/integrations';
 import { sendQuoteFollowups } from '@opshub/db';
-import type { QuoteClientOption, QuotePriceView, QuoteView } from '@opshub/shared';
+import { scopeFromTemplate, type QuoteClientOption, type QuotePriceView, type QuoteTemplateView, type QuoteView } from '@opshub/shared';
+import { PDFDocument } from 'pdf-lib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GMAIL } from '../src/inbox/providers';
 import { AS, RUN, startApp, type TestContext } from './helpers';
@@ -12,6 +13,7 @@ let ctx: TestContext;
 let gmail: FakeGmailClient;
 const SALES = `q.sales.${RUN}@dev.local`;
 const SALES2 = `q.sales2.${RUN}@dev.local`;
+const MGR = `q.mgr.${RUN}@dev.local`;
 const FOLLOW = `q.follow.${RUN}@dev.local`;
 const cookie = (who: string) => ctx.cookieFor(who in AS ? AS[who as Who] : who);
 const get = async (who: string, url: string) => ctx.http().get(url).set('Cookie', await cookie(who));
@@ -44,6 +46,7 @@ beforeAll(async () => {
     (await ctx.prisma.team.findFirst({ where: { department: 'PRE_SALES' } })) ?? (await ctx.prisma.team.create({ data: { name: `Pre-Sales ${RUN}`, department: 'PRE_SALES' } }));
   await ctx.prisma.user.create({ data: { email: SALES, name: 'Quinn Sales', roles: ['TEAM_MEMBER'], teamId: sales.id } });
   await ctx.prisma.user.create({ data: { email: SALES2, name: 'Quentin Sales', roles: ['TEAM_MEMBER'], teamId: sales.id } });
+  await ctx.prisma.user.create({ data: { email: MGR, name: 'Mona Manager', roles: ['TEAM_MEMBER'], teamId: sales.id, salesLevel: 'MANAGEMENT' } });
   // In no team, so it changes no team's head count in other test files.
   await ctx.prisma.user.create({ data: { email: FOLLOW, name: 'Fay Follow', roles: ['TEAM_MEMBER'], extraAccess: ['quote.followup'] } });
 });
@@ -69,6 +72,79 @@ describe('price list', () => {
       expect((await patch(who, `/api/v1/quote-prices/${shopify.id}`, { price: '1' })).status, who).toBe(403);
     }
     for (const who of OTHERS) expect((await get(who, '/api/v1/quote-prices')).status, who).toBe(403);
+  });
+});
+
+describe('templates per service', () => {
+  const template = { name: `Template ${RUN}`, plans: ['Basic', 'Plus'], rows: [{ label: 'Posts', values: ['8', '12'] }, { label: 'Strategy call', values: ['No', 'Yes'] }], sections: [{ title: 'Reports', items: ['Monthly report'] }], clientNeeds: ['Logo'], terms: ['Unused posts do not carry over.'] };
+
+  it('every service on the price list starts with one; Admin edits, quotation makers read, others are refused', async () => {
+    const all = (await get('ADMIN', '/api/v1/quote-templates')).body as QuoteTemplateView[];
+    expect(all.map((t) => t.name)).toEqual(expect.arrayContaining(['Common terms', 'SEO', 'SEO + AEO + GEO', 'Google Ads', 'Social Media', 'Website', 'E-commerce website', 'AMC', 'Speed audit', 'Meta Ads', 'Graphic design', 'Content']));
+    for (const t of all) for (const r of t.rows) expect(r.values.length, `${t.name}: ${r.label}`).toBe(Math.max(1, t.plans.length));
+    const prices = (await get('ADMIN', '/api/v1/quote-prices')).body as QuotePriceView[];
+    expect(prices.filter((p) => p.id.startsWith('qp_') && !p.templateId)).toEqual([]);
+    expect(prices.find((p) => p.id === 'qp_seo_plan2')).toMatchObject({ templateId: 'qt_seo', plan: 'Plan 2', price: null });
+
+    const made = await post('ADMIN', '/api/v1/quote-templates', template);
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const id = (made.body as QuoteTemplateView).id;
+    for (const who of ['PM_OWN', SALES]) {
+      expect(((await get(who, '/api/v1/quote-templates')).body as QuoteTemplateView[]).find((t) => t.id === id), who).toMatchObject(template);
+      expect((await patch(who, `/api/v1/quote-templates/${id}`, template)).status, who).toBe(403);
+      expect((await post(who, '/api/v1/quote-templates', template)).status, who).toBe(403);
+    }
+    for (const who of OTHERS) expect((await get(who, '/api/v1/quote-templates')).status, who).toBe(403);
+
+    // One value per plan; a price row takes only a plan of its template, and that plan cannot then be removed.
+    expect((await patch('ADMIN', `/api/v1/quote-templates/${id}`, { ...template, rows: [{ label: 'Posts', values: ['8'] }] })).status).toBe(400);
+    const row = { group: 'Test', name: `Row ${RUN}`, unit: 'MONTHLY', templateId: id };
+    expect((await post('ADMIN', '/api/v1/quote-prices', { ...row, plan: 'Gold' })).status).toBe(400);
+    expect((await post('ADMIN', '/api/v1/quote-prices', { ...row, templateId: 'qt_common' })).status).toBe(400);
+    expect((await post('ADMIN', '/api/v1/quote-prices', { ...row, plan: 'Plus' })).body).toMatchObject({ templateId: id, plan: 'Plus' });
+    expect((await patch('ADMIN', `/api/v1/quote-templates/${id}`, { ...template, plans: ['Basic'], rows: [] })).status).toBe(400);
+    // Hidden ones are for Admin only.
+    expect((await patch('ADMIN', `/api/v1/quote-templates/${id}`, { ...template, active: false })).body).toMatchObject({ active: false });
+    expect(((await get(SALES, '/api/v1/quote-templates')).body as QuoteTemplateView[]).some((t) => t.id === id)).toBe(false);
+  });
+
+  it('a line keeps its own copy, a gap stops sending, and common terms are fixed when it is sent', async () => {
+    const l = await lead();
+    const seo = ((await get(SALES, '/api/v1/quote-templates')).body as QuoteTemplateView[]).find((t) => t.id === 'qt_seo')!;
+    const scope = scopeFromTemplate(seo, 'Plan 1');
+    const line = { name: 'SEO Plan 1', unit: 'MONTHLY', price: '30000', timeline: [], scope };
+    const q = (await post(SALES, '/api/v1/quotes', { clientId: l.clientId, contactId: l.contactId, currency: 'INR', items: [line] })).body as QuoteView;
+    expect(q.items[0]!.scope).toMatchObject({ plan: 'Plan 1', included: expect.arrayContaining([{ label: 'Keywords', value: '30' }]) });
+
+    // The seeded baseline report time is still open, so it cannot go out.
+    const sentBefore = gmail.sent.length;
+    const blocked = await post(SALES, `/api/v1/quotes/${q.id}/send`);
+    expect(blocked.status).toBe(400);
+    expect(JSON.stringify(blocked.body)).toContain('Fill in [');
+    expect(gmail.sent.length).toBe(sentBefore);
+
+    // Filled in on this quotation only; phone numbers typed into the wording are masked.
+    const filled = { ...scope, sections: [{ title: 'Reports', items: ['Baseline report: same day'] }], clientNeeds: ['Call +91 98200 55555'] };
+    const ed = (await patch(SALES, `/api/v1/quotes/${q.id}`, { items: [{ ...line, scope: filled }] })).body as QuoteView;
+    expect(ed.items[0]!.scope!.sections).toEqual(filled.sections);
+    expect(ed.items[0]!.scope!.clientNeeds[0]).toContain('[phone hidden]');
+    // A hidden phone reads as a gap too, so it is taken out before sending.
+    expect((await post(SALES, `/api/v1/quotes/${q.id}/send`)).status).toBe(400);
+    await patch(SALES, `/api/v1/quotes/${q.id}`, { items: [{ ...line, scope: { ...filled, clientNeeds: ['Website access'] } }] });
+    const pdf = await ctx.http().get(`/api/v1/quotes/${q.id}/pdf`).set('Cookie', await cookie(SALES)).buffer(true).parse((r, cb) => {
+      const chunks: Buffer[] = [];
+      r.on('data', (c: Buffer) => chunks.push(c));
+      r.on('end', () => cb(null, Buffer.concat(chunks)));
+    });
+    expect(pdf.status).toBe(200);
+    expect((await PDFDocument.load(pdf.body as Buffer)).getPageCount()).toBeGreaterThanOrEqual(2);
+
+    expect((await post(SALES, `/api/v1/quotes/${q.id}/send`)).body).toMatchObject({ status: 'SENT' });
+    const common = ((await get('ADMIN', '/api/v1/quote-templates')).body as QuoteTemplateView[]).find((t) => t.id === 'qt_common')!;
+    const { id: _id, ...body } = common;
+    await patch('ADMIN', '/api/v1/quote-templates/qt_common', { ...body, terms: [...common.terms, `Later term ${RUN}`] });
+    expect((await ctx.prisma.quotation.findUniqueOrThrow({ where: { id: q.id } })).terms).toEqual(common.terms);
+    await patch('ADMIN', '/api/v1/quote-templates/qt_common', body);
   });
 });
 
@@ -103,17 +179,21 @@ describe('quotations', () => {
     expect(q.notes).toContain('[phone hidden]');
     expect(new Date(q.validUntil).getTime()).toBeGreaterThan(Date.now() + 28 * 86_400_000);
 
-    // Prices: the maker, the client's PM and Admin. Another salesperson sees the quotation, not the prices.
+    // Prices: the maker, the client's PM and Admin. Sales management sees the
+    // quotation, not the prices; another executive does not see it (PRD 4.8, sales-team.api.test).
     for (const who of [SALES, 'PM_OWN', 'ADMIN']) {
       const seen = (await get(who, `/api/v1/quotes/${q.id}`)).body as QuoteView;
       expect(seen.total, who).toBe('88500.59');
       expect(seen.items[1]!.price, who).toBe('45000.50');
     }
-    const other = (await get(SALES2, `/api/v1/quotes/${q.id}`)).body as QuoteView;
+    const other = (await get(MGR, `/api/v1/quotes/${q.id}`)).body as QuoteView;
     expect(other).toMatchObject({ number: q.number, status: 'DRAFT', can: [] });
     expect(JSON.stringify(other)).not.toMatch(/88500|75000|45000|30000/);
-    expect((await get(SALES2, `/api/v1/quotes/${q.id}/pdf`)).status).toBe(403);
-    expect((await patch(SALES2, `/api/v1/quotes/${q.id}`, { notes: 'x' })).status).toBe(403);
+    expect((await get(MGR, `/api/v1/quotes/${q.id}/pdf`)).status).toBe(403);
+    expect((await patch(MGR, `/api/v1/quotes/${q.id}`, { notes: 'x' })).status).toBe(403);
+    expect((await get(SALES2, `/api/v1/quotes/${q.id}`)).status).toBe(404);
+    expect((await get(SALES2, `/api/v1/quotes/${q.id}/pdf`)).status).toBe(404);
+    expect((await patch(SALES2, `/api/v1/quotes/${q.id}`, { notes: 'x' })).status).toBe(404);
     // Another PM, and roles without quotations, see nothing.
     expect((await get('PM_OTHER', `/api/v1/quotes/${q.id}`)).status).toBe(404);
     expect(((await get('PM_OTHER', '/api/v1/quotes')).body as QuoteView[]).some((x) => x.id === q.id)).toBe(false);
@@ -149,7 +229,8 @@ describe('quotations', () => {
     const other = await lead();
     expect((await patch(SALES, `/api/v1/quotes/${q.id}`, { contactId: other.contactId })).status).toBe(400);
     await patch(SALES, `/api/v1/quotes/${q.id}`, { contactId: l.contactId });
-    expect((await post(SALES2, `/api/v1/quotes/${q.id}/send`)).status).toBe(403);
+    expect((await post(MGR, `/api/v1/quotes/${q.id}/send`)).status).toBe(403);
+    expect((await post(SALES2, `/api/v1/quotes/${q.id}/send`)).status).toBe(404);
 
     const before = gmail.sent.length;
     const sent = await post(SALES, `/api/v1/quotes/${q.id}/send`);
@@ -189,10 +270,11 @@ describe('quotations', () => {
     const q = res.body as QuoteView;
     expect([403, 404]).toContain((await post('PM_OTHER', '/api/v1/quotes', { clientId: own.id, currency: 'USD', items })).status);
     expect((await get('PM_OTHER', `/api/v1/quotes/${q.id}`)).status).toBe(404);
-    // Pre-Sales sees it (the team shares leads and clients) but without prices, and cannot act on it.
-    const seen = (await get(SALES, `/api/v1/quotes/${q.id}`)).body as QuoteView;
+    // Sales management sees it without prices and cannot act on it; an executive does not see it.
+    expect((await get(SALES, `/api/v1/quotes/${q.id}`)).status).toBe(404);
+    const seen = (await get(MGR, `/api/v1/quotes/${q.id}`)).body as QuoteView;
     expect(seen.total).toBeUndefined();
-    expect((await post(SALES, `/api/v1/quotes/${q.id}/cancel`)).status).toBe(403);
+    expect((await post(MGR, `/api/v1/quotes/${q.id}/cancel`)).status).toBe(403);
     // Admin may act on any quotation.
     await ctx.prisma.quotation.update({ where: { id: q.id }, data: { status: 'SENT', sentAt: new Date() } });
     expect((await post('ADMIN', `/api/v1/quotes/${q.id}/lost`, {})).status).toBe(400);
@@ -210,14 +292,18 @@ describe('3-day reminders', () => {
     await post(SALES, `/api/v1/quotes/${q.id}/send`);
     const day = (d: string) => new Date(`${d}T04:30:00Z`); // 10:00 IST
     await ctx.prisma.quotation.update({ where: { id: q.id }, data: { sentAt: new Date('2031-05-01T06:00:00Z') } });
-    const mine = () => ctx.prisma.notification.findMany({ where: { kind: 'QUOTE', link: `/quotes/${q.id}`, title: { contains: 'no reply yet' } }, include: { user: { select: { email: true } } } });
+    // Other test files may have ticked people of their own, so this counts one holder's alerts and checks
+    // that everyone reminded is ticked.
+    const all = () => ctx.prisma.notification.findMany({ where: { kind: 'QUOTE', link: `/quotes/${q.id}`, title: { contains: 'no reply yet' } }, include: { user: { select: { email: true, extraAccess: true } } } });
+    const mine = async () => (await all()).filter((a) => a.user.email === FOLLOW);
 
     await sendQuoteFollowups(ctx.prisma, day('2031-05-03'));
-    expect(await mine()).toEqual([]);
+    expect(await all()).toEqual([]);
     const r = await sendQuoteFollowups(ctx.prisma, day('2031-05-04'));
     expect(r.reminded).toBeGreaterThanOrEqual(1);
     let alerts = await mine();
     expect(alerts.map((a) => a.user.email)).toEqual([FOLLOW]);
+    expect((await all()).filter((a) => !a.user.extraAccess.includes('quote.followup'))).toEqual([]);
     expect(alerts[0]!.title).toBe(`Quotation ${q.number} to ${l.companyName}: 3 days, no reply yet`);
     // Same day again, and the next two days: nothing new.
     await sendQuoteFollowups(ctx.prisma, day('2031-05-04'));

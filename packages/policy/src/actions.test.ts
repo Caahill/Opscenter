@@ -91,6 +91,26 @@ describe('billing (PRD access matrix: billing requests)', () => {
   });
 });
 
+describe('sales incentives (PRD 4.10)', () => {
+  it('Admin sets the %, Accounts pays out, Pre-Sales reads its own, nobody else reaches them', () => {
+    for (const role of ROLES) {
+      expect(scopesFor([role], 'incentive.manage'), role).toEqual(role === 'ADMIN' ? ['ALL'] : []);
+      expect(scopesFor([role], 'incentive.pay').length > 0, role).toBe(['ADMIN', 'ACCOUNTS'].includes(role));
+    }
+    for (const role of ['TEAM_LEADER', 'TEAM_MEMBER'] as const) {
+      expect(scopesFor([role], 'incentive.read', ['PRE_SALES'])).toEqual(['SALES_TEAM']);
+      expect(scopesFor([role], 'incentive.read', ['SEO'])).toEqual([]);
+    }
+    for (const role of ['PM', 'HR'] as const) expect(scopesFor([role], 'incentive.read')).toEqual([]);
+  });
+});
+
+describe('accounts module (PRD 4.11)', () => {
+  it('is for Accounts and Admin only', () => {
+    for (const role of ROLES) expect(scopesFor([role], 'accounts.manage'), role).toEqual(role === 'ADMIN' ? ['ALL'] : role === 'ACCOUNTS' ? ['BILLING'] : []);
+  });
+});
+
 describe('inbox (PRD access matrix: client email and WhatsApp threads)', () => {
   it('HR has no inbox; only Admin manages mailboxes', () => {
     expect(scopesFor(['HR'], 'inbox.read')).toEqual([]);
