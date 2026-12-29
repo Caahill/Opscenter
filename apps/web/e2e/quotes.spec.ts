@@ -44,7 +44,7 @@ test('Admin adds a template with plans, links a price to it and a quotation take
   await page.getByRole('combobox', { name: 'Client or lead' }).fill(company);
   await page.getByRole('option', { name: new RegExp(company) }).click();
   await page.getByRole('button', { name: `+ ${name}` }).click();
-  const line = page.getByRole('group', { name: 'Service 1' });
+  const line = page.getByRole('group', { name: 'Service 1', exact: true });
   await expect(line).toContainText('Still to fill in: [number]');
   await line.getByText('Scope and terms: Plus').click();
   await expect(line.getByLabel('Included', { exact: true })).toHaveValue('Posts | 12\nStrategy call');
