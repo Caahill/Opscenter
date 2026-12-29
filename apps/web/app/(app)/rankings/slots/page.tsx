@@ -2,6 +2,7 @@
 // Advanced SEO teams do not run at the same time. Another team's slot shows its time only.
 import type { RankingSlotOptionsView, RankingSlotView } from '@opshub/shared';
 import { Chip, EmptyState, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
+import Link from 'next/link';
 import { NoAccess } from '@/components/no-access';
 import { apiIfAllowed, getMe } from '@/lib/api';
 import { formatDate } from '@/lib/format';
@@ -30,6 +31,9 @@ export default async function RankingSlotsPage() {
 
   return (
     <div className="grid gap-4">
+      <Link href="/rankings/runs" className="text-[14px] text-muted hover:text-accent">
+        ← Runs
+      </Link>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-2xl text-[14px] text-muted">
           Book your team&apos;s time for ranking runs. Everyone gets a reminder when the slot opens. Press Start all then to run every client of the slot again with its last keywords.

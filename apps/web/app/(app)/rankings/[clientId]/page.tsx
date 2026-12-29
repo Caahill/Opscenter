@@ -5,6 +5,7 @@ import { Card, CardTitle } from '@opshub/ui';
 import Link from 'next/link';
 import { NoAccess } from '@/components/no-access';
 import { apiIfAllowed, apiIfVisible } from '@/lib/api';
+import { DownloadExcel } from '@/features/rankings/download-excel';
 import { KeywordTable } from '@/features/rankings/keyword-table';
 import { rankDay, ReportChip, Stat, teamLabel } from '@/features/rankings/parts';
 
@@ -29,7 +30,8 @@ export default async function ClientRankingsPage({ params, searchParams }: { par
         </p>
         <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-[20px] font-semibold">{s.clientName}</h2>
-          <span className="flex gap-4 text-[14px] font-medium">
+          <span className="flex flex-wrap items-center gap-4 text-[14px] font-medium">
+            <DownloadExcel checkId={s.checkId} />
             <Link href={`/rankings/runs?client=${s.clientId}`} className="text-accent hover:underline">
               All runs
             </Link>

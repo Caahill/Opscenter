@@ -20,6 +20,8 @@ export const Errors = {
   badLogin: (message = 'Email or password is wrong') => new AppError(401, 'BAD_LOGIN', message),
   notFound: (what = 'Record') => new AppError(404, 'NOT_FOUND', `${what} not found`),
   conflict: (message: string) => new AppError(409, 'CONFLICT', message),
+  /** Allowed once the person says yes: the web app asks and sends the request again. */
+  needsYes: (code: 'ALREADY_SENT' | 'SAME_SUBJECT', message: string) => new AppError(409, code, message),
   validation: (message: string) => new AppError(400, 'VALIDATION_FAILED', message),
   invalidState: (message: string) => new AppError(422, 'INVALID_STATE', message),
 };

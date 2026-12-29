@@ -1,7 +1,7 @@
 // Ranking dashboard (PRD 6.4). Admin and PMs see every SEO and Advanced SEO client; a Team Leader or
 // Member sees the clients of their own SEO or Advanced SEO team's department. Scope is in the query.
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '@opshub/db';
+import { runKeywordNames, type Prisma } from '@opshub/db';
 import { present, seoDepartmentsOf, type Scope } from '@opshub/policy';
 import { RANKING_DEPARTMENTS, type ListRankingsQuery, type RankingDepartment } from '@opshub/shared';
 import { Errors } from '../common/errors';
@@ -51,8 +51,9 @@ export class RankingsService {
     return { department: { in: departments } };
   }
 
-  private summary(check: { clientId: string; department: string; checkedOn: Date; baselineOn: Date | null; reportSentAt: Date | null; client: { companyName: string }; keywords: Pos[] }) {
+  private summary(check: { id: string; clientId: string; department: string; checkedOn: Date; baselineOn: Date | null; reportSentAt: Date | null; client: { companyName: string }; keywords: Pos[] }) {
     return present(RankingSummaryDto, {
+      checkId: check.id,
       clientId: check.clientId,
       clientName: check.client.companyName,
       department: check.department,
@@ -91,13 +92,7 @@ export class RankingsService {
     const same = checks.filter((c) => c.department === latest.department);
     return present(RankingDetailDto, {
       summary: this.summary(latest),
-      keywordRows: latest.keywords.map((k) => ({
-        keyword: k.keyword,
-        position: k.position,
-        previousPosition: k.previousPosition,
-        baselinePosition: k.baselinePosition,
-        rankingUrl: k.rankingUrl,
-      })),
+      keywordRows: (await this.keywordRows(latest)).rows,
       history: same
         .map((c) => {
           const s = summarise(c.keywords);
@@ -105,6 +100,27 @@ export class RankingsService {
         })
         .reverse(),
     });
+  }
+
+  /** A check's keywords, with location and language when the run was started in Ops Hub, and its unchecked keywords. */
+  private async keywordRows(c: { id: string; keywords: Array<Pos & { keyword: string; baselinePosition: number | null; rankingUrl: string | null }> }) {
+    const run = await this.prisma.rankingRun.findUnique({ where: { checkId: c.id }, include: { rows: { orderBy: { rowNumber: 'asc' } } } });
+    const done = (run?.rows ?? []).filter((r) => r.status === 'DONE');
+    const names = runKeywordNames(done);
+    const row = new Map(done.map((r, i) => [names[i], r]));
+    return {
+      run,
+      rows: c.keywords.map((k) => ({
+        keyword: k.keyword,
+        position: k.position,
+        previousPosition: k.previousPosition,
+        baselinePosition: k.baselinePosition,
+        rankingUrl: k.rankingUrl,
+        locationName: row.get(k.keyword)?.locationName ?? null,
+        languageName: row.get(k.keyword)?.languageName ?? null,
+      })),
+      failed: (run?.rows ?? []).filter((r) => r.status !== 'DONE').map((r) => ({ keyword: r.keyword, locationName: r.locationName, error: r.lastError })),
+    };
   }
 
   private run(c: { id: string; clientId: string; department: string; checkedOn: Date; reportSentAt: Date | null; client: { companyName: string }; keywords: Pos[] }) {
@@ -140,12 +156,20 @@ export class RankingsService {
   async runDetail(v: AuthedViewer, scopes: Scope[], checkId: string) {
     const c = await this.prisma.rankingCheck.findFirst({
       where: { AND: [await this.where(v, scopes), { id: checkId }] },
-      include: { client: { select: { companyName: true } }, keywords: { orderBy: [{ position: { sort: 'asc', nulls: 'last' } }, { keyword: 'asc' }] } },
+      include: { client: { select: { companyName: true } }, report: { select: { id: true, status: true } }, keywords: { orderBy: [{ position: { sort: 'asc', nulls: 'last' } }, { keyword: 'asc' }] } },
     });
     if (!c) throw Errors.notFound('Run');
+    const { run, rows, failed } = await this.keywordRows(c);
     return present(RankingRunDetailDto, {
       run: this.run(c),
-      keywordRows: c.keywords.map((k) => ({ keyword: k.keyword, position: k.position, previousPosition: k.previousPosition, baselinePosition: k.baselinePosition, rankingUrl: k.rankingUrl })),
+      keywordRows: rows,
+      source: c.externalId.startsWith('ops-run:') ? 'OPS_HUB' : 'SERP_CONSOLE',
+      queueRunId: run?.id ?? null,
+      failedRows: failed,
+      busy: run?.status === 'QUEUED' || run?.status === 'RUNNING',
+      reportId: c.report?.id ?? null,
+      reportStatus: (c.report?.status ?? null) as 'DRAFT' | 'SENDING' | 'SENT' | 'REJECTED' | null,
+      verifiedFilename: c.verifiedFilename,
     });
   }
 

@@ -63,8 +63,8 @@ describe('new run', () => {
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     const created = res.body as RankingRunCreatedView;
     run = created.run;
-    expect(run).toMatchObject({ clientId: demoId, clientName: 'Demo Co', department: 'SEO', sourceFilename: 'Demo keywords.xlsx', status: 'QUEUED', totalRows: 2, done: 0, failed: 0, fromSlot: false, createdByName: 'Manoj Member', checkId: null });
-    expect(run.inLine).toBeGreaterThanOrEqual(0);
+    expect(run).toMatchObject({ clientId: demoId, clientName: 'Demo Co', department: 'SEO', sourceFilename: 'Demo keywords.xlsx', status: 'UPLOADED', totalRows: 2, done: 0, failed: 0, fromSlot: false, createdByName: 'Manoj Member', checkId: null });
+    expect(run.inLine).toBeNull();
     expect(created.problems).toEqual([{ rowNumber: 4, reason: 'Missing Location' }]);
     const detail = (await get('TEAM_MEMBER', `/api/v1/rankings/queue/${run.id}`)).body as RankingQueueDetailView;
     expect(detail.rows.map((r) => [r.rowNumber, r.keyword, r.status])).toEqual([
@@ -72,6 +72,10 @@ describe('new run', () => {
       [3, 'buy demo widgets', 'PENDING'],
     ]);
     expect(((await get('PM_OWN', '/api/v1/rankings/queue')).body as RankingQueueRunView[]).map((r) => r.id)).toContain(run.id);
+    // It joins the line with Start run.
+    const started = await ctx.http().post(`/api/v1/rankings/queue/${run.id}/start`).set('Cookie', await cookie('TEAM_MEMBER')).send({});
+    expect(started.status, JSON.stringify(started.body)).toBe(200);
+    expect((started.body as RankingQueueDetailView).run.status).toBe('QUEUED');
   });
 
   it('refuses a bad file, a client that is not the team\'s, and another team', async () => {

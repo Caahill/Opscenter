@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { RankingCheck, RankingReport } from '@opshub/db';
+import { KeywordExcelError, normalizeKeyword, sheetTexts } from '@opshub/integrations';
 import { present, scopesFor, type Scope } from '@opshub/policy';
 import {
   MAX_REPORT_FILES,
@@ -14,6 +15,7 @@ import {
   type SendRankingReportInput,
   type UpdateRankingReportInput,
 } from '@opshub/shared';
+import { AuditService } from '../audit/audit.service';
 import { Errors } from '../common/errors';
 import type { AuthedViewer } from '../common/request';
 import { SendService } from '../inbox/send.service';
@@ -37,7 +39,7 @@ import {
   RankingReportRowDto,
 } from './rankings.dtos';
 import { RankingsService } from './rankings.service';
-import { reportEmail, reportFileName } from './report-template';
+import { ordinalDate, reportEmail, reportFileName } from './report-template';
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -64,12 +66,19 @@ function fileKind(file: IncomingFile): { contentType: string; ext: 'pdf' | 'xlsx
 }
 
 /** A safe file name: no path or control characters. */
-const cleanName = (name: string) =>
+export const cleanName = (name: string) =>
   [...name]
     .filter((ch) => ch.charCodeAt(0) >= 32 && !'\\/:*?"<>|'.includes(ch))
     .join('')
     .trim()
     .slice(0, 200) || 'file';
+
+function assertDraft(report: { status: string }) {
+  if (report.status === 'REJECTED') throw Errors.invalidState('This report was rejected. Take it back to draft first');
+  if (report.status !== 'DRAFT') throw Errors.invalidState('This report was already sent');
+}
+
+const todayInIndia = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 
 @Injectable()
 export class RankingReportsService {
@@ -78,10 +87,11 @@ export class RankingReportsService {
     private readonly rankings: RankingsService,
     private readonly sender: SendService,
     private readonly storage: StorageService,
+    private readonly audit: AuditService,
   ) {}
 
   /** A run in the viewer's scope, or 404 (never says whether it exists). */
-  private async check(v: AuthedViewer, scopes: Scope[], checkId: string) {
+  async check(v: AuthedViewer, scopes: Scope[], checkId: string) {
     const check = await this.prisma.rankingCheck.findFirst({
       where: {
         AND: [
@@ -103,7 +113,7 @@ export class RankingReportsService {
   }
 
   /** The period the report covers: from the run before (or the baseline) to this run. */
-  private async period(check: RankingCheck): Promise<{ start: Date; end: Date }> {
+  async period(check: RankingCheck): Promise<{ start: Date; end: Date }> {
     const before = await this.prisma.rankingCheck.findFirst({
       where: {
         clientId: check.clientId,
@@ -130,7 +140,7 @@ export class RankingReportsService {
       },
       include: {
         client: { select: { companyName: true } },
-        report: { select: { id: true, status: true, sentAt: true } },
+        report: { select: { id: true, status: true, sentAt: true, sentManually: true } },
       },
       orderBy: [{ checkedOn: 'desc' }, { id: 'asc' }],
       take: 200,
@@ -145,12 +155,18 @@ export class RankingReportsService {
         checkedOn: ymd(c.checkedOn),
         status:
           c.report?.status === 'SENT'
-            ? 'SENT'
-            : c.reportSentAt
+            ? c.report.sentManually
+              ? 'SENT_MANUALLY'
+              : 'SENT'
+            : c.reportSentAt && !c.editedAt
               ? 'SENT_ELSEWHERE'
               : c.report
-                ? 'DRAFT'
-                : 'NO_DRAFT',
+                ? c.report.status === 'REJECTED'
+                  ? 'REJECTED'
+                  : 'DRAFT'
+                : c.reportSentAt
+                  ? 'SENT_ELSEWHERE'
+                  : 'NO_DRAFT',
         sentAt: (c.report?.sentAt ?? c.reportSentAt)?.toISOString() ?? null,
       }),
     );
@@ -162,6 +178,10 @@ export class RankingReportsService {
     if (check.report) return this.view(check.report, check);
     if (check.reportSentAt)
       throw Errors.invalidState('This report was already sent from SERP Console');
+    return this.view(await this.newDraft(v, check), check);
+  }
+
+  private async newDraft(v: AuthedViewer, check: CheckWithClient) {
     const { start, end } = await this.period(check);
     // Client management defaults: template and contacts (only contacts still on the client).
     const setting = await this.prisma.rankingClientSetting.findUnique({
@@ -182,7 +202,7 @@ export class RankingReportsService {
         )
       : new Set<string>();
     const email = reportEmail(variant, check.client.companyName, start, end);
-    const report = await this.prisma.rankingReport.upsert({
+    return this.prisma.rankingReport.upsert({
       where: { checkId: check.id },
       update: {},
       create: {
@@ -196,7 +216,127 @@ export class RankingReportsService {
         createdById: v.userId,
       },
     });
-    return this.view(report, check);
+  }
+
+  /**
+   * After "Upload verified Excel": the email is written from the template again with the same contacts,
+   * and a report the client already has is a draft again, marked "(Updated)".
+   */
+  async afterCorrection(v: AuthedViewer, scopes: Scope[], checkId: string, wasSent: boolean) {
+    const check = await this.check(v, scopes, checkId);
+    const report = check.report ?? (await this.newDraft(v, check));
+    const email = reportEmail(report.variant as ReportVariant, check.client.companyName, report.periodStart, report.periodEnd);
+    const updated = await this.prisma.rankingReport.update({
+      where: { id: report.id },
+      data: {
+        status: 'DRAFT',
+        subject: wasSent ? `${email.subject} (Updated)` : email.subject,
+        body: email.body,
+        // Sent from SERP Console before: count that send too.
+        ...(wasSent && report.sendCount === 0 ? { sendCount: 1 } : {}),
+      },
+    });
+    return this.view(updated, check);
+  }
+
+  /** Regenerate: the subject and body from the template again; contacts and files stay. */
+  async regenerate(v: AuthedViewer, scopes: Scope[], reportId: string) {
+    const { report, check } = await this.reportFor(v, scopes, reportId);
+    assertDraft(report);
+    const email = reportEmail(report.variant as ReportVariant, check.client.companyName, report.periodStart, report.periodEnd);
+    const updated = await this.prisma.rankingReport.update({
+      where: { id: report.id },
+      data: { subject: report.sendCount ? `${email.subject} (Updated)` : email.subject, body: email.body },
+    });
+    return this.view(updated, check);
+  }
+
+  /** Reject: the report does not go out until someone takes it back to draft. */
+  async setRejected(v: AuthedViewer, scopes: Scope[], reportId: string, rejected: boolean) {
+    const { report } = await this.reportFor(v, scopes, reportId);
+    const [from, to] = rejected ? ['DRAFT', 'REJECTED'] : ['REJECTED', 'DRAFT'];
+    const moved = await this.prisma.rankingReport.updateMany({ where: { id: report.id, status: from }, data: { status: to } });
+    if (!moved.count) throw Errors.invalidState(rejected ? 'Only a draft can be rejected' : 'This report is not rejected');
+    return this.get(v, scopes, reportId);
+  }
+
+  /** Mark as sent manually: the client got this report another way. Nothing is emailed. */
+  async markSent(v: AuthedViewer, scopes: Scope[], reportId: string, sentOn: string, file: IncomingFile | undefined) {
+    const { report, check } = await this.reportFor(v, scopes, reportId);
+    assertDraft(report);
+    if (sentOn > todayInIndia()) throw Errors.validation('sentOn: the date cannot be in the future');
+    if (sentOn < ymd(check.checkedOn)) throw Errors.validation('sentOn: the date cannot be before the run');
+    if (!file) throw Errors.validation('file: add the Excel or PDF the client got');
+    const kind = fileKind(file);
+    if (!kind) throw Errors.validation('file: only PDF or Excel (.xlsx) files');
+    if (kind.ext === 'xlsx') {
+      let texts: Set<string>;
+      try {
+        texts = sheetTexts(new Uint8Array(file.buffer));
+      } catch (err) {
+        if (err instanceof KeywordExcelError) throw Errors.validation(`file: ${err.message}`);
+        throw err;
+      }
+      const keywords = await this.prisma.rankingKeyword.findMany({ where: { checkId: check.id }, select: { keyword: true } });
+      const found = keywords.filter((k) => texts.has(normalizeKeyword(k.keyword))).length;
+      if (found < keywords.length / 2) throw Errors.validation(`file: only ${found} of ${keywords.length} keywords of this run are in the file. Add the report of this run`);
+    }
+    const key = `rankings/reports/${report.id}/${randomUUID()}.${kind.ext}`;
+    await this.storage.put(key, file.buffer, kind.contentType);
+    const sentAt = new Date(`${sentOn}T00:00:00.000Z`);
+    await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.rankingReport.updateMany({
+        where: { id: report.id, status: 'DRAFT' },
+        data: { status: 'SENT', sentManually: true, sentAt, sentById: v.userId, communicationId: null, sendCount: { increment: 1 }, attachRanking: false },
+      });
+      if (!claimed.count) throw Errors.invalidState('This report was already sent');
+      // Only what the client got is kept with the report.
+      await tx.rankingReportFile.deleteMany({ where: { reportId: report.id } });
+      await tx.rankingReportFile.create({
+        data: { reportId: report.id, fileName: cleanName(file.originalname), contentType: kind.contentType, size: file.buffer.length, storageKey: key, uploadedById: v.userId },
+      });
+      await tx.rankingCheck.update({ where: { id: check.id }, data: { reportSentAt: sentAt } });
+      await this.audit.record(v.userId, 'RANKING_SENT_MANUALLY', 'RankingReport', report.id, { sentOn }, tx);
+    });
+    return this.get(v, scopes, reportId);
+  }
+
+  /** "Compare against": the client's earlier runs and uploaded previous rankings. */
+  private async compareOptions(check: RankingCheck) {
+    const same = { clientId: check.clientId, department: check.department };
+    const [checks, uploads] = await Promise.all([
+      this.prisma.rankingCheck.findMany({ where: { ...same, checkedOn: { lt: check.checkedOn } }, orderBy: [{ checkedOn: 'desc' }, { syncedAt: 'desc' }], take: 24, select: { id: true, checkedOn: true } }),
+      this.prisma.rankingBaseline.findMany({ where: { ...same, baselineOn: { lt: check.checkedOn } }, orderBy: [{ baselineOn: 'desc' }, { createdAt: 'desc' }], take: 10, select: { id: true, baselineOn: true } }),
+    ]);
+    return [
+      ...checks.map((c) => ({ id: c.id, date: ymd(c.checkedOn), label: 'Run' })),
+      ...uploads.map((b) => ({ id: `baseline:${b.id}`, date: ymd(b.baselineOn), label: 'Uploaded previous ranking' })),
+    ].sort((a, b) => b.date.localeCompare(a.date));
+  }
+
+  /** Points the run's "before" at another date and says so in the email. */
+  private async compareWith(report: RankingReport, check: CheckWithClient, id: string): Promise<RankingReport> {
+    const option = (await this.compareOptions(check)).find((o) => o.id === id);
+    if (!option) throw Errors.validation("compareWith: pick one of this client's earlier rankings");
+    const before = id.startsWith('baseline:')
+      ? (await this.prisma.rankingBaselineRow.findMany({ where: { baselineId: id.slice(9) }, select: { normalizedKeyword: true, position: true } })).map((r) => [r.normalizedKeyword, r.position] as const)
+      : (await this.prisma.rankingKeyword.findMany({ where: { checkId: id }, select: { keyword: true, position: true } })).map((r) => [normalizeKeyword(r.keyword), r.position] as const);
+    const positions = new Map(before);
+    const start = new Date(`${option.date}T00:00:00.000Z`);
+    const words = (d: Date) => `${ordinalDate(d)} - ${ordinalDate(report.periodEnd)}`;
+    const keywords = await this.prisma.rankingKeyword.findMany({ where: { checkId: check.id }, select: { id: true, keyword: true } });
+    return this.prisma.$transaction(
+      async (tx) => {
+        for (const k of keywords) await tx.rankingKeyword.update({ where: { id: k.id }, data: { previousPosition: positions.get(normalizeKeyword(k.keyword)) ?? null } });
+        // Marked as changed here, so the SERP Console copy does not undo the choice.
+        await tx.rankingCheck.update({ where: { id: check.id }, data: { editedAt: new Date() } });
+        return tx.rankingReport.update({
+          where: { id: report.id },
+          data: { periodStart: start, subject: report.subject.replace(words(report.periodStart), words(start)), body: report.body.replace(words(report.periodStart), words(start)) },
+        });
+      },
+      { timeout: 30_000 },
+    );
   }
 
   async get(v: AuthedViewer, scopes: Scope[], reportId: string) {
@@ -210,8 +350,8 @@ export class RankingReportsService {
     reportId: string,
     input: UpdateRankingReportInput,
   ) {
-    const { report, check } = await this.reportFor(v, scopes, reportId);
-    if (report.status !== 'DRAFT') throw Errors.invalidState('This report was already sent');
+    const { report: before, check } = await this.reportFor(v, scopes, reportId);
+    assertDraft(before);
     const ids = [...new Set([...(input.contactIds ?? []), ...(input.ccContactIds ?? [])])];
     if (ids.length) {
       const found = await this.prisma.contact.count({
@@ -220,6 +360,7 @@ export class RankingReportsService {
       if (found !== ids.length)
         throw Errors.validation("contactIds: must be this client's contacts");
     }
+    const report = input.compareWith ? await this.compareWith(before, check, input.compareWith) : before;
     // A new template rewrites the wording; an edit in the same request wins over it.
     const template =
       input.variant && input.variant !== report.variant
@@ -246,11 +387,12 @@ export class RankingReportsService {
     if (input.consolidated !== undefined) {
       await this.prisma.rankingClientSetting.upsert({
         where: { clientId_department: { clientId: check.clientId, department: check.department } },
-        update: { consolidated: input.consolidated, updatedById: v.userId },
+        update: { consolidated: input.consolidated, reportConfirmed: true, updatedById: v.userId },
         create: {
           clientId: check.clientId,
           department: check.department,
           consolidated: input.consolidated,
+          reportConfirmed: true,
           contactIds: [],
           ccContactIds: [],
           updatedById: v.userId,
@@ -377,7 +519,7 @@ export class RankingReportsService {
     file: IncomingFile | undefined,
   ) {
     const { report, check } = await this.reportFor(v, scopes, reportId);
-    if (report.status !== 'DRAFT') throw Errors.invalidState('This report was already sent');
+    assertDraft(report);
     if (!file) throw Errors.validation('file: add the last consolidated Excel (.xlsx)');
     if (fileKind(file)?.ext !== 'xlsx')
       throw Errors.validation('file: the consolidated report must be an Excel file (.xlsx)');
@@ -436,7 +578,7 @@ export class RankingReportsService {
     file: IncomingFile | undefined,
   ) {
     const { report, check } = await this.reportFor(v, scopes, reportId);
-    if (report.status !== 'DRAFT') throw Errors.invalidState('This report was already sent');
+    assertDraft(report);
     if (!file) throw Errors.validation('file: add a PDF or Excel file');
     const kind = fileKind(file);
     if (!kind) throw Errors.validation('file: only PDF or Excel (.xlsx) files can be attached');
@@ -463,7 +605,7 @@ export class RankingReportsService {
 
   async removeFile(v: AuthedViewer, scopes: Scope[], reportId: string, fileId: string) {
     const { report, check } = await this.reportFor(v, scopes, reportId);
-    if (report.status !== 'DRAFT') throw Errors.invalidState('This report was already sent');
+    assertDraft(report);
     const gone = await this.prisma.rankingReportFile.deleteMany({
       where: { id: fileId, reportId: report.id },
     });
@@ -544,7 +686,12 @@ export class RankingReportsService {
   /** Approve and send: one send per report, even when two people press Send at once. */
   async send(v: AuthedViewer, scopes: Scope[], reportId: string, input: SendRankingReportInput) {
     const { report, check } = await this.reportFor(v, scopes, reportId);
+    assertDraft(report);
     if (!report.contactIds.length) throw Errors.validation('Add at least one recipient');
+    if (!input.sameSubject) {
+      const twin = await this.prisma.rankingReport.count({ where: { id: { not: report.id }, status: 'SENT', sentManually: false, subject: report.subject, check: { clientId: check.clientId } } });
+      if (twin) throw Errors.needsYes('SAME_SUBJECT', 'An email with this subject was already sent to this client');
+    }
     const extras = await this.prisma.rankingReportFile.findMany({
       where: { reportId: report.id },
       orderBy: { createdAt: 'asc' },
@@ -612,7 +759,7 @@ export class RankingReportsService {
       const [sent] = await this.prisma.$transaction([
         this.prisma.rankingReport.update({
           where: { id: report.id },
-          data: { status: 'SENT', sentAt: now, sentById: v.userId, communicationId: commId },
+          data: { status: 'SENT', sentAt: now, sentById: v.userId, communicationId: commId, sentManually: false, sendCount: { increment: 1 } },
         }),
         this.prisma.rankingCheck.update({ where: { id: check.id }, data: { reportSentAt: now } }),
       ]);
@@ -634,7 +781,8 @@ export class RankingReportsService {
         orderBy: { createdAt: 'asc' },
       }),
     ]);
-    const [contacts, sentBy] = await Promise.all([
+    const [compareOptions, contacts, sentBy] = await Promise.all([
+      report.status === 'DRAFT' ? this.compareOptions(check) : [],
       this.prisma.contact.findMany({
         where: { clientId: check.clientId },
         orderBy: { role: 'asc' },
@@ -659,6 +807,9 @@ export class RankingReportsService {
       contactIds: report.contactIds,
       ccContactIds: report.ccContactIds,
       status: report.status,
+      sendCount: report.sendCount,
+      sentManually: report.sentManually,
+      compareOptions,
       sentAt: report.sentAt?.toISOString() ?? null,
       sentByName: sentBy?.name ?? null,
       communicationId: report.communicationId,

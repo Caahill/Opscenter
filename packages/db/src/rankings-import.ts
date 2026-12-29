@@ -31,9 +31,15 @@ export async function importRankingRuns(prisma: PrismaClient, runs: readonly Ser
   const byName = new Map<string, string | null>();
   for (const c of clients) byName.set(nameKey(c.companyName), byName.has(nameKey(c.companyName)) ? null : c.id);
 
+  // Runs deleted in Ops Hub stay deleted; a run whose ranks were corrected here keeps the corrected ones.
+  const ids = runs.map((r) => r.runId);
+  const deleted = new Set((await prisma.rankingDeletedRun.findMany({ where: { externalId: { in: ids } }, select: { externalId: true } })).map((d) => d.externalId));
+  const kept = new Map((await prisma.rankingCheck.findMany({ where: { externalId: { in: ids } }, select: { externalId: true, editedAt: true, reportSentAt: true } })).map((c) => [c.externalId, c]));
+
   let imported = 0;
   let unmatched = 0;
   for (const run of runs) {
+    if (deleted.has(run.runId)) continue;
     const clientId = (run.domain && byDomain.get(bareDomain(run.domain))) || (run.clientName && byName.get(nameKey(run.clientName)));
     if (!clientId) {
       unmatched += 1;
@@ -44,13 +50,15 @@ export async function importRankingRuns(prisma: PrismaClient, runs: readonly Ser
       department: run.department,
       checkedOn: day(run.checkedOn),
       baselineOn: run.baselineOn ? day(run.baselineOn) : null,
-      reportSentAt: run.reportSentAt ? new Date(run.reportSentAt) : null,
+      // Sent from Ops Hub: SERP Console does not know, so its empty date does not undo it.
+      reportSentAt: run.reportSentAt ? new Date(run.reportSentAt) : (kept.get(run.runId)?.reportSentAt ?? null),
       syncedAt: new Date(),
     };
     // Last one wins when a run lists the same keyword twice.
     const keywords = [...new Map(run.keywords.map((k) => [k.keyword, k])).values()];
     await prisma.$transaction(async (tx) => {
       const check = await tx.rankingCheck.upsert({ where: { externalId: run.runId }, create: { externalId: run.runId, ...data }, update: data });
+      if (check.editedAt) return;
       await tx.rankingKeyword.deleteMany({ where: { checkId: check.id } });
       await tx.rankingKeyword.createMany({ data: keywords.map((k) => ({ checkId: check.id, ...k })) });
     });

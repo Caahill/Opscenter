@@ -5,7 +5,7 @@
 import { Injectable } from '@nestjs/common';
 import { KeywordExcelError, normalizeKeyword, readBaselineExcel } from '@opshub/integrations';
 import { present, type Scope } from '@opshub/policy';
-import type { RankingDepartment, ReportVariant, UpdateRankingClientInput } from '@opshub/shared';
+import type { BulkRankingClientsInput, RankingDepartment, ReportVariant, UpdateRankingClientInput } from '@opshub/shared';
 import { Errors } from '../common/errors';
 import type { AuthedViewer } from '../common/request';
 import { PrismaService } from '../prisma/prisma.service';
@@ -100,6 +100,7 @@ export class RankingClientsService {
                 })
               : null,
             consolidated: s?.consolidated ?? false,
+            reportConfirmed: s?.reportConfirmed ?? false,
             consolidatedHistory: h ? historyView(h) : null,
           });
         }),
@@ -131,6 +132,7 @@ export class RankingClientsService {
       ccContactIds: cc,
       notes: input.notes || null,
       ...(input.consolidated !== undefined ? { consolidated: input.consolidated } : {}),
+      ...(input.reportConfirmed !== undefined ? { reportConfirmed: input.reportConfirmed } : {}),
       updatedById: v.userId,
     };
     await this.prisma.rankingClientSetting.upsert({
@@ -139,6 +141,28 @@ export class RankingClientsService {
       create: { clientId, department: input.department, ...data },
     });
     return (await this.list(v, scopes, { clientId, department: input.department }))[0]!;
+  }
+
+  /** Set report type for the ticked clients, or pause and activate one. All or none. */
+  async updateMany(v: AuthedViewer, scopes: Scope[], input: BulkRankingClientsInput) {
+    const wanted = [...new Map(input.clients.map((c) => [`${c.clientId}:${c.department}`, { clientId: c.clientId, department: c.department }])).values()];
+    const mine = await this.rankings.departments(v, scopes);
+    const found = await this.prisma.project.findMany({
+      where: { clientId: { in: wanted.map((c) => c.clientId) }, department: { in: mine }, client: { status: 'ACTIVE' } },
+      distinct: ['clientId', 'department'],
+      select: { clientId: true, department: true },
+    });
+    if (wanted.some((c) => !found.some((f) => f.clientId === c.clientId && f.department === c.department))) throw Errors.notFound('Client');
+    const set = 'active' in input.set ? { active: input.set.active } : { consolidated: input.set.reportType === 'CONSOLIDATED', reportConfirmed: input.set.reportType !== 'NOT_CONFIRMED' };
+    await this.prisma.$transaction(
+      wanted.map((c) =>
+        this.prisma.rankingClientSetting.upsert({
+          where: { clientId_department: c },
+          update: { ...set, updatedById: v.userId },
+          create: { ...c, ...set, contactIds: [], ccContactIds: [], updatedById: v.userId },
+        }),
+      ),
+    );
   }
 
   /** Upload previous ranking: reads the newest date column of an old report; runs then compare with it. */

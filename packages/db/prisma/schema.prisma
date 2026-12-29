@@ -1228,6 +1228,10 @@ model RankingCheck {
   baselineOn   DateTime?        @db.Date
   reportSentAt DateTime?
   syncedAt     DateTime         @default(now())
+  /// Set when the team corrected the ranks in Ops Hub: the SERP Console copy leaves its keywords alone.
+  editedAt     DateTime?
+  /// The last verified Excel uploaded for the run.
+  verifiedFilename String?
   keywords     RankingKeyword[]
   report       RankingReport?
 
@@ -1264,7 +1268,7 @@ model RankingReport {
   ccContactIds    String[]
   periodStart     DateTime            @db.Date
   periodEnd       DateTime            @db.Date
-  /// DRAFT, SENDING (claimed by one send) or SENT.
+  /// DRAFT, SENDING (claimed by one send), SENT or REJECTED (never sent).
   status          String              @default("DRAFT")
   createdById     String
   updatedAt       DateTime            @updatedAt
@@ -1272,6 +1276,10 @@ model RankingReport {
   sentAt          DateTime?
   sentById        String?
   communicationId String?
+  /// How often it went to the client; a corrected report can be sent again.
+  sendCount       Int                 @default(0)
+  /// The last send was made outside Ops Hub ("Mark as sent manually").
+  sentManually    Boolean             @default(false)
   /// False sends only the files added below, without the ranking Excel (like SERP Console's "not attached").
   attachRanking   Boolean             @default(true)
   files           RankingReportFile[]
@@ -1353,6 +1361,8 @@ model RankingClientSetting {
   notes        String?
   /// Send the consolidated Excel (every past date as a column) instead of the two-date report.
   consolidated Boolean    @default(false)
+  /// The team has said which report the client gets (standard or consolidated).
+  reportConfirmed Boolean @default(false)
   updatedById  String
   updatedAt    DateTime   @updatedAt
 
@@ -1368,13 +1378,17 @@ model RankingRun {
   client         Client          @relation(fields: [clientId], references: [id])
   department     Department
   sourceFilename String
-  /// QUEUED, RUNNING, DONE (some rows may have failed) or FAILED (none worked).
+  /// UPLOADED (waits for "Start run"), QUEUED, RUNNING, DONE (some rows may have failed), FAILED (none worked) or CANCELLED.
   status         String          @default("QUEUED")
   totalRows      Int
   createdById    String
   /// The run slot it was started from, if any.
   slotId         String?
   queuedAt       DateTime        @default(now())
+  /// Urgent runs go before the others in line, with the reason every team sees.
+  urgent         Boolean         @default(false)
+  urgentReason   String?
+  urgentById     String?
   startedAt      DateTime?
   completedAt    DateTime?
   /// The RankingCheck it became.
@@ -1383,6 +1397,13 @@ model RankingRun {
 
   @@index([status, queuedAt])
   @@index([clientId, department])
+}
+
+/// SERP Console runs deleted in Ops Hub, so the next copy does not bring them back.
+model RankingDeletedRun {
+  externalId  String   @id
+  deletedById String
+  deletedAt   DateTime @default(now())
 }
 
 /// One keyword row of a run, as in the team's Excel template.

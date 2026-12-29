@@ -81,11 +81,17 @@ export const UpdateRankingReportInput = z
     attachRanking: z.boolean().optional(),
     /** The client's setting: consolidated Excel for this report and every later one. */
     consolidated: z.boolean().optional(),
+    /** "Compare against": an id from the report's compareOptions. */
+    compareWith: z.string().min(1).max(80).optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });
 export type UpdateRankingReportInput = z.infer<typeof UpdateRankingReportInput>;
 
-export const SendRankingReportInput = z.object({ mailboxId: z.string().min(1).max(64).optional() });
+export const SendRankingReportInput = z.object({
+  mailboxId: z.string().min(1).max(64).optional(),
+  /** Send although an earlier report with this subject went to the client ("Send anyway"). */
+  sameSubject: z.boolean().optional(),
+});
 export type SendRankingReportInput = z.infer<typeof SendRankingReportInput>;
 
 /** Book a run slot (PRD 6.4), like SERP Console's "Book a run slot". */
@@ -118,6 +124,7 @@ export const UpdateRankingClientInput = z.object({
   notes: z.string().trim().max(1000).optional(),
   /** Consolidated Excel instead of the two-date report; left as it is when not sent. */
   consolidated: z.boolean().optional(),
+  reportConfirmed: z.boolean().optional(),
 });
 export type UpdateRankingClientInput = z.infer<typeof UpdateRankingClientInput>;
 
@@ -127,6 +134,32 @@ export const CreateRankingRunInput = z.object({
   department: z.enum(RANKING_DEPARTMENTS),
 });
 export type CreateRankingRunInput = z.infer<typeof CreateRankingRunInput>;
+
+/** Start run, and Move to front: an urgent run goes first, and every team sees why. */
+export const urgentReason = z.string().trim().min(3, 'Say why it is urgent (at least 3 characters)').max(200);
+export const StartRankingRunInput = z
+  .object({ urgent: z.boolean().default(false), reason: urgentReason.optional() })
+  .refine((v) => !v.urgent || v.reason, { message: 'Say why it is urgent', path: ['reason'] });
+export type StartRankingRunInput = z.infer<typeof StartRankingRunInput>;
+export const UrgentRankingRunInput = z.object({ reason: urgentReason });
+export type UrgentRankingRunInput = z.infer<typeof UrgentRankingRunInput>;
+
+/** Upload verified Excel: `resend` confirms correcting a report the client already has. */
+export const VerifiedRankingInput = z.object({ resend: z.enum(['true', 'false']).default('false') });
+export type VerifiedRankingInput = z.infer<typeof VerifiedRankingInput>;
+
+/** Mark as sent manually: the day the client got the report. */
+export const ManualSendInput = z.object({ sentOn: z.string().date() });
+export type ManualSendInput = z.infer<typeof ManualSendInput>;
+
+/** Bulk "Set report type" and the Pause / Activate button on Clients. */
+export const RANKING_REPORT_TYPES = ['STANDARD', 'CONSOLIDATED', 'NOT_CONFIRMED'] as const;
+export type RankingReportType = (typeof RANKING_REPORT_TYPES)[number];
+export const BulkRankingClientsInput = z.object({
+  clients: z.array(z.object({ clientId: z.string().min(1).max(64), department: z.enum(RANKING_DEPARTMENTS) })).min(1).max(500),
+  set: z.union([z.object({ reportType: z.enum(RANKING_REPORT_TYPES) }).strict(), z.object({ active: z.boolean() }).strict()]),
+});
+export type BulkRankingClientsInput = z.infer<typeof BulkRankingClientsInput>;
 
 /** Upload previous ranking (PRD 6.4): the form field sent with the old report Excel. */
 export const UploadRankingBaselineInput = z.object({ department: z.enum(RANKING_DEPARTMENTS) });

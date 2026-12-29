@@ -4,11 +4,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Change, pos } from './parts';
 
 export function KeywordTable({ rows }: { rows: RankingKeywordView[] }) {
+  // Runs copied from SERP Console come without locations.
+  const places = rows.some((k) => k.locationName);
   return (
     <Table aria-label="Keywords">
       <TableHeader>
         <TableRow>
           <TableHead>Keyword</TableHead>
+          {places ? <TableHead>Location</TableHead> : null}
+          {places ? <TableHead>Language</TableHead> : null}
           <TableHead className="text-right">Now</TableHead>
           <TableHead className="text-right">Before</TableHead>
           <TableHead>Change</TableHead>
@@ -21,6 +25,8 @@ export function KeywordTable({ rows }: { rows: RankingKeywordView[] }) {
         {rows.map((k) => (
           <TableRow key={k.keyword}>
             <TableCell className="font-medium">{k.keyword}</TableCell>
+            {places ? <TableCell className="text-muted">{k.locationName ?? '-'}</TableCell> : null}
+            {places ? <TableCell className="text-muted">{k.languageName ?? '-'}</TableCell> : null}
             <TableCell className="text-right font-medium">{pos(k.position)}</TableCell>
             <TableCell className="text-right text-muted">{pos(k.previousPosition)}</TableCell>
             <TableCell>
