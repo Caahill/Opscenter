@@ -10,6 +10,7 @@ const TONE: Record<string, 'accent' | 'warning' | 'success' | 'neutral' | 'dange
   REVEAL_CREDENTIAL: 'danger',
   ROLE_CHANGE: 'warning',
   ACCESS_CHANGE: 'warning',
+  SALES_LEVEL_CHANGE: 'warning',
   USER_DEACTIVATED: 'warning',
   USER_CREATED: 'success',
 };
@@ -23,6 +24,7 @@ const ACTION_LABELS: Record<string, string> = {
   CREDENTIAL_GRANT_REVOKED: 'Removed credential access',
   ROLE_CHANGE: 'Changed role',
   ACCESS_CHANGE: 'Changed extra access',
+  SALES_LEVEL_CHANGE: 'Changed sales level',
   CLIENT_MERGED: 'Merged two clients',
   USER_CREATED: 'Added a user',
   USER_DEACTIVATED: 'Deactivated a user',

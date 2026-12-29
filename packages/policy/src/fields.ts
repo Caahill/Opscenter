@@ -60,6 +60,12 @@ export const FIELD_POLICY = {
   'user.active': PUBLIC,
   // none, starting or set (AUTH_MODE=password). Derived from the hash, never the hash itself.
   'user.passwordState': PUBLIC,
+  // Sales levels (PRD 4.8): staff data, Admin only route.
+  'salesPerson.id': PUBLIC,
+  'salesPerson.name': PUBLIC,
+  'salesPerson.level': PUBLIC,
+  'salesPerson.levelSet': PUBLIC,
+  'salesPerson.leadId': PUBLIC,
   'user.createdAt': PUBLIC,
   'me.teamName': PUBLIC,
   'me.permissions': PUBLIC,

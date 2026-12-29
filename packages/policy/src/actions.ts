@@ -6,7 +6,8 @@ import { EXTRA_ACCESS, type Department, type Role } from '@opshub/shared';
  * SEO_TEAMS: clients of the viewer's own SEO or Advanced SEO team only. A Team Leader or Member in
  * any other team holds nothing through it (PRD 6.4 ranking dashboard).
  * SALES_TEAM: the Pre-Sales team only. Billing requests they raised themselves, on any active client
- * (PRD 4.4 invoice requests). Dropped for a Team Leader or Member in any other team.
+ * (PRD 4.4 invoice requests). Quotations and leads by sales level (PRD 4.8): own, team or all.
+ * Dropped for a Team Leader or Member in any other team.
  * SOCIAL_TEAM: the Social Media team only. Every client's posts in the Social Media Tracker (PRD 1.5).
  * Dropped for a Team Leader or Member in any other team.
  */

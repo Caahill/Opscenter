@@ -82,6 +82,7 @@ const NAV_KEY = 'opshub.nav.closed';
 const ADMIN: NavItem[] = [
   { href: '/admin/users', label: 'Users', icon: 'users', needs: 'user.manage' },
   { href: '/admin/teams', label: 'Teams', icon: 'teams', needs: 'team.manage' },
+  { href: '/admin/sales-levels', label: 'Sales levels', icon: 'teams', needs: 'user.manage' },
   { href: '/admin/pipelines', label: 'Pipelines', icon: 'pipelines', needs: 'pipeline.manage' },
   { href: '/admin/packages', label: 'Packages', icon: 'packages', needs: 'pipeline.manage' },
   { href: '/admin/quote-templates', label: 'Quotation templates', icon: 'billing', needs: 'quote.prices' },

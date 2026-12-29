@@ -93,6 +93,7 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
   { route: '/api/v1/users' },
   { route: '/api/v1/users', url: async () => '/api/v1/users?includeInactive=true' },
   { route: '/api/v1/teams' },
+  { route: '/api/v1/sales-team' },
   { route: '/api/v1/audit-log' },
   { route: '/api/v1/dev/policy-preview' },
 

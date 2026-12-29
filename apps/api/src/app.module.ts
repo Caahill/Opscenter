@@ -12,6 +12,8 @@ import { NdaController } from './nda/nda.controller';
 import { NdaService } from './nda/nda.service';
 import { AddOnsController } from './add-ons/add-ons.controller';
 import { AddOnsService } from './add-ons/add-ons.service';
+import { SalesTeamController } from './sales-team/sales-team.controller';
+import { SalesTeamService } from './sales-team/sales-team.service';
 import { QuotesController } from './quotes/quotes.controller';
 import { QuotesService } from './quotes/quotes.service';
 import { RecruitController } from './recruit/recruit.controller';
@@ -125,6 +127,7 @@ export class AppModule {
         BillingController,
         NdaController,
         QuotesController,
+        SalesTeamController,
         AddOnsController,
         RecruitController,
         ChatController,
@@ -193,6 +196,7 @@ export class AppModule {
         BillingService,
         NdaService,
         QuotesService,
+        SalesTeamService,
         AddOnsService,
         RecruitService,
         RecruitMisService,

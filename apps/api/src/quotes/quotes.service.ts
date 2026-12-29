@@ -32,6 +32,7 @@ import type { AuthedViewer } from '../common/request';
 import { CryptoService } from '../crypto/crypto.service';
 import { SendService } from '../inbox/send.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { SalesTeamService } from '../sales-team/sales-team.service';
 import { buildQuotePdf } from './quote-pdf';
 import { QUOTE_INCLUDE, presentQuote, presentQuoteClient, presentQuotePrice, presentQuoteTemplate, linesOf, scopeOf, timelineOf, type QuoteRow } from './quotes.dto';
 
@@ -71,6 +72,7 @@ export class QuotesService {
     private readonly sender: SendService,
     private readonly clients: ClientsService,
     private readonly addOns: AddOnsService,
+    private readonly sales: SalesTeamService,
   ) {}
 
   // ---- Price list ----
@@ -188,19 +190,39 @@ export class QuotesService {
 
   // ---- Who sees what ----
 
-  /** Quotations the viewer may see, in SQL: all (Admin, Pre-Sales, reminder holders) or their own clients and their own. */
-  private where(v: AuthedViewer, scopes: Scope[]): Prisma.QuotationWhereInput {
-    if (scopes.includes('ALL') || scopes.includes('SALES_TEAM')) return {};
-    if (scopes.includes('OWN_CLIENTS')) return { OR: [{ client: { pmId: v.userId } }, { createdById: v.userId }] };
-    return { id: '__none__' };
+  /** Leads by sales level (PRD 4.8): an executive's own, a Team Leader's team, all for management. */
+  private async salesLeads(v: AuthedViewer): Promise<Prisma.ClientWhereInput | 'ALL'> {
+    const reach = await this.sales.reachOf(v.userId);
+    if (reach.all) return 'ALL';
+    return { OR: [{ salesOwnerId: { in: reach.userIds } }, { quotations: { some: { createdById: { in: reach.userIds } } } }, ...(reach.unowned ? [{ salesOwnerId: null, status: 'LEAD' as const }] : [])] };
   }
 
-  /** Clients a quotation can be made for: any (Admin, Pre-Sales) or the PM's own; never inactive ones. */
-  private clientWhere(v: AuthedViewer, scopes: Scope[]): Prisma.ClientWhereInput {
+  /** Quotations the viewer may see, in SQL: all (Admin, management, reminder holders), by sales level, or their own clients and their own. */
+  private async where(v: AuthedViewer, scopes: Scope[]): Promise<Prisma.QuotationWhereInput> {
+    if (scopes.includes('ALL')) return {};
+    const or: Prisma.QuotationWhereInput[] = [];
+    if (scopes.includes('SALES_TEAM')) {
+      const reach = await this.sales.reachOf(v.userId);
+      if (reach.all) return {};
+      or.push({ createdById: { in: reach.userIds } }, { client: { salesOwnerId: { in: reach.userIds } } });
+      if (reach.unowned) or.push({ client: { salesOwnerId: null, status: 'LEAD' } });
+    }
+    if (scopes.includes('OWN_CLIENTS')) or.push({ client: { pmId: v.userId } }, { createdById: v.userId });
+    return or.length ? { OR: or } : { id: '__none__' };
+  }
+
+  /** Clients a quotation can be made for, never inactive ones: any (Admin), the PM's own, or for Pre-Sales every client plus the leads their level reaches. */
+  private async clientWhere(v: AuthedViewer, scopes: Scope[]): Promise<Prisma.ClientWhereInput> {
     const base: Prisma.ClientWhereInput = { status: { not: 'CHURNED' } };
-    if (scopes.includes('ALL') || scopes.includes('SALES_TEAM')) return base;
-    if (scopes.includes('OWN_CLIENTS')) return { ...base, pmId: v.userId };
-    return { id: '__none__' };
+    if (scopes.includes('ALL')) return base;
+    const or: Prisma.ClientWhereInput[] = [];
+    if (scopes.includes('SALES_TEAM')) {
+      const leads = await this.salesLeads(v);
+      if (leads === 'ALL') return base;
+      or.push({ status: { not: 'LEAD' } }, leads);
+    }
+    if (scopes.includes('OWN_CLIENTS')) or.push({ pmId: v.userId });
+    return or.length ? { AND: [base, { OR: or }] } : { id: '__none__' };
   }
 
   /** Clients and leads to pick from, with their contacts that have an email (labels only). */
@@ -210,7 +232,7 @@ export class QuotesService {
 
   private async clientRows(v: AuthedViewer, scopes: Scope[], onlyId?: string) {
     const rows = await this.prisma.client.findMany({
-      where: { AND: [this.clientWhere(v, scopes), onlyId ? { id: onlyId } : {}] },
+      where: { AND: [await this.clientWhere(v, scopes), onlyId ? { id: onlyId } : {}] },
       select: { id: true, companyName: true, status: true, market: true, contacts: { where: { emailEnc: { not: null } }, select: { id: true, label: true }, orderBy: { role: 'asc' } } },
       orderBy: [{ status: 'desc' }, { companyName: 'asc' }],
       take: 2000,
@@ -237,14 +259,14 @@ export class QuotesService {
   }
 
   private async require(v: AuthedViewer, scopes: Scope[], id: string): Promise<QuoteRow> {
-    const r = await this.prisma.quotation.findFirst({ where: { AND: [{ id }, this.where(v, scopes)] }, include: QUOTE_INCLUDE });
+    const r = await this.prisma.quotation.findFirst({ where: { AND: [{ id }, await this.where(v, scopes)] }, include: QUOTE_INCLUDE });
     if (!r) throw Errors.notFound('Quotation');
     return r;
   }
 
   async list(v: AuthedViewer, scopes: Scope[], q: ListQuotesQuery) {
     const rows = await this.prisma.quotation.findMany({
-      where: { AND: [this.where(v, scopes), q.clientId ? { clientId: q.clientId } : {}, q.status ? { status: q.status } : {}] },
+      where: { AND: [await this.where(v, scopes), q.clientId ? { clientId: q.clientId } : {}, q.status ? { status: q.status } : {}] },
       include: QUOTE_INCLUDE,
       orderBy: { createdAt: 'desc' },
       take: 300,
@@ -280,7 +302,7 @@ export class QuotesService {
   }
 
   async create(v: AuthedViewer, scopes: Scope[], input: CreateQuoteInput) {
-    const client = await this.prisma.client.findFirst({ where: { AND: [{ id: input.clientId }, this.clientWhere(v, scopes)] }, select: { id: true, market: true } });
+    const client = await this.prisma.client.findFirst({ where: { AND: [{ id: input.clientId }, await this.clientWhere(v, scopes)] }, select: { id: true, market: true } });
     if (!client) throw Errors.notFound('Client');
     const contactId = await this.checkContact(client.id, input.contactId);
     const gstPercent = (input.gst ?? client.market === 'IN') ? QUOTE_GST_PERCENT : null;

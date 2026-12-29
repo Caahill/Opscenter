@@ -292,6 +292,13 @@ enum StopReason {
   SCOPE_CANCELLED
 }
 
+/// Level in the Pre-Sales team (PRD 4.8); null means the default: team leader TEAM_LEAD, others EXECUTIVE.
+enum SalesLevel {
+  EXECUTIVE
+  TEAM_LEAD
+  MANAGEMENT
+}
+
 model User {
   id               String         @id @default(cuid())
   email            String         @unique // SySpree staff email, not client PII
@@ -309,6 +316,11 @@ model User {
   active           Boolean        @default(true)
   // Access Admin gave this person on top of their roles (EXTRA_ACCESS in packages/shared), e.g. content.tracker.
   extraAccess      String[]       @default([])
+  salesLevel       SalesLevel?
+  /// The sales Team Leader an executive reports to.
+  salesLeadId      String?
+  salesLead        User?          @relation("SalesLead", fields: [salesLeadId], references: [id])
+  salesReports     User[]         @relation("SalesLead")
   /// Social Media reminder: hour of the day (IST, null = off) and days before due.
   socialRemindHour Int?           @default(10)
   socialRemindDays Int            @default(1)
@@ -331,6 +343,8 @@ model User {
   contentAsked     ContentItem[]  @relation("ContentAskedBy")
   socialDesigning  SocialPost[]   @relation("SocialDesigner")
   socialReviewing  SocialPost[]   @relation("SocialReviewer")
+
+  @@index([salesLeadId])
 }
 
 // Server-side sessions: deactivation and the 12 h idle timeout take effect on the next request.

@@ -27,5 +27,6 @@ export * from './reports';
 export * from './nda';
 export * from './email-quote';
 export * from './quotes';
+export * from './sales-team';
 export * from './recruit';
 export * from './add-ons';
