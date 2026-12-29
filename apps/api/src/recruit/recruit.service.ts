@@ -48,6 +48,7 @@ import {
   type UpdateRecruitSourceInput,
 } from '@opshub/shared';
 import { AuditService } from '../audit/audit.service';
+import { PodsService } from '../pods/pods.service';
 import { DirectoryService } from '../common/directory.service';
 import { Errors } from '../common/errors';
 import type { AuthedViewer } from '../common/request';
@@ -100,10 +101,13 @@ const APP_INCLUDE = {
   opening: OPENING,
   source: { select: { name: true, kind: true } },
   calls: { orderBy: { calledAt: 'desc' } },
-  interviews: { orderBy: { at: 'desc' } },
+  interviews: { orderBy: { at: 'desc' }, include: { podBookings: { where: { cancelledAt: null }, include: { space: { select: { name: true } } } } } },
   events: { orderBy: { at: 'desc' } },
 } satisfies Prisma.JobApplicationInclude;
-const INTERVIEW_INCLUDE = { application: { select: { candidateId: true, candidate: { select: { name: true } }, opening: OPENING } } } satisfies Prisma.RecruitInterviewInclude;
+const INTERVIEW_INCLUDE = {
+  application: { select: { candidateId: true, candidate: { select: { name: true } }, opening: OPENING } },
+  podBookings: { where: { cancelledAt: null }, include: { space: { select: { name: true } } } },
+} satisfies Prisma.RecruitInterviewInclude;
 type InterviewRow = Prisma.RecruitInterviewGetPayload<{ include: typeof INTERVIEW_INCLUDE }>;
 
 const presentInterview = (i: InterviewRow) =>
@@ -120,6 +124,9 @@ const presentInterview = (i: InterviewRow) =>
       at: i.at.toISOString(),
       interviewer: i.interviewer,
       mode: i.mode,
+      durationMinutes: i.durationMinutes,
+      podSpaceId: i.podBookings[0]?.spaceId ?? null,
+      podName: i.podBookings[0]?.space.name ?? null,
       status: i.status,
       feedback: i.feedback,
       result: i.result,
@@ -136,6 +143,7 @@ export class RecruitService {
     private readonly directory: DirectoryService,
     private readonly storage: StorageService,
     private readonly audit: AuditService,
+    private readonly pods: PodsService,
   ) {}
 
   // ---- Settings ----
@@ -661,20 +669,28 @@ export class RecruitService {
   }
 
   async schedule(v: AuthedViewer, id: string, input: ScheduleInterviewInput) {
+    let podDates: string[] = [];
     const candidateId = await this.prisma.$transaction(async (tx) => {
       const a = await this.app(tx, id);
       if (RECRUIT_CLOSED.includes(a.stage)) throw Errors.invalidState(`This application is ${RECRUIT_STAGE_LABELS[a.stage].toLowerCase()}. Change the stage first.`);
-      await tx.recruitInterview.create({ data: { applicationId: id, round: input.round, at: new Date(input.at), interviewer: input.interviewer, mode: input.mode, createdById: v.userId } });
+      const at = new Date(input.at);
+      const created = await tx.recruitInterview.create({
+        data: { applicationId: id, round: input.round, at, durationMinutes: input.durationMinutes, interviewer: input.interviewer, mode: input.mode, createdById: v.userId },
+      });
+      // Pods (PRD 9): book the pod in the same transaction, so a taken pod schedules nothing.
+      if (input.podSpaceId) podDates = await this.pods.syncInterview(tx, v, created.id, { spaceId: input.podSpaceId, startsAt: at, endsAt: new Date(at.getTime() + input.durationMinutes * 60_000) });
       const to = stageAfterInterview(a.stage, { round: input.round, status: 'SCHEDULED', result: null });
       await this.log(tx, v, a, `${INTERVIEW_ROUND_LABELS[input.round]} scheduled with ${input.interviewer}`, to);
       return a.candidateId;
     });
+    await this.pods.changed(podDates);
     return this.detail(candidateId);
   }
 
   async updateInterview(v: AuthedViewer, id: string, input: UpdateInterviewInput) {
     const found = await this.prisma.recruitInterview.findUnique({ where: { id }, select: { applicationId: true } });
     if (!found) throw Errors.notFound('Interview');
+    let podDates: string[] = [];
     const candidateId = await this.prisma.$transaction(async (tx) => {
       const a = await this.app(tx, found.applicationId);
       const before = await tx.recruitInterview.findUniqueOrThrow({ where: { id } });
@@ -684,8 +700,17 @@ export class RecruitService {
       const status = input.status ?? (input.result ? 'COMPLETED' : moved ? 'RESCHEDULED' : before.status);
       const result = (input.result === undefined ? before.result : input.result) as InterviewResult | null;
       if (result && status !== 'COMPLETED') throw Errors.validation('result: only a completed interview has a result');
-      const { at: _at, status: _status, ...rest } = input;
+      const { at: _at, status: _status, podSpaceId, ...rest } = input;
       await tx.recruitInterview.update({ where: { id }, data: { ...rest, at, status, ...(input.result === 'SHORTLISTED' ? { rejectionReason: null } : {}) } });
+      // Pods (PRD 9): the pod follows the interview. Cancelled, or no longer in the office, gives it back;
+      // a new time or length moves it, and a taken pod refuses the whole change.
+      const pod = await tx.podBooking.findFirst({ where: { interviewId: id, cancelledAt: null }, select: { spaceId: true } });
+      const mode = input.mode ?? before.mode;
+      const minutes = input.durationMinutes ?? before.durationMinutes;
+      if (podSpaceId && mode !== 'IN_OFFICE') throw Errors.validation('podSpaceId: a pod is only for in-office interviews');
+      const spaceId = status === 'CANCELLED' || mode !== 'IN_OFFICE' ? null : podSpaceId === undefined ? (pod?.spaceId ?? null) : podSpaceId;
+      // A finished interview keeps its pod as a record unless it moves or the pod is changed.
+      if (pod || spaceId) podDates = await this.pods.syncInterview(tx, v, id, { spaceId, startsAt: at, endsAt: new Date(at.getTime() + minutes * 60_000) });
       const round = INTERVIEW_ROUND_LABELS[before.round];
       const text =
         input.result && input.result !== before.result
@@ -699,6 +724,7 @@ export class RecruitService {
       await this.log(tx, v, a, text, changed ? stageAfterInterview(a.stage, { round: before.round, status, result }) : a.stage, result === 'SHORTLISTED' ? null : input.rejectionReason);
       return a.candidateId;
     });
+    await this.pods.changed(podDates);
     return this.detail(candidateId);
   }
 

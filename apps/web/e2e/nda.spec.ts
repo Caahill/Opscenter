@@ -1,6 +1,6 @@
 // NDA requests from the client page (PRD, NDA requests). Invented data only.
 import { expect, test } from '@playwright/test';
-import { apiAs, createClient, signIn } from './helpers';
+import { apiAs, createClient, RUN, signIn } from './helpers';
 
 test('An NDA can be requested right after adding the first contact, without a refresh', async ({ page }) => {
   const client = await createClient(await apiAs('pm@dev.local'), 'Nda Co');
@@ -11,7 +11,7 @@ test('An NDA can be requested right after adding the first contact, without a re
 
   await page.getByRole('button', { name: 'Add contact' }).click();
   await page.getByPlaceholder('Name', { exact: true }).fill('Test Person');
-  await page.getByPlaceholder('Email', { exact: true }).fill('nda.person@example.com');
+  await page.getByPlaceholder('Email', { exact: true }).fill(`nda.${RUN}@example.com`);
   await page.getByRole('button', { name: 'Save contact' }).click();
 
   await nda.getByRole('button', { name: 'Request NDA' }).click();

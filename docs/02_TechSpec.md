@@ -450,6 +450,8 @@ Addresses, numbers and bodies are encrypted with the PII key (AAD `communication
 
 As built (HR Recruitment, PRD 8): `Candidate` (one per person; `phoneEnc`, `emailEnc` with the PII key, `phoneHash` unique so two people adding one number at the same moment still make one candidate), `JobApplication` (candidate x `RecruitOpening`, `stage`, task, decision, offer and joining fields), `RecruitCall` (added only), `RecruitInterview`, `RecruitEvent` (timeline; `toStage` is what the MIS counts), `RecruitReminder` (a reminder done or moved, by kind and anchor), `CandidateFile`, `ResumeIntake` (CV volume per day, source and position), `RecruitSource` (with `aliases` for imports), `RecruitDepartment`. Automatic stage moves are pure functions in `packages/shared/src/recruit.ts`.
 
+As built (Pods, PRD 9, migration `20261229120000_pods`): `PodSpace` (name unique, `active`, `sortOrder`; seeded `pod_conference`, `pod_1`, `pod_2`) and `PodBooking` (`spaceId`, `startsAt`, `endsAt` in UTC, `kind` INTERVIEW or MEETING, `bookedById`, optional `interviewId`, `cancelledAt`/`cancelledById`; cancelled rows stay as history). `RecruitInterview.durationMinutes` (default 60) is new. The migration enables `btree_gist` and adds `EXCLUDE USING gist ("spaceId" WITH =, tsrange("startsAt", "endsAt", '[)') WITH &&) WHERE ("cancelledAt" IS NULL)` as `PodBooking_no_overlap`, plus a check that the end is after the start. The half-open range lets bookings sit back to back. Prisma cannot describe an exclusion constraint, so the schema only notes it: never run `prisma db push` against a real database, only migrations. Production Postgres must allow `btree_gist` (AWS RDS does).
+
 ## 5. Authorization and masking
 
 This is the most important part of the system. Every rule below must have an automated test (section 11).
@@ -501,6 +503,8 @@ Implemented as a typed map in `packages/policy/fields.ts`. Values: `full`, `mask
 | `credential.secret` | full (reveal) | full (reveal) | none | grant only | grant only | none | none |
 
 `recruit*.*`, `candidate*.*`, `application.*` and `possibleDuplicate.*` (PRD 8) are full for Admin and HR and none for everyone else. Opening a profile writes `VIEW_UNMASKED` for the mobile, email and CTC fields; the lists HR works from all day do not.
+
+`podSpace.*`, `podBooking.*`, `podDay.*`, `podNow.*`, `podFree.*` and `podsChanged.*` (PRD 9) are public to every signed-in viewer, except `podBooking.candidateName` and `podBooking.interviewId`, which are full for Admin and HR and none for everyone else. `recruitInterview.durationMinutes`, `.podSpaceId` and `.podName` follow the other `recruitInterview.*` fields (Admin and HR).
 
 ### 5.4 Masking functions
 
@@ -605,6 +609,13 @@ Actions added to `packages/policy/src/actions.ts`: `client.manage`, `credential.
 - `PATCH /applications/:id`, `POST /applications/:id/stage|calls|interviews`, `GET /interviews`, `PATCH /interviews/:id`, `GET` and `POST /reminders`.
 - `POST /import/preview` and `POST /import` (multipart `file` plus JSON `payload`), `POST /intakes`, `GET /mis`, `GET /mis/export`.
 
+**Added for Pods (PRD 9, 29 Dec 2026):** actions `pods.read` (every role, ALL), `pods.book` (every role ASSIGNED, so only their own bookings change; Admin ALL) and `pods.manage` (Admin). All under `/pods`:
+- `GET /spaces`; `POST /spaces` and `PATCH /spaces/:id` (`pods.manage`, audit `POD_SPACE_CHANGED`).
+- `GET /day?date=` (spaces, live bookings, holiday, `open`), `GET /now` (each active space: FREE until, BOOKED until and next free at, or CLOSED), `GET /free?date&start&minutes[&except]` (`except` is a booking or interview id, so a moved interview still sees its own pod).
+- `POST /bookings`, `PATCH /bookings/:id`, `DELETE /bookings/:id` (cancels). Someone else's booking answers 403 unless the viewer is Admin, whose change or cancel is audit logged (`POD_BOOKING_CHANGED`, `POD_BOOKING_CANCELLED`). A booking made for an interview changes time only through `PATCH /recruit/interviews/:id` (422 otherwise).
+- Rules in `packages/shared/src/pods.ts` (`podWindowProblem`): one India weekday, 09:30 to 18:30, quarter hours, end in the future; office holidays (`Holiday`, location `IN`) answer 400. A clash answers 409; a lost race hits `PodBooking_no_overlap` (SQLSTATE 23P01) and also answers 409.
+- `POST /recruit/applications/:id/interviews` and `PATCH /recruit/interviews/:id` take `durationMinutes` and `podSpaceId` (in-office only; `null` gives the pod back). The pod booking is written in the interview's transaction, so a taken pod refuses the whole change.
+
 ### 6.2 Websocket events
 
 Namespace `/rt`, rooms per user, team, project and chat channel. Events: `task.updated`, `project.stage_changed`, `inbox.message_new`, `inbox.triage_suggested`, `chat.message_new`, `billing.request_new`, `leave.created`, `notification.new`. Payloads pass through the Policy Serializer for the receiving user, so each socket gets its own masked copy.
@@ -612,7 +623,7 @@ Namespace `/rt`, rooms per user, team, project and chat channel. Events: `task.u
 As built (Phase 1F):
 - Path `/api/v1/rt/socket.io`, websocket transport. The handshake must carry the session cookie and come from `APP_URL` or `API_URL`; anything else is disconnected.
 - One room per user (`user:<id>`), and nothing else. Each event is built and serialized for its one recipient (`RealtimeService.emitTo`), so there is no shared room that could carry someone else's view. Unmasked fields sent over a socket are audit logged with path `socket:<event>`.
-- Events so far: `notification.new`, `chat.message_new` (the message with the reader's mention labels) and `inbox.message_new` (that reader's masked thread row, sent to everyone whose scope reaches the message). The rest arrive with the screens that need them.
+- Events so far: `notification.new`, `chat.message_new` (the message with the reader's mention labels) and `inbox.message_new` (that reader's masked thread row, sent to everyone whose scope reaches the message), and `pods.changed` (PRD 9: only the India dates whose bookings changed, sent to every active user so open Pods pages reload; it carries no booking data). The rest arrive with the screens that need them.
 - With Redis the API uses the Socket.IO Redis adapter, so any API instance reaches any user. Without it, one process.
 - The browser connects to `REALTIME_URL`. Locally that defaults to `API_URL`, because the Next.js rewrite does not carry websockets. In production it is the app's own origin, where the load balancer routes `/api/*` to the API.
 - Notifications the worker writes (renewal alerts, due reminders) get no live event: they appear on the next page load, and their push goes out within a minute (`notify.push`).
@@ -977,3 +988,4 @@ The masking contract suite is a required CI check. A PR that fails it cannot mer
 | 5 | AI provider and models | Claude, Haiku first with Sonnet fallback |
 | 6 | WhatsApp provider | Meta direct unless a BSP is needed for Groups API access |
 | 7 | Staff sign-in | Email and password set in Ops Hub (`AUTH_MODE=password`), because staff office email is Outlook; Admin gives starting passwords (Vedika, 21 Dec 2026) |
+| 8 | Pod double bookings | Refused by a Postgres exclusion constraint (`btree_gist`), not only by the API (Vedika, 29 Dec 2026) |

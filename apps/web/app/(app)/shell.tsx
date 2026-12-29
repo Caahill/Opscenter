@@ -46,6 +46,7 @@ const GROUPS: NavGroup[] = [
       { href: '/daily-log', label: 'Daily Log', icon: 'log', needs: 'worklog.write' },
       { href: '/weekly-plan', label: 'Weekly Plan', icon: 'week', needs: 'worklog.write' },
       { href: '/chat', label: 'Chat', icon: 'chat' },
+      { href: '/pods', label: 'Pods', icon: 'calendar', needs: 'pods.read' },
     ],
   },
   {

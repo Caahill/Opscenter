@@ -292,6 +292,12 @@ export const MASKING_ENDPOINTS: MaskingEndpoint[] = [
   { route: '/api/v1/recruit/interviews' },
   { route: '/api/v1/recruit/reminders' },
   { route: '/api/v1/recruit/mis' },
+
+  // Pods (PRD 9): everyone sees the spaces and bookings; the interview's candidate only HR and Admin (pods.api.test).
+  { route: '/api/v1/pods/spaces' },
+  { route: '/api/v1/pods/day', url: async (c) => `/api/v1/pods/day?date=${await demoPodDay(c)}` },
+  { route: '/api/v1/pods/now' },
+  { route: '/api/v1/pods/free', url: async (c) => `/api/v1/pods/free?date=${await demoPodDay(c)}&start=09:30&minutes=60` },
 ];
 
 /** GET routes that cannot return client data as JSON, with the reason. */
@@ -326,7 +332,7 @@ export const MASKING_EXEMPT: Record<string, string> = {
 };
 
 /** Websocket events the socket crawl (sockets.test.ts) triggers and checks; must match SOCKET_EVENTS. */
-export const MASKING_SOCKET_EVENTS: string[] = ['notification.new', 'chat.message_new', 'inbox.message_new'];
+export const MASKING_SOCKET_EVENTS: string[] = ['notification.new', 'chat.message_new', 'inbox.message_new', 'pods.changed'];
 
 /** A draft for the demo run, so the crawler sees the recipients list. */
 async function demoReport(c: TestContext): Promise<string> {
@@ -339,6 +345,31 @@ async function demoReport(c: TestContext): Promise<string> {
     create: { checkId: check.id, subject: 'Demo Co Keyword Ranking Report', body: 'Dear Client', contactIds: contacts.map((x) => x.id), ccContactIds: [], periodStart: check.checkedOn, periodEnd: check.checkedOn, createdById: user.id },
   });
   return report.id;
+}
+
+/** A Monday far ahead with Pod 1 booked for an interview with the invented candidate, so the crawl sees a candidate name. */
+const POD_DEMO_DAY = '2030-01-07';
+async function demoPodDay(c: TestContext): Promise<string> {
+  const candidateId = await demoCandidate(c);
+  const hr = await c.userId('hr@dev.local');
+  const opening = await c.prisma.recruitOpening.upsert({
+    where: { title_departmentId: { title: 'Masking demo opening', departmentId: 'rd_web' } },
+    update: {},
+    create: { title: 'Masking demo opening', departmentId: 'rd_web' },
+  });
+  const application = await c.prisma.jobApplication.upsert({
+    where: { candidateId_openingId: { candidateId, openingId: opening.id } },
+    update: {},
+    create: { candidateId, openingId: opening.id, sourceId: 'rs_naukri', receivedOn: new Date('2029-12-01T00:00:00Z'), createdById: hr },
+  });
+  const startsAt = new Date(`${POD_DEMO_DAY}T10:00:00+05:30`);
+  const endsAt = new Date(`${POD_DEMO_DAY}T11:00:00+05:30`);
+  const booked = await c.prisma.podBooking.findFirst({ where: { spaceId: 'pod_1', startsAt, cancelledAt: null } });
+  if (!booked) {
+    const iv = await c.prisma.recruitInterview.create({ data: { applicationId: application.id, round: 'HR', at: startsAt, interviewer: 'Hema HR', mode: 'IN_OFFICE', createdById: hr } });
+    await c.prisma.podBooking.create({ data: { spaceId: 'pod_1', startsAt, endsAt, kind: 'INTERVIEW', bookedById: hr, interviewId: iv.id } });
+  }
+  return POD_DEMO_DAY;
 }
 
 /** An invented candidate, so the crawler opens a real profile. */

@@ -23,6 +23,8 @@ import { IncentivesController } from './incentives/incentives.controller';
 import { IncentivesService } from './incentives/incentives.service';
 import { QuotesController } from './quotes/quotes.controller';
 import { QuotesService } from './quotes/quotes.service';
+import { PodsController } from './pods/pods.controller';
+import { PodsService } from './pods/pods.service';
 import { RecruitController } from './recruit/recruit.controller';
 import { RecruitMisService } from './recruit/recruit-mis.service';
 import { RecruitService } from './recruit/recruit.service';
@@ -140,6 +142,7 @@ export class AppModule {
         SalesTeamController,
         AddOnsController,
         RecruitController,
+        PodsController,
         ChatController,
         DashboardsController,
         WorkLogController,
@@ -213,6 +216,7 @@ export class AppModule {
         SalesTeamService,
         AddOnsService,
         RecruitService,
+        PodsService,
         RecruitMisService,
         RenewalsService,
         RouteCatalog,

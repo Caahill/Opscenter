@@ -21,7 +21,7 @@ export function InterviewRowView({ i, withName = false }: { i: RecruitInterviewV
           {i.result ? <Chip tone={i.result === 'SHORTLISTED' ? 'success' : i.result === 'REJECTED' ? 'danger' : 'warning'}>{INTERVIEW_RESULT_LABELS[i.result]}</Chip> : null}
         </p>
         <p className="mt-0.5 text-[13px] text-muted">
-          {INTERVIEW_ROUND_LABELS[i.round]} with {i.interviewer} · {INTERVIEW_MODE_LABELS[i.mode]}
+          {INTERVIEW_ROUND_LABELS[i.round]} with {i.interviewer} · {INTERVIEW_MODE_LABELS[i.mode]} · {i.durationMinutes} min{i.podName ? ` · ${i.podName}` : ''}
           {withName ? ` · ${i.position}` : ''}
         </p>
         {i.rejectionReason ? <p className="mt-1">Reason: {i.rejectionReason}</p> : null}

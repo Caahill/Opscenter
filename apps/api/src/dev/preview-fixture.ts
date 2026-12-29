@@ -69,6 +69,8 @@ export const SENSITIVE_FIXTURES: Array<{
   { what: 'tax id', needle: '27AAAPD1234C1ZV', visibleTo: ['ADMIN', 'PM_OWN', 'ACCOUNTS'] },
   { what: 'billing amount', needle: '15750', visibleTo: ['ADMIN', 'PM_OWN', 'ACCOUNTS'] },
   { what: 'leave reason', needle: 'Dental surgery', visibleTo: ['ADMIN', 'HR'] },
+  // The invented candidate (test/masking/endpoints.ts demoCandidate), also on a Pods interview booking.
+  { what: 'interview candidate name', needle: 'Demo Candidate', visibleTo: ['ADMIN', 'HR'] },
   // Demo Co project values (apps/api/src/seed/demo-seed.ts); Demo Co's PM is pm@dev.local.
   // The values carry decimals so the needle can never turn up by chance inside a random id: a bare
   // "60000" sometimes matched part of a generated record id and failed the crawl with no real leak.

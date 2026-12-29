@@ -383,6 +383,23 @@ HR and Admin only; no other role sees anything of it. Every person with the HR r
 7. **P0 MIS.** CV MIS counts resumes received (volume, duplicates included) by day, month, source, position and department, apart from unique candidates. Recruitment MIS counts calls by call date, interviews by interview date and only from interview records (cancelled ones left out), tasks, offers and joinings by their own dates, plus conversion by source, position and consultancy, rejection reasons and agency charges. Filters and an Excel download.
 8. **P1 Old Excel data.** Brought in once HR shares the full files, as a dry run with a summary first. Old candidates with no mobile number come in as history, flagged. Not built yet.
 
+### 9. Pods (added 29 Dec 2026, asked for by Vedika)
+
+SySpree has three office spaces used for interviews and meetings: Conference Room, Pod 1 and Pod 2. The Pods page shows which space is free and when, so nobody walks into a taken room. Every signed-in staff member can use it. Times are India time; pods can be booked 09:30 to 18:30, Monday to Friday, on quarter hours, and not on office holidays (the India office's, from Leave).
+
+1. **P0 Spaces.** The three spaces are there from the start. Admin can rename a space, add one, or switch one off. A switched-off space keeps its bookings but takes no new ones and is left out of Find a free pod.
+2. **P0 Day view.** One column per space from 09:30 to 18:30. Booked times show Interview or Meeting, the time and who booked it; free times are green. Previous day, Today, Next day and a date box move between days (weekends are skipped). An office holiday is marked and nothing can be booked that day.
+3. **P0 Now.** At the top, each space now: "Free until 3:00 PM", or "Booked until 3:00 PM, next free at 3:30 PM" (the end of back-to-back bookings), or "Closed now" outside office hours.
+4. **P0 Find a free pod.** Pick a date, start time and length; the spaces free for the whole time are listed, each with Book.
+5. **P0 Booking.** Clicking a free time books it: Interview or Meeting, start and end. People change or cancel their own bookings; Admin can change or cancel anyone's (written to the Audit log).
+6. **P0 Interviews.** In HR Recruitment, scheduling an in-office interview has a Length and a Pod choice that lists only the spaces free for that time. Moving the interview moves the pod booking; cancelling the interview, or making it a video or phone interview, gives the pod back. If the pod is taken at the new time, the change is refused and nothing moves. A pod booked for an interview changes time only with the interview.
+7. **P0 No double booking.** Two bookings on one space can never overlap; the database refuses it, so two people booking the same time at once cannot both get it. A booking may start the minute another ends.
+8. **P0 Live.** The page updates by itself when anyone books, changes or cancels.
+
+Who sees what: everyone sees the space, the time, Interview or Meeting, and who booked it. Only HR and Admin see which candidate an interview is for. A booking holds no free text, so no client names appear on the page.
+
+Acceptance: a free pod is booked in two clicks from the Pods page (the green time, then Book); a booking over a taken time gets "is booked from ... Pick another time or space."; a non-HR, non-Admin viewer never receives a candidate name.
+
 ## User stories
 
 **Project Manager**

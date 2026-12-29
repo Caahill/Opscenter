@@ -23,5 +23,5 @@ export const MASK_TOKENS = {
 
 /** Socket.IO path and events (TechSpec 6.2). Payloads are serialized per recipient by the API. */
 export const REALTIME_PATH = '/api/v1/rt/socket.io';
-export const REALTIME_EVENTS = ['notification.new', 'chat.message_new', 'inbox.message_new'] as const;
+export const REALTIME_EVENTS = ['notification.new', 'chat.message_new', 'inbox.message_new', 'pods.changed'] as const;
 export type RealtimeEvent = (typeof REALTIME_EVENTS)[number];
