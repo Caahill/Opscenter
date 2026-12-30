@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from 'next';
-import { Manrope } from 'next/font/google';
+import { Manrope, Space_Grotesk } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { showDemoLabels } from '@/lib/staging-gate';
 import './globals.css';
 
 const manrope = Manrope({ subsets: ['latin'], variable: '--font-manrope', display: 'swap' });
+// Big letters: page titles, card titles and large figures. Change the font here and nowhere else.
+const display = Space_Grotesk({ subsets: ['latin'], variable: '--font-big', display: 'swap' });
 
 export const metadata: Metadata = {
   title: 'SySpree Ops Hub',
@@ -21,7 +23,7 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, them
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={manrope.variable}>
+    <html lang="en" className={`${manrope.variable} ${display.variable}`}>
       <body>
         {showDemoLabels() ? (
           <div role="note" data-testid="staging-banner" className="bg-error-solid px-4 py-1.5 text-center text-[13px] font-bold text-white">

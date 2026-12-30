@@ -32,7 +32,7 @@ export default async function RankingRunPage({ params }: { params: Promise<{ che
         </p>
         <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-[26px] font-medium tracking-[-0.04em]">
+            <h2 className="font-display text-[26px] font-medium tracking-[-0.04em]">
               {r.clientName} · {rankDay(r.checkedOn)}
             </h2>
             <p className="mt-1 flex flex-wrap items-center gap-2 text-[14px] text-muted">

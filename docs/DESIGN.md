@@ -37,7 +37,7 @@ clock for waiting, tick for good.
 
 ## Type
 
-Manrope everywhere. Letter spacing is slightly tight (-0.015em), tighter as text grows.
+Manrope for text. **Space Grotesk for big letters**: page titles, card titles and figures of 18px and up (`font-display`, asked for by Vedika, 30 Dec 2026); the font is set once in `apps/web/app/layout.tsx`. Letter spacing is slightly tight (-0.015em), tighter as text grows.
 
 | Use | Size and weight |
 | --- | --- |

@@ -31,13 +31,13 @@ function Figure({ value }: { value: number | ReactNode }) {
     const m = /^(\d[\d.,]*)([a-z%]*)$/i.exec(w);
     return m ? { n: m[1]!, unit: m[2] } : { n: null, unit: w };
   });
-  if (parts[0]?.n === null) return <span className="text-[24px] leading-none font-medium tracking-[-0.04em]">{text}</span>;
+  if (parts[0]?.n === null) return <span className="font-display text-[24px] leading-none font-medium tracking-[-0.04em]">{text}</span>;
   return (
     <span className="flex flex-wrap items-baseline gap-x-1.5">
       {parts.map((p, i) => (
         <Fragment key={i}>
           {i ? ' ' : null}
-          {p.n ? <DotNumber value={p.n} height={24} unit={p.unit ? <span className="text-[22px]">{p.unit}</span> : undefined} className="h-6 gap-1" /> : <span className="text-[20px] leading-none">{p.unit}</span>}
+          {p.n ? <DotNumber value={p.n} height={24} unit={p.unit ? <span className="font-display text-[22px]">{p.unit}</span> : undefined} className="h-6 gap-1" /> : <span className="font-display text-[20px] leading-none">{p.unit}</span>}
         </Fragment>
       ))}
     </span>

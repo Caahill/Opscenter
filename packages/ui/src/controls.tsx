@@ -51,7 +51,7 @@ export function AlertDialogContent({ className, children, ...props }: ComponentP
 }
 
 export function AlertDialogTitle({ className, ...props }: ComponentProps<typeof AlertDialogPrimitive.Title>) {
-  return <AlertDialogPrimitive.Title className={cn('text-[20px] font-semibold tracking-[-0.03em] text-body', className)} {...props} />;
+  return <AlertDialogPrimitive.Title className={cn('font-display text-[20px] font-semibold tracking-[-0.03em] text-body', className)} {...props} />;
 }
 
 export function AlertDialogDescription({ className, ...props }: ComponentProps<typeof AlertDialogPrimitive.Description>) {

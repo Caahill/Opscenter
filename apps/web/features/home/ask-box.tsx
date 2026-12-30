@@ -36,7 +36,7 @@ export function AskBox({ capacity }: { capacity: boolean }) {
 
   return (
     <Card aria-labelledby="ask-title">
-      <h2 id="ask-title" className="text-[20px] font-semibold tracking-[-0.025em]">
+      <h2 id="ask-title" className="font-display text-[20px] font-semibold tracking-[-0.025em]">
         Ask Ops Hub
       </h2>
       <form

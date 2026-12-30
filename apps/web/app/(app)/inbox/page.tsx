@@ -71,7 +71,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
       <AutoRefresh seconds={120} />
       <div className="grid gap-2 lg:min-h-[calc(100dvh-110px)] lg:grid-cols-[264px_minmax(0,1fr)]">
         <Card className="flex flex-col px-[18px] pt-6 pb-[22px]">
-          <h1 className="px-[5px] text-[32px] leading-[1.25] font-medium tracking-[-0.045em]">Inbox</h1>
+          <h1 className="px-[5px] font-display text-[32px] leading-[1.25] font-medium tracking-[-0.045em]">Inbox</h1>
           {can('inbox.send') ? (
             <Link href="/inbox/compose" className={cn(buttonVariants(), 'mt-5 w-full')}>
               <Icon name="pencil" size={16} /> New message
@@ -134,7 +134,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
               <span aria-hidden className="flex size-[60px] items-center justify-center rounded-2xl bg-primary text-on-primary">
                 <Icon name="inbox" size={19} />
               </span>
-              <p className="mt-4 text-[28px] leading-[1.3] font-medium tracking-[-0.05em] sm:text-[32px]">{view === 'triage' ? 'Nothing waiting for a decision' : 'No messages here'}</p>
+              <p className="mt-4 font-display text-[28px] leading-[1.3] font-medium tracking-[-0.05em] sm:text-[32px]">{view === 'triage' ? 'Nothing waiting for a decision' : 'No messages here'}</p>
               <p className="mt-2 max-w-[400px] text-[15.5px] leading-[1.4] text-muted">
                 {view === 'triage' ? 'Every client message has been dealt with.' : 'Client emails and WhatsApp messages you can see will appear here, matched to the client.'}
               </p>

@@ -50,7 +50,7 @@
   --color-ai-cyan: #14171f;
   --color-product-teal: #1e9e48;
 
-  --font-display: var(--font-manrope), Manrope, ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-big), var(--font-manrope), Manrope, ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-manrope), Manrope, ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 

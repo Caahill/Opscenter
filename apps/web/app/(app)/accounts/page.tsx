@@ -38,7 +38,7 @@ export default async function OutstandingPage({ searchParams }: { searchParams: 
             {totals.map((t) => (
               <Card key={t.currency}>
                 <p className="text-[13px] text-muted">Outstanding on {plural(t.invoices, 'invoice')}</p>
-                <p className="mt-1 text-[24px] font-semibold tracking-[-0.03em] tabular-nums">{formatMoney(t.outstanding, t.currency)}</p>
+                <p className="mt-1 font-display text-[24px] font-semibold tracking-[-0.03em] tabular-nums">{formatMoney(t.outstanding, t.currency)}</p>
                 <p className="mt-1 text-[13px] text-muted">
                   Total {formatMoney(t.total, t.currency)}, paid {formatMoney(t.paid, t.currency)}, TDS {formatMoney(t.tds, t.currency)}
                 </p>

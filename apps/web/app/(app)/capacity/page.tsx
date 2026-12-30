@@ -62,10 +62,10 @@ export default async function CapacityPage({ searchParams }: { searchParams: Pro
       {/* The big picture first (screen review): free hours, people, work given, how busy. */}
       <section className="mb-2 grid gap-3 xl:grid-cols-[minmax(0,509fr)_minmax(0,631fr)]" aria-label="This week in numbers">
         <div className="flex min-w-0 flex-col px-1">
-          <h2 className="mt-2.5 text-[18px] font-medium tracking-[-0.02em]">{week ? 'Free in this week' : 'Free this week'}</h2>
+          <h2 className="mt-2.5 font-display text-[18px] font-medium tracking-[-0.02em]">{week ? 'Free in this week' : 'Free this week'}</h2>
           <p className="mt-6 flex flex-wrap items-baseline gap-x-3 leading-none tracking-[-0.05em]">
-            <DotNumber value={num(free)} height={68} unit={<span className="text-[60px] leading-none">h</span>} className="gap-3" />
-            <span className="text-[44px] text-subtle sm:text-[52px]">of {hours(weekly)}</span>
+            <DotNumber value={num(free)} height={68} unit={<span className="font-display text-[60px] leading-none">h</span>} className="gap-3" />
+            <span className="font-display text-[44px] text-subtle sm:text-[52px]">of {hours(weekly)}</span>
           </p>
           <p className="mt-6 mb-8 text-[15.5px] text-muted">{formatWeek(cap.week, cap.days).replace(' · ', ', ')}</p>
           <ul className="mt-auto grid grid-cols-3 gap-1.5">
@@ -75,7 +75,7 @@ export default async function CapacityPage({ searchParams }: { searchParams: Pro
               { label: 'How busy', value: String(busy), unit: '%', tone: busy > 100 ? 'text-error' : busy >= 85 ? 'text-warning-ink' : '' },
             ].map((s) => (
               <li key={s.label} className="flex min-h-[111px] min-w-0 flex-col justify-center gap-3 rounded-section bg-card px-4 max-sm:px-3">
-                <DotNumber value={s.value} height={27} unit={s.unit ? <span className="text-[23px]">{s.unit}</span> : undefined} className={`h-[27px] gap-1 ${s.tone}`} />
+                <DotNumber value={s.value} height={27} unit={s.unit ? <span className="font-display text-[23px]">{s.unit}</span> : undefined} className={`h-[27px] gap-1 ${s.tone}`} />
                 <span className="text-[15.5px] whitespace-nowrap text-muted">{s.label}</span>
               </li>
             ))}
@@ -119,7 +119,7 @@ export default async function CapacityPage({ searchParams }: { searchParams: Pro
             <Card key={t.teamId ?? 'none'} data-testid="capacity-team">
               <header className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 <div>
-                  <h2 className="text-[18px] font-semibold tracking-[-0.02em]">{t.teamName}</h2>
+                  <h2 className="font-display text-[18px] font-semibold tracking-[-0.02em]">{t.teamName}</h2>
                   <p className="text-[14.5px] text-muted">
                     {t.department ? DEPARTMENT_LABELS[t.department] : 'Staff without a team'} · {hours(t.assignedH)} of {hours(t.availableH)}
                   </p>

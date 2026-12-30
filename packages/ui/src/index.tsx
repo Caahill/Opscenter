@@ -75,7 +75,7 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
 }
 
 export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
-  return <h3 className={cn('leading-none font-semibold', className)} {...props} />;
+  return <h3 className={cn('font-display leading-none font-semibold', className)} {...props} />;
 }
 
 export function CardDescription({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
@@ -130,7 +130,7 @@ export const Badge = Chip;
 
 /** Card / section title. */
 export function Label({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn('text-[17px] font-semibold tracking-[-0.02em] text-body', className)} {...props} />;
+  return <p className={cn('font-display text-[17px] font-semibold tracking-[-0.02em] text-body', className)} {...props} />;
 }
 
 /** Page title. `count` is the grey half after it, like "Tasks 16 open". */
@@ -138,7 +138,7 @@ export function PageHeader({ title, count, description, actions }: { title: stri
   return (
     <header className="mt-1 mb-[22px] flex flex-wrap items-end justify-between gap-4 px-1">
       <div className="min-w-0">
-        <h1 className="text-[34px] leading-[1.15] font-medium tracking-[-0.055em] text-body [overflow-wrap:anywhere] sm:text-[46px]">
+        <h1 className="font-display text-[34px] leading-[1.15] font-medium tracking-[-0.055em] text-body [overflow-wrap:anywhere] sm:text-[46px]">
           {title}
           {count !== undefined && count !== null ? <span className="text-subtle"> {count}</span> : null}
         </h1>

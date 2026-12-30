@@ -61,12 +61,12 @@ export function RoomCard({ room, bookings, now }: { room: PodNowView; bookings: 
     return (
       <section aria-label={room.spaceName} data-testid="pod-now" className="flex min-h-[360px] flex-col rounded-section border border-white/70 bg-leafy p-[22px] text-leaf-ink">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="truncate text-[18px] font-semibold tracking-[-0.02em]">{room.spaceName}</h2>
+          <h2 className="truncate font-display text-[18px] font-semibold tracking-[-0.02em]">{room.spaceName}</h2>
           <Chip tone="success" className="bg-canvas text-body">
             Free now
           </Chip>
         </div>
-        <p className="mt-5 text-[45px] leading-none font-medium tracking-[-0.055em]">Until {big(room.until!)}</p>
+        <p className="mt-5 font-display text-[45px] leading-none font-medium tracking-[-0.055em]">Until {big(room.until!)}</p>
         <p className="mt-3.5 text-[15.5px] font-medium">Free for the next {span(until - now)}</p>
         <div className="mt-auto pt-4">
           <div role="radiogroup" aria-label="Book it for" className="mb-3 flex gap-4 text-[14.5px] font-medium">
@@ -115,10 +115,10 @@ export function RoomCard({ room, bookings, now }: { room: PodNowView; bookings: 
   return (
     <Card role="region" aria-label={room.spaceName} data-testid="pod-now" className="flex min-h-[360px] flex-col">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="truncate text-[18px] font-semibold tracking-[-0.02em]">{room.spaceName}</h2>
+        <h2 className="truncate font-display text-[18px] font-semibold tracking-[-0.02em]">{room.spaceName}</h2>
         {closed ? <Chip tone="muted">Closed</Chip> : <Chip tone="danger">Busy</Chip>}
       </div>
-      <p className="mt-5 text-[45px] leading-none font-medium tracking-[-0.055em]">{closed ? 'Closed now' : `Until ${big(room.nextFreeAt ?? room.until!)}`}</p>
+      <p className="mt-5 font-display text-[45px] leading-none font-medium tracking-[-0.055em]">{closed ? 'Closed now' : `Until ${big(room.nextFreeAt ?? room.until!)}`}</p>
       <p className="mt-3.5 text-[15.5px] text-muted">
         {closed ? 'Open 9:30 am to 6:30 pm, Monday to Friday' : current ? `${POD_KIND_LABELS[current.kind]}, started ${big(current.startsAt)}${mine ? '. Booked for you.' : ''}` : 'Booked'}
         {!closed && !room.nextFreeAt ? '. Not free again today' : ''}

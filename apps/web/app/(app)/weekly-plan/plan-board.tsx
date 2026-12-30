@@ -147,7 +147,7 @@ export function PlanBoard({
               <div className={`flex items-start justify-between border-b pb-2.5 ${isToday ? 'border-white/25' : 'border-track'}`}>
                 <div>
                   <p className={`font-mono text-[12px] font-bold uppercase ${isToday ? '' : 'text-muted'}`}>{isToday ? 'Today' : weekday.format(at(d))}</p>
-                  <p className={`text-[24px] leading-tight font-bold tabular-nums ${isPast ? 'text-muted' : ''}`}>
+                  <p className={`font-display text-[24px] leading-tight font-bold tabular-nums ${isPast ? 'text-muted' : ''}`}>
                     {at(d).getUTCDate()} <span className={`text-[15.5px] font-normal ${isToday ? '' : 'text-muted'}`}>{dayMonth.format(at(d)).split(' ')[1]}</span>
                   </p>
                 </div>

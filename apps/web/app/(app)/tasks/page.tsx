@@ -264,7 +264,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
               <details key={g.key} open={!g.collapsed} className="group rounded-section bg-card" data-testid={`task-group-${g.key}`}>
                 <summary className="flex min-h-[70px] cursor-pointer list-none items-center gap-3.5 rounded-section px-[22px] py-3 [&::-webkit-details-marker]:hidden">
                   <DotNumber value={g.tasks.length} height={27} />
-                  <span className="text-[18px] font-semibold tracking-[-0.02em]">{g.key === 'overdue' ? 'Late' : g.label}</span>
+                  <span className="font-display text-[18px] font-semibold tracking-[-0.02em]">{g.key === 'overdue' ? 'Late' : g.label}</span>
                   <Icon name="chevron" size={16} className="text-muted transition-transform group-open:hidden" />
                   <Ticks groups={[{ count: g.tasks.length, className: TICK[g.key] ?? 'bg-subtle' }]} height={26} width={3.5} gap={3.5} max={60} className="ml-auto max-sm:hidden" />
                 </summary>

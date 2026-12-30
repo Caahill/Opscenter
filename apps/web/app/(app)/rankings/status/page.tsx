@@ -49,7 +49,7 @@ export default async function RankingStatusPage() {
           </p>
         </Card>
         <Card title="Run queue">
-          <p className="text-[22px] font-semibold tracking-[-0.03em]">
+          <p className="font-display text-[22px] font-semibold tracking-[-0.03em]">
             {st.queued} waiting, {st.running} running
           </p>
           {st.stuck ? (
@@ -61,7 +61,7 @@ export default async function RankingStatusPage() {
           )}
         </Card>
         <Card title="Last 7 days">
-          <p className="text-[22px] font-semibold tracking-[-0.03em]">
+          <p className="font-display text-[22px] font-semibold tracking-[-0.03em]">
             {st.week.runsDone} {st.week.runsDone === 1 ? 'run' : 'runs'} done
           </p>
           <p className="text-[13px] text-muted">

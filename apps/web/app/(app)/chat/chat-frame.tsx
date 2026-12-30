@@ -8,7 +8,7 @@ import { NewDirectMessage } from './new-direct';
 
 export function ChatFrame({ me, channels, users, activeId, children }: { me: MeView; channels: ChatChannelView[]; users: UserView[]; activeId?: string; children: ReactNode }) {
   const colleagues = users.filter((u) => u.active && u.id !== me.id);
-  const title = 'text-[32px] leading-tight font-medium tracking-[-0.05em]';
+  const title = 'font-display text-[32px] leading-tight font-medium tracking-[-0.05em]';
   return (
     <div className="-mt-1.5 -mb-6 grid h-[calc(100dvh-110px)] min-h-[520px] gap-2 md:grid-cols-[320px_minmax(0,1fr)]">
       <div className={`min-h-0 min-w-0 rounded-section bg-card ${activeId ? 'hidden md:block' : ''}`}>

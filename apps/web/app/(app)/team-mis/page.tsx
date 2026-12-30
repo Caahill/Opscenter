@@ -128,17 +128,17 @@ export default async function TeamMisPage({ searchParams }: { searchParams: Prom
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         <Card className="p-4">
           <p className="text-[13px] text-muted">{when}</p>
-          <p className="text-[24px] font-semibold tabular-nums">{hrs(total)}</p>
+          <p className="font-display text-[24px] font-semibold tabular-nums">{hrs(total)}</p>
           <p className="text-[13px] text-muted">{entries.length} entries</p>
         </Card>
         <Card className="p-4">
           <p className="text-[13px] text-muted">Not filled</p>
-          <p className={`text-[24px] font-semibold tabular-nums ${notFilled.length ? 'text-error' : ''}`}>{notFilled.length}</p>
+          <p className={`font-display text-[24px] font-semibold tabular-nums ${notFilled.length ? 'text-error' : ''}`}>{notFilled.length}</p>
           <p className="text-[13px] text-muted">{notFilled.length ? notFilled.map((p) => p.name).slice(0, 4).join(', ') + (notFilled.length > 4 ? '…' : '') : 'Everyone has filled it'}</p>
         </Card>
         <Card className="p-4">
           <p className="text-[13px] text-muted">Under 8 hours</p>
-          <p className="text-[24px] font-semibold tabular-nums">{short.length}</p>
+          <p className="font-display text-[24px] font-semibold tabular-nums">{short.length}</p>
           <p className="text-[13px] text-muted">{short.length ? short.map((p) => p.name).slice(0, 4).join(', ') : 'None'}</p>
         </Card>
       </div>

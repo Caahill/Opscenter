@@ -30,7 +30,7 @@ import { ThreadRow } from '@/features/inbox/thread-row';
 function Section({ title, children, testId }: { title: string; children: ReactNode; testId?: string }) {
   return (
     <section className="mt-10" data-testid={testId}>
-      <h2 className="mb-4 px-1.5 text-[30px] leading-tight font-medium tracking-[-0.045em]">{title}</h2>
+      <h2 className="mb-4 px-1.5 font-display text-[30px] leading-tight font-medium tracking-[-0.045em]">{title}</h2>
       {children}
     </section>
   );

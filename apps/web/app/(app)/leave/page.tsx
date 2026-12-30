@@ -97,7 +97,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
           {next ? (
             <div className="rounded-section bg-warning-soft p-[22px] text-warning-ink" data-testid="next-holiday">
               <p className="font-mono text-[12px] font-bold uppercase">Next holiday</p>
-              <p className="mt-1 text-[24px] leading-tight font-medium tracking-[-0.04em]">
+              <p className="mt-1 font-display text-[24px] leading-tight font-medium tracking-[-0.04em]">
                 {next.name} {countdown(daysUntil(next.date))}
               </p>
               <p className="mt-1 text-[15px]">
@@ -191,13 +191,13 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
         <div className="grid min-w-0 content-start gap-2">
           {canRequest ? (
             <Card className="p-6">
-              <Label className="text-[19px]">Request leave</Label>
+              <Label className="font-display text-[19px]">Request leave</Label>
               <RequestLeaveForm people={users.filter((u) => u.active && u.id !== me.id)} />
             </Card>
           ) : null}
           {manage ? (
             <Card className="p-6">
-              <Label className="text-[19px]">Record leave</Label>
+              <Label className="font-display text-[19px]">Record leave</Label>
               <LeaveForm users={users.filter((u) => u.active)} />
             </Card>
           ) : (
@@ -212,7 +212,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
               <Icon name={awayToday ? 'users' : 'tick'} size={28} />
             </span>
             <div className="min-w-0 flex-1 basis-52">
-              <p className="text-[28px] leading-tight font-medium tracking-[-0.04em] sm:text-[35px]">
+              <p className="font-display text-[28px] leading-tight font-medium tracking-[-0.04em] sm:text-[35px]">
                 {awayToday ? `${awayToday} ${awayToday === 1 ? 'person is' : 'people are'} out today` : 'Everyone is in today'}
               </p>
               <p className="mt-0.5 text-[15.5px] text-white/90">{awayToday ? 'See who, and when they are back, just below.' : manage ? 'Nobody is on leave.' : 'Nobody in your team is on leave.'}</p>
@@ -228,7 +228,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
           {requests.length ? (
             <Card data-testid="leave-requests">
               <div className="mb-3 flex items-center justify-between gap-2">
-                <Label className="text-[18px]">Leave requests</Label>
+                <Label className="font-display text-[18px]">Leave requests</Label>
                 {waitingForMe ? <Chip tone="warning">{waitingForMe} waiting for you</Chip> : null}
               </div>
               <ul className="grid gap-2">
@@ -240,7 +240,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
           ) : null}
 
           <Card className={leave.length ? '' : 'flex min-h-[278px] flex-col'}>
-            <Label className="text-[18px]">Current and upcoming</Label>
+            <Label className="font-display text-[18px]">Current and upcoming</Label>
             {leave.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center py-8 text-center">
                 <span aria-hidden className="flex size-12 items-center justify-center rounded-lg bg-track">
@@ -281,7 +281,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
 
           {canRequest ? (
             <Card>
-              <Label className="text-[18px]">How approval works</Label>
+              <Label className="font-display text-[18px]">How approval works</Label>
               <ol className={`mt-4 grid gap-4 ${steps.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
                 {steps.map(([who, what], i) => (
                   <li key={who} className="flex items-center gap-3">

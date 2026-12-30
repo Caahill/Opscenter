@@ -188,7 +188,7 @@ export default async function DailyLogPage({ searchParams }: { searchParams: Pro
               <span className="text-[16px] font-semibold">On leave</span>
             ) : (
               <>
-                <span className="text-[23px] leading-tight font-bold tabular-nums">{hrs(todayMin)}</span>
+                <span className="font-display text-[23px] leading-tight font-bold tabular-nums">{hrs(todayMin)}</span>
                 <span className="text-[15px] text-muted">of {hrs(target)} today</span>
               </>
             )}
@@ -231,7 +231,7 @@ export default async function DailyLogPage({ searchParams }: { searchParams: Pro
 
       <section aria-label="My MIS" className="rounded-section bg-card p-[22px]">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-[24px] font-medium tracking-[-0.04em]">
+          <h2 className="font-display text-[24px] font-medium tracking-[-0.04em]">
             My MIS{' '}
             <span className="text-subtle">
               {shown.length} {shown.length === 1 ? 'entry' : 'entries'} · {hrs(shownMinutes)}

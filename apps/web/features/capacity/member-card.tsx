@@ -60,7 +60,7 @@ export function WeekCard({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {avatar ?? <Avatar name={name} size={large ? 46 : 38} className="bg-leaf text-leaf-ink" />}
         <div className="min-w-0 flex-1 basis-24">
-          <p className={`truncate font-semibold tracking-[-0.02em] ${large ? 'text-[18px]' : 'text-[16px]'}`}>{name}</p>
+          <p className={`truncate font-semibold tracking-[-0.02em] ${large ? 'font-display text-[18px]' : 'text-[16px]'}`}>{name}</p>
           <p className="truncate text-[14.5px] text-white/75">{sub}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">

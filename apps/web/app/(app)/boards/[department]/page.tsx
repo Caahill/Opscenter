@@ -90,7 +90,7 @@ export default async function BoardPage({ params, searchParams }: { params: Prom
       {/* Same look as PageHeader; the heading is announced as "Web Development board". */}
       <header className="mt-1 mb-[22px] flex flex-wrap items-end justify-between gap-4 px-1">
         <div className="min-w-0">
-          <h1 className="text-[34px] leading-[1.15] font-medium tracking-[-0.055em] text-body sm:text-[46px]">
+          <h1 className="font-display text-[34px] leading-[1.15] font-medium tracking-[-0.055em] text-body sm:text-[46px]">
             <span aria-hidden>
               Boards <span className="text-subtle">{count}</span>
             </span>
@@ -120,7 +120,7 @@ export default async function BoardPage({ params, searchParams }: { params: Prom
       <Card>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-[18px]">
           <div>
-            <p className="text-[18px] leading-tight font-semibold tracking-[-0.02em]">{DEPARTMENT_LABELS[dept]}</p>
+            <p className="font-display text-[18px] leading-tight font-semibold tracking-[-0.02em]">{DEPARTMENT_LABELS[dept]}</p>
             <p className="mt-0.5 text-[14.5px] text-muted">
               {count} · stages version {board.pipelineVersion}
             </p>
