@@ -261,7 +261,7 @@ export default async function DailyLogPage({ searchParams }: { searchParams: Pro
 
         {monthView ? (
           <>
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
             <ol className="grid min-w-[680px] grid-cols-7 gap-2" aria-label={monthName.format(dayDate(first))}>
               {days.map((d) => (
                 <li key={d.date}>{dayBox(d, { inMonth: d.date >= first && d.date <= last })}</li>

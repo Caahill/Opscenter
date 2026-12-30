@@ -1,5 +1,5 @@
 import { DEPARTMENT_LABELS, shiftWeek, type CapacityView } from '@opshub/shared';
-import { Button, Card, DotNumber, EmptyState, PageHeader } from '@opshub/ui';
+import { Button, Card, BigNumber, EmptyState, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { api, getMe } from '@/lib/api';
 import { AutoRefresh } from '@/components/auto-refresh';
@@ -64,7 +64,7 @@ export default async function CapacityPage({ searchParams }: { searchParams: Pro
         <div className="flex min-w-0 flex-col px-1">
           <h2 className="mt-2.5 font-display text-[18px] font-medium tracking-[-0.02em]">{week ? 'Free in this week' : 'Free this week'}</h2>
           <p className="mt-6 flex flex-wrap items-baseline gap-x-3 leading-none tracking-[-0.05em]">
-            <DotNumber value={num(free)} height={68} unit={<span className="font-display text-[60px] leading-none">h</span>} className="gap-3" />
+            <BigNumber value={num(free)} height={68} unit={<span className="font-display text-[60px] leading-none">h</span>} className="gap-3" />
             <span className="font-display text-[44px] text-subtle sm:text-[52px]">of {hours(weekly)}</span>
           </p>
           <p className="mt-6 mb-8 text-[15.5px] text-muted">{formatWeek(cap.week, cap.days).replace(' · ', ', ')}</p>
@@ -75,7 +75,7 @@ export default async function CapacityPage({ searchParams }: { searchParams: Pro
               { label: 'How busy', value: String(busy), unit: '%', tone: busy > 100 ? 'text-error' : busy >= 85 ? 'text-warning-ink' : '' },
             ].map((s) => (
               <li key={s.label} className="flex min-h-[111px] min-w-0 flex-col justify-center gap-3 rounded-section bg-card px-4 max-sm:px-3">
-                <DotNumber value={s.value} height={27} unit={s.unit ? <span className="font-display text-[23px]">{s.unit}</span> : undefined} className={`h-[27px] gap-1 ${s.tone}`} />
+                <BigNumber value={s.value} height={27} unit={s.unit ? <span className="font-display text-[23px]">{s.unit}</span> : undefined} className={`h-[27px] gap-1 ${s.tone}`} />
                 <span className="text-[15.5px] whitespace-nowrap text-muted">{s.label}</span>
               </li>
             ))}

@@ -41,7 +41,7 @@ export function DayGrid({ day }: { day: PodDayView }) {
   const showNow = nowMin !== null && nowMin >= FROM && nowMin <= TO;
 
   return (
-    <div className="overflow-x-auto px-[22px] pb-2">
+    <div className="relative overflow-x-auto px-[22px] pb-2">
       <div className="min-w-[860px]" data-testid="pod-grid">
         <div aria-hidden className="ml-[144px] grid grid-cols-10 pb-2.5 text-[15px] text-muted">
           {HOURS.map((h) => (

@@ -22,7 +22,7 @@ export function StageStepper({ project, canManage }: { project: ProjectDetailVie
 
   return (
     <div>
-      <ol className="flex gap-1 overflow-x-auto pb-1" aria-label="Pipeline stages">
+      <ol className="flex gap-1 relative overflow-x-auto pb-1" aria-label="Pipeline stages">
         {stages.map((s) => {
           const current = s.id === project.stageId;
           const past = s.order < (project.stageOrder ?? 0);

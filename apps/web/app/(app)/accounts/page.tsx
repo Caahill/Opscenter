@@ -45,7 +45,7 @@ export default async function OutstandingPage({ searchParams }: { searchParams: 
               </Card>
             ))}
           </div>
-          <Card className="overflow-x-auto p-0">
+          <Card className="relative overflow-x-auto p-0">
             <Table>
               <TableHeader>
                 <TableRow>

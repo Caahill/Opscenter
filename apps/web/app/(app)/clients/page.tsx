@@ -1,5 +1,5 @@
 import { CLIENT_STATUS_LABELS, MARKETS, dayDate, type ClientView, type ClientWorkView, type MeView } from '@opshub/shared';
-import { Avatar, Button, Card, Chip, DotNumber, EmptyState, Ticks } from '@opshub/ui';
+import { Avatar, Button, Card, Chip, BigNumber, EmptyState, Ticks } from '@opshub/ui';
 import Link from 'next/link';
 import { pillFilter, pillTab } from '@/components/pills';
 import { hrs } from '@/features/daily-log/hrs';
@@ -61,7 +61,7 @@ function ClientCard({ c, w }: { c: ClientView; w: ClientWorkView | undefined }) 
         ) : null}
       </div>
       <div className="mt-7 flex items-center gap-5">
-        <DotNumber value={open} height={62} />
+        <BigNumber value={open} height={62} />
         <div>
           <p className="text-[16.5px] font-semibold tracking-[-0.02em]">open {open === 1 ? 'task' : 'tasks'}</p>
           {overdue ? (

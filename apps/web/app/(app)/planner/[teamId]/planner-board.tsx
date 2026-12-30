@@ -167,7 +167,7 @@ export function PlannerBoard({ planner, canManage }: { planner: PlannerView; can
         </div>
       ) : null}
 
-      <div className="overflow-x-auto pb-2">
+      <div className="relative overflow-x-auto pb-2">
         <div className="grid min-w-[1060px] grid-cols-[190px_repeat(7,minmax(120px,1fr))] gap-px overflow-hidden rounded-xl border border-border bg-border">
           <div className="bg-surface px-3 py-2 font-mono text-[12px] uppercase text-muted">Person</div>
           {planner.days.map((d, i) => (

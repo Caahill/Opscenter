@@ -1,60 +1,15 @@
-// The redesign's figures: dot-matrix numbers and tick bars (docs/DESIGN.md). Plain SVG and CSS, so
-// they work in server components. Screen readers and tests read the real number, not the dots.
+// The redesign's figures: large numbers, tick bars and rings (docs/DESIGN.md). Plain CSS and SVG, so
+// they work in server components.
 import type { ReactNode } from 'react';
 import { cn } from './utils';
 
-// 5 x 7 dots per digit.
-const GLYPHS: Record<string, string[]> = {
-  '0': ['..#..', '.#.#.', '#...#', '#...#', '#...#', '.#.#.', '..#..'],
-  '1': ['..#..', '.##..', '#.#..', '..#..', '..#..', '..#..', '#####'],
-  '2': ['.###.', '#...#', '....#', '..##.', '.#...', '#....', '#####'],
-  '3': ['#####', '....#', '...#.', '..##.', '....#', '#...#', '.###.'],
-  '4': ['...#.', '..##.', '.#.#.', '#..#.', '#####', '...#.', '...#.'],
-  '5': ['#####', '#....', '#.##.', '##..#', '....#', '#...#', '.###.'],
-  '6': ['..##.', '.#...', '#....', '####.', '#...#', '#...#', '.###.'],
-  '7': ['#####', '....#', '...#.', '..#..', '..#..', '.#...', '.#...'],
-  '8': ['.###.', '#...#', '#...#', '.###.', '#...#', '#...#', '.###.'],
-  '9': ['.###.', '#...#', '#..##', '.##.#', '....#', '...#.', '.##..'],
-};
-// Narrow marks used inside figures such as "1,028" and "7.5".
-const MARKS: Record<string, { w: number; rows: string[] }> = {
-  ',': { w: 1, rows: ['.', '.', '.', '.', '.', '#', '#'] },
-  '.': { w: 1, rows: ['.', '.', '.', '.', '.', '.', '#'] },
-  '-': { w: 3, rows: ['...', '...', '...', '###', '...', '...', '...'] },
-};
-const GAP = 0.7;
-
-/** A number drawn in dots. Anything that is not digits is shown as normal large text. */
-export function DotNumber({ value, height = 42, unit, className }: { value: number | string; height?: number; unit?: ReactNode; className?: string }) {
-  const text = String(value);
-  const chars = [...text];
-  const drawable = chars.length > 0 && chars.every((c) => GLYPHS[c] || MARKS[c]);
-  let x = 0;
-  const cells: Array<[number, number]> = [];
-  if (drawable) {
-    for (const c of chars) {
-      const rows = GLYPHS[c] ?? MARKS[c]!.rows;
-      rows.forEach((row, y) => [...row].forEach((dot, i) => (dot === '#' ? cells.push([x + i, y]) : null)));
-      x += (GLYPHS[c] ? 5 : MARKS[c]!.w) + GAP;
-    }
-  }
-  const width = x - GAP;
+/** A large figure in the big-letter font; `height` is the line it takes up. */
+export function BigNumber({ value, height = 42, unit, className }: { value: number | string; height?: number; unit?: ReactNode; className?: string }) {
   return (
-    <span className={cn('inline-flex items-baseline gap-2', className)}>
-      {drawable ? (
-        <>
-          <svg aria-hidden height={height} width={(height / 7) * width} viewBox={`0 0 ${width} 7`} fill="currentColor" className="shrink-0">
-            {cells.map(([cx, cy]) => (
-              <rect key={`${cx}-${cy}`} x={cx + 0.04} y={cy + 0.04} width="0.92" height="0.92" rx="0.06" />
-            ))}
-          </svg>
-          <span className="sr-only">{text}</span>
-        </>
-      ) : (
-        <span style={{ fontSize: height * 0.9, lineHeight: 1 }} className="font-medium tracking-[-0.05em]">
-          {text}
-        </span>
-      )}
+    <span className={cn('inline-flex items-baseline gap-2 font-display', className)}>
+      <span style={{ fontSize: Math.round(height * 1.14), lineHeight: `${height}px` }} className="font-medium tracking-[-0.045em]">
+        {value}
+      </span>
       {unit ? (
         <span style={{ fontSize: Math.max(18, height * 0.62), lineHeight: 1 }} className="font-normal">
           {unit}

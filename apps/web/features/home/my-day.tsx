@@ -2,7 +2,7 @@
 // movement and this month's blogs for the SEO teams, Ask Ops Hub, your work and your plan. Every number
 // comes from what the API sent this person; a card whose list they may not open is left out.
 import { homeSentence, homeWeekLog, daysLate, oldestLate, type CapacityView, type ContentMonthView, type MeDashboardView, type MeView, type MisDayView, type MyNudgesView, type MyPlanView, type RankingOverviewView, type TaskView } from '@opshub/shared';
-import { Button, Card, Chip, DotNumber, Ticks } from '@opshub/ui';
+import { Button, Card, Chip, BigNumber, Ticks } from '@opshub/ui';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { MovementBars } from '@/features/rankings/movement-bars';
@@ -21,7 +21,7 @@ const oneDecimal = (n: number) => String(Math.round(n * 10) / 10);
 function Figure({ value, unit, label, chip }: { value: string; unit?: string; label: string; chip?: ReactNode }) {
   return (
     <div className="min-w-0">
-      <DotNumber value={value} unit={unit ? <span className="text-muted">{unit}</span> : undefined} height={43} />
+      <BigNumber value={value} unit={unit ? <span className="text-muted">{unit}</span> : undefined} height={43} />
       <p className="mt-2.5 flex min-h-7 flex-wrap items-center gap-2 text-[15.5px] text-muted">
         {label}
         {chip}
@@ -106,7 +106,7 @@ function DaysFilled({ filled, due }: { filled: number; due: number }) {
   return (
     <Card className="flex min-h-[306px] flex-col items-center text-center">
       <h2 className="text-[16.5px] font-semibold tracking-[-0.02em]">Days filled</h2>
-      <DotNumber value={filled} height={72} className="mt-[52px]" />
+      <BigNumber value={filled} height={72} className="mt-[52px]" />
       <p className="mt-6 w-[84px] border-t border-border-strong pt-2.5 text-[16px] whitespace-nowrap text-muted">
         <span className="-mx-6">of {due} so far</span>
       </p>
@@ -173,7 +173,7 @@ function Blogs({ c }: { c: ContentMonthView }) {
         </div>
         <RoundLink href="/content" label="Open the Content Tracker" look="white" />
       </div>
-      <DotNumber value={done} height={43} unit={<span className="font-display text-[18px] font-medium">of {blogs.length} done</span>} className="mt-6" />
+      <BigNumber value={done} height={43} unit={<span className="font-display text-[18px] font-medium">of {blogs.length} done</span>} className="mt-6" />
       <Ticks
         className="mt-auto mb-3"
         height={92}

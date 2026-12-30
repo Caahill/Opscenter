@@ -19,7 +19,7 @@ export function RankingTabs({ permissions }: { permissions: readonly string[] })
   // One client's page (/rankings/<id>) belongs to Clients.
   const active = found ?? '/rankings/clients';
   return (
-    <nav aria-label="Rankings sections" className="mb-2 flex gap-1 overflow-x-auto">
+    <nav aria-label="Rankings sections" className="mb-2 flex gap-1 relative overflow-x-auto">
       {TABS.filter((t) => !t.needs || permissions.includes(t.needs)).map((t) => (
         <Link
           key={t.href}

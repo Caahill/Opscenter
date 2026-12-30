@@ -1,5 +1,5 @@
 import { LEAVE_KIND_LABELS, LEAVE_STATUS_LABELS, PENDING_LEAVE, todayIn, DEFAULT_TIMEZONE, type HolidayView, type LeaveView, type UserView } from '@opshub/shared';
-import { Card, Chip, DotNumber, EmptyState, Label, Masked, PageHeader } from '@opshub/ui';
+import { Card, Chip, BigNumber, EmptyState, Label, Masked, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { api, getMe } from '@/lib/api';
 import { formatDay, formatLeave } from '@/lib/format';
@@ -218,7 +218,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
               <p className="mt-0.5 text-[15.5px] text-white/90">{awayToday ? 'See who, and when they are back, just below.' : manage ? 'Nobody is on leave.' : 'Nobody in your team is on leave.'}</p>
             </div>
             <div>
-              <DotNumber value={comingUp} height={35} />
+              <BigNumber value={comingUp} height={35} />
               <p className="mt-1.5 text-[15px] whitespace-nowrap">{comingUp === 1 ? 'leave coming up' : 'leaves coming up'}</p>
             </div>
           </section>

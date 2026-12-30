@@ -87,7 +87,7 @@ export function DesignTracker({ view, meId, today }: { view: SocialMonthView; me
         />
         </Card>
       ) : (
-        <div className="flex gap-2 overflow-x-auto pb-4">
+        <div className="flex gap-2 relative overflow-x-auto pb-4">
           {DESIGN_COLUMNS.map((col) => {
             const here = byColumn(col.key);
             const label = columnLabel(col.key, col.label);

@@ -310,7 +310,7 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
                       Open week
                     </Link>
                   </div>
-                  <div className="overflow-x-auto">
+                  <div className="relative overflow-x-auto">
                   <div className="grid min-w-[640px] gap-3 px-5 py-4" style={{ gridTemplateColumns: `repeat(${p.days.length}, minmax(0, 1fr))` }}>
                     {p.days.map((d) => {
                       const out = d < first || d > last;
