@@ -49,13 +49,13 @@ export function MessageCard({ m, timezone, collapsed = false, children }: { m: M
       open={!collapsed}
       data-testid="message"
       data-unread={m.unread ? 'true' : undefined}
-      className={`group rounded-xl border bg-canvas ${m.unread ? 'border-accent shadow-card ring-2 ring-pale-purple' : 'border-border'}`}
+      className={`group rounded-section border-2 bg-card ${m.unread ? 'border-primary' : 'border-transparent'}`}
     >
-      <summary className="flex cursor-pointer list-none items-start justify-between gap-2 rounded-xl p-4 hover:bg-surface-alt/50 group-open:pb-0 group-open:hover:bg-transparent [&::-webkit-details-marker]:hidden">
-        <div className="min-w-0 flex-1">
-          <p className="font-semibold">{m.sender}</p>
-          <p className="truncate text-[14px] text-muted group-open:hidden">{preview}</p>
-          <p className="hidden font-mono text-[12px] text-muted group-open:block">
+      <summary className="flex cursor-pointer list-none flex-wrap items-start justify-between gap-2 rounded-section sm:flex-nowrap p-5 hover:bg-surface-alt/50 group-open:pb-0 group-open:hover:bg-transparent [&::-webkit-details-marker]:hidden">
+        <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
+          <p className="text-[16.5px] font-semibold tracking-[-0.02em]">{m.sender}</p>
+          <p className="truncate text-[14.5px] text-muted group-open:hidden">{preview}</p>
+          <p className="hidden text-[13.5px] text-muted group-open:block">
             {m.from !== undefined && m.from !== m.sender ? (
               <>
                 <Masked value={m.from} />
@@ -71,17 +71,17 @@ export function MessageCard({ m, timezone, collapsed = false, children }: { m: M
             ) : null}
           </p>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-          {m.unread ? <Chip tone="accent" className="px-2 py-0 text-[11px]">New</Chip> : null}
-          <Chip tone="muted" className="px-2 py-0 text-[11px]">
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
+          {m.unread ? <Chip tone="accent">New</Chip> : null}
+          <Chip tone="muted">
             {m.channel === 'WHATSAPP' ? 'WhatsApp' : 'Email'}
           </Chip>
-          {m.category && m.triageState === 'CONFIRMED' ? <Chip tone="accent" className="px-2 py-0 text-[11px]">{TRIAGE_CATEGORY_LABELS[m.category]}</Chip> : null}
-          {m.triageState === 'DISMISSED' ? <Chip tone="muted" className="px-2 py-0 text-[11px]">No action</Chip> : null}
-          <span className="font-mono text-[12px] text-muted">{formatDateTime(m.sentAt, timezone)}</span>
+          {m.category && m.triageState === 'CONFIRMED' ? <Chip tone="accent">{TRIAGE_CATEGORY_LABELS[m.category]}</Chip> : null}
+          {m.triageState === 'DISMISSED' ? <Chip tone="muted">No action</Chip> : null}
+          <span className="text-[13.5px] text-muted">{formatDateTime(m.sentAt, timezone)}</span>
         </div>
       </summary>
-      <div className="px-4 pb-4">
+      <div className="px-5 pb-5">
         {m.subject ? <p className="mt-2 font-semibold">{m.subject}</p> : null}
         <div className="mt-2 text-[15px] leading-relaxed" data-testid="message-body">
           <EmailText value={main} />
@@ -101,7 +101,7 @@ export function MessageCard({ m, timezone, collapsed = false, children }: { m: M
           <ul className="mt-3 flex flex-wrap gap-2">
             {m.attachments.map((a) => (
               <li key={a.index}>
-                <a href={`/api/v1/inbox/messages/${m.id}/attachments/${a.index}`} className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 font-mono text-[12px] hover:border-border-strong">
+                <a href={`/api/v1/inbox/messages/${m.id}/attachments/${a.index}`} className="inline-flex items-center min-h-9 gap-1 rounded-full border border-border-strong bg-canvas px-3.5 text-[14px] font-medium hover:border-border-strong">
                   {a.fileName}
                 </a>
               </li>

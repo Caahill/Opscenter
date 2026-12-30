@@ -641,6 +641,8 @@ export const MisPersonDto = defineDto('MisPerson', {
   shortDays: 'misPerson.shortDays',
 });
 
+export const MisRemindDto = defineDto('MisRemind', { reminded: 'misRemind.reminded' });
+
 export const MisTeamDto = defineDto('MisTeam', {
   people: 'misTeam.people',
   entries: 'misTeam.entries',

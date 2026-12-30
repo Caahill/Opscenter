@@ -4,7 +4,7 @@
 // Two live bookings on one space never overlap: the database refuses it (PodBooking_no_overlap), so
 // two people booking the same time at once cannot both win. The checks here only give a clearer message.
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '@opshub/db';
+import { releasePodWatches, type Prisma } from '@opshub/db';
 import { present, scopesFor, type Scope } from '@opshub/policy';
 import {
   dayDate,
@@ -29,6 +29,7 @@ import { AuditService } from '../audit/audit.service';
 import { DirectoryService } from '../common/directory.service';
 import { Errors } from '../common/errors';
 import type { AuthedViewer } from '../common/request';
+import { NotifyService } from '../notifications/notify.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeService } from '../realtime/realtime.gateway';
 import { PodBookingDto, PodDayDto, PodFreeDto, PodNowDto, PodSpaceDto, PodsChangedDto } from './pods.dtos';
@@ -57,6 +58,7 @@ export class PodsService {
     private readonly directory: DirectoryService,
     private readonly audit: AuditService,
     private readonly realtime: RealtimeService,
+    private readonly notify: NotifyService,
   ) {}
 
   // ---- Spaces ----
@@ -156,17 +158,36 @@ export class PodsService {
   }
 
   /** Each active space right now: free until, or booked until and next free at. */
-  async now(at = new Date()) {
+  async now(v: AuthedViewer, at = new Date()) {
     const date = istDayOf(at);
-    const [spaces, rows, holiday] = await Promise.all([this.allSpaces(), this.dayBookings(date), this.holiday(date)]);
+    const [spaces, rows, holiday, watches] = await Promise.all([
+      this.allSpaces(),
+      this.dayBookings(date),
+      this.holiday(date),
+      this.prisma.podWatch.findMany({ where: { userId: v.userId }, select: { spaceId: true } }),
+    ]);
+    const watching = new Set(watches.map((w) => w.spaceId));
     const { opens, closes } = podDayBounds(date);
     const open = isPodWeekday(date) && !holiday;
     return spaces
       .filter((s) => s.active)
       .map((s) => {
         const n = podNow(rows.filter((r) => r.spaceId === s.id), at, opens, closes, open);
-        return present(PodNowDto, { spaceId: s.id, spaceName: s.name, state: n.state, until: n.until?.toISOString() ?? null, nextFreeAt: n.nextFreeAt?.toISOString() ?? null });
+        return present(PodNowDto, { spaceId: s.id, spaceName: s.name, state: n.state, until: n.until?.toISOString() ?? null, nextFreeAt: n.nextFreeAt?.toISOString() ?? null, watching: n.state === 'BOOKED' && watching.has(s.id) });
       });
+  }
+
+  /** Tells the viewer once when this space, busy now, is free. Asking twice keeps one watch. */
+  async watch(v: AuthedViewer, spaceId: string) {
+    const space = (await this.now(v)).map((n) => n.data).find((n) => n.spaceId === spaceId);
+    if (!space) throw Errors.notFound('Space');
+    if (space.state === 'FREE') throw Errors.invalidState(`${String(space.spaceName)} is free now, so you can book it`);
+    if (space.state === 'CLOSED') throw Errors.invalidState('The pods are closed now');
+    await this.prisma.podWatch.upsert({ where: { spaceId_userId: { spaceId, userId: v.userId } }, update: {}, create: { spaceId, userId: v.userId } });
+  }
+
+  async unwatch(v: AuthedViewer, spaceId: string) {
+    await this.prisma.podWatch.deleteMany({ where: { spaceId, userId: v.userId } });
   }
 
   /** Find a free pod: the active spaces with nothing booked in the window. */
@@ -321,6 +342,8 @@ export class PodsService {
   async changed(dates: string[]) {
     const unique = [...new Set(dates)];
     if (!unique.length) return;
+    // A booking given back may free a space someone is waiting for.
+    await this.notify.announce((await releasePodWatches(this.prisma, new Date())).ids);
     const users = await this.prisma.user.findMany({ where: { active: true }, select: { id: true } });
     await Promise.all(users.map((u) => this.realtime.emitTo(u.id, 'pods.changed', async () => present(PodsChangedDto, { dates: unique }))));
   }

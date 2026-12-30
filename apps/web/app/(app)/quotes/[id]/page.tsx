@@ -37,7 +37,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
                 </a>
               ) : null}
             </div>
-            <ul className="mt-2 divide-y divide-surface-alt" data-testid="quote-items">
+            <ul className="mt-2 divide-y divide-border" data-testid="quote-items">
               {q.items.map((i) => (
                 <li key={i.id} className="py-3 text-[14px]">
                   <div className="flex flex-wrap justify-between gap-2">

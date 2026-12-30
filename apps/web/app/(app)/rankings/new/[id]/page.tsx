@@ -1,7 +1,7 @@
 // One run started in Ops Hub (PRD 6.4 New run), before and while it is checked: Start run, its place in
 // line, Make urgent and Cancel run. A finished run opens on its results page.
 import type { RankingQueueDetailView } from '@opshub/shared';
-import { Chip } from '@opshub/ui';
+import { Card, Chip } from '@opshub/ui';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { AutoRefresh } from '@/components/auto-refresh';
@@ -25,14 +25,14 @@ export default async function RankingQueueRunPage({ params }: { params: Promise<
   const active = run.status === 'QUEUED' || run.status === 'RUNNING';
 
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-2">
       {active ? <AutoRefresh seconds={10} /> : null}
-      <Link href="/rankings/runs" className="text-[14px] text-muted hover:text-accent">
-        ← Runs
+      <Link href="/rankings/runs" className="px-1 text-[14.5px] text-muted hover:text-body">
+        ‹ Runs
       </Link>
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <Card className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="flex flex-wrap items-center gap-2 text-[20px] font-semibold">
+          <h2 className="flex flex-wrap items-center gap-2 text-[26px] font-medium tracking-[-0.04em]">
             {run.clientName} <RunStatus r={run} />
             {run.urgent ? <Chip tone="danger">Urgent</Chip> : null}
           </h2>
@@ -50,7 +50,7 @@ export default async function RankingQueueRunPage({ params }: { params: Promise<
             {!active && !run.checkId ? <DeleteRunButton path={`queue/${run.id}`} name={run.clientName} /> : null}
           </div>
         ) : null}
-      </div>
+      </Card>
       {run.status === 'UPLOADED' && canRun ? <StartRunBar id={run.id} rows={run.totalRows} /> : null}
       <QueueKeywords rows={rows} />
     </div>

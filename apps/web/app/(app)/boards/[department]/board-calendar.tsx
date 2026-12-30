@@ -1,5 +1,4 @@
 import type { ProjectView, TaskView } from '@opshub/shared';
-import { Card } from '@opshub/ui';
 import Link from 'next/link';
 
 interface Entry {
@@ -40,17 +39,17 @@ export function BoardCalendar({
   const cells = [...Array(lead).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)] as Array<number | null>;
 
   return (
-    <Card className="p-0">
+    <div className="overflow-hidden rounded-xl border border-border bg-canvas">
       <header className="flex items-center justify-between border-b border-border px-4 py-3">
-        <Link href={prevHref} className="text-link">
+        <Link href={prevHref} className="inline-flex min-h-9 items-center rounded-full border border-border-strong px-3.5 text-[14px] font-semibold hover:bg-surface">
           Previous
         </Link>
-        <h2 className="font-display text-[18px] font-[650]">{title}</h2>
-        <Link href={nextHref} className="text-link">
+        <h2 className="text-[17px] font-semibold tracking-[-0.02em]">{title}</h2>
+        <Link href={nextHref} className="inline-flex min-h-9 items-center rounded-full border border-border-strong px-3.5 text-[14px] font-semibold hover:bg-surface">
           Next
         </Link>
       </header>
-      <div className="grid grid-cols-7 border-b border-border font-mono text-[11px] uppercase text-muted">
+      <div className="grid grid-cols-7 border-b border-border bg-surface text-[13px] font-medium text-muted">
         {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
           <div key={d} className="px-2 py-1">
             {d}
@@ -62,13 +61,13 @@ export function BoardCalendar({
           const key = day ? `${month}-${String(day).padStart(2, '0')}` : `blank-${i}`;
           const entries = day ? (byDay.get(key) ?? []) : [];
           return (
-            <div key={key} className="min-h-24 border-b border-r border-surface-alt p-1 text-[12px]">
-              {day ? <p className="font-mono text-muted">{day}</p> : null}
+            <div key={key} className="min-h-24 border-b border-r border-border p-1 text-[13px]">
+              {day ? <p className="px-1 text-muted">{day}</p> : null}
               {entries.slice(0, 4).map((e, j) => (
                 <Link
                   key={j}
                   href={e.href}
-                  className={`mt-1 block truncate rounded-sm px-1 ${e.kind === 'task' ? 'bg-pale-blue' : e.kind === 'renewal' ? 'bg-pale-orange' : 'bg-surface-alt'}`}
+                  className={`mt-1 block truncate rounded-md px-1.5 py-0.5 ${e.kind === 'task' ? 'bg-surface' : e.kind === 'renewal' ? 'bg-warning-soft text-warning-ink' : 'bg-track'}`}
                   title={e.text}
                 >
                   {e.text}
@@ -79,6 +78,6 @@ export function BoardCalendar({
           );
         })}
       </div>
-    </Card>
+    </div>
   );
 }

@@ -28,7 +28,7 @@ export default async function NdasPage({ searchParams }: { searchParams: Promise
         <EmptyState title="No NDA requests" hint="A PM or the director asks for one from the client page." />
       ) : (
         <Card className="p-0">
-          <ul className="divide-y divide-surface-alt">
+          <ul className="divide-y divide-border">
             {rows.map((n) => (
               <li key={n.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[14px]">
                 <div>

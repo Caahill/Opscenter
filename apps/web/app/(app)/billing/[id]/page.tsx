@@ -56,7 +56,7 @@ export default async function BillingRequestPage({ params }: { params: Promise<{
           </span>
         }
         actions={
-          <Link href={`/billing?tab=${r.status}`} className="inline-flex min-h-9 items-center rounded-md border border-border px-3 text-[14px] hover:border-border-strong">
+          <Link href={`/billing?tab=${r.status}`} className="inline-flex min-h-9 items-center rounded-full border border-border-strong bg-canvas px-3.5 text-[14px] font-medium hover:bg-surface">
             Back to billing
           </Link>
         }

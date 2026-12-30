@@ -2,7 +2,7 @@
 // One channel: history, live messages and the composer. Mentions are typed as @name or #record and
 // sent as tokens; the API re-labels every token for each reader (PRD 5.2).
 import { mentionToken, MENTION_TOKEN, type ChatHistoryView, type ChatMessageView, type MentionOptionView } from '@opshub/shared';
-import { Button, Textarea } from '@opshub/ui';
+import { Avatar, Button } from '@opshub/ui';
 import Link from 'next/link';
 import { Icon } from '@/components/icons';
 import { useRouter } from 'next/navigation';
@@ -10,17 +10,11 @@ import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNo
 import { getJson, send } from '@/lib/client';
 import { formatDateTime } from '@/lib/format';
 import { useRealtime } from '@/lib/realtime';
+import { chatTitle } from '@/features/chat-names';
+import { ChatHello } from '../chat-hello';
 
 /** Group events are stored as "_text_" (see chat.service announce). */
 const isEvent = (body: string) => /^_[^_\n]+_$/.test(body);
-
-const initialsOf = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase())
-    .join('');
 
 const dayKey = (iso: string, timeZone: string) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(iso));
 const timeOf = (iso: string, timeZone: string) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone }).format(new Date(iso));
@@ -109,9 +103,18 @@ function typing(text: string, cursor: number): { sigil: '@' | '#'; query: string
   return m ? { sigil: m[2] as '@' | '#', query: m[3]!, start: cursor - m[3]!.length - 1 } : null;
 }
 
+/** Who reads what you post here, for a chat with no messages yet. */
+const WHO_SEES: Record<ChatHistoryView['channel']['kind'], (title: string) => string> = {
+  PROJECT: (t) => `Everyone working on ${t} can see what you post here.`,
+  TEAM: (t) => `Everyone in ${t} can see what you post here.`,
+  GROUP: (t) => `Everyone in ${t} can see what you post here.`,
+  DIRECT: (t) => `Only you and ${t} can see what you post here.`,
+};
+
 export function ChatRoom({ initial, meId, timezone }: { initial: ChatHistoryView; meId: string; timezone: string }) {
   const router = useRouter();
   const channelId = initial.channel.id;
+  const { title } = chatTitle(initial.channel);
   const [messages, setMessages] = useState(initial.messages);
   const [nextBefore, setNextBefore] = useState(initial.nextBefore);
   const [text, setText] = useState('');
@@ -228,21 +231,16 @@ export function ChatRoom({ initial, meId, timezone }: { initial: ChatHistoryView
   }
 
   return (
-    <div className="rounded-lg border border-border bg-canvas">
-      <div className="max-h-[60vh] min-h-[240px] overflow-y-auto px-4 py-4" data-testid="chat-messages">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-7" data-testid="chat-messages">
         {nextBefore ? (
           <Button variant="link" size="inline" className="mb-4" type="button" onClick={earlier}>
             Load earlier messages
           </Button>
         ) : null}
         {messages.length === 0 && !nextBefore ? (
-          <div className="flex flex-col items-center py-10 text-center">
-            <span aria-hidden className="flex size-14 items-center justify-center rounded-2xl bg-surface-alt text-muted">
-              <Icon name="chat" size={24} />
-            </span>
-            <p className="mt-3 font-semibold">No messages yet, say hello!</p>
-            <p className="mt-1 text-[14px] text-muted">Start with a quick message, or write your own below.</p>
-            <div className="mt-4 flex flex-wrap justify-center gap-2">
+          <ChatHello title="Start the conversation" hint={WHO_SEES[initial.channel.kind](title)}>
+            <div className="mt-6 flex flex-wrap justify-center gap-2">
               {QUICK.map((q) => (
                 <button
                   key={q}
@@ -251,13 +249,13 @@ export function ChatRoom({ initial, meId, timezone }: { initial: ChatHistoryView
                     setText(q);
                     box.current?.focus();
                   }}
-                  className="rounded-full border border-border px-3 py-1 text-[13.5px] hover:border-border-strong hover:bg-surface"
+                  className="min-h-9 rounded-full border border-border-strong bg-canvas px-4 text-[14px] font-medium hover:bg-surface"
                 >
                   {q}
                 </button>
               ))}
             </div>
-          </div>
+          </ChatHello>
         ) : null}
         <ul className="flex flex-col gap-1">
           {messages.map((m, i) => {
@@ -295,24 +293,19 @@ export function ChatRoom({ initial, meId, timezone }: { initial: ChatHistoryView
                 {separator}
                 <li data-testid="chat-message" data-mine={mine ? 'true' : undefined} className={`flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'} ${startsRun ? 'mt-3' : ''}`}>
                   {!mine ? (
-                    <span
-                      aria-hidden
-                      className={`flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-alt text-[11px] font-semibold ${startsRun ? '' : 'invisible'}`}
-                    >
-                      {initialsOf(name)}
-                    </span>
+                    <Avatar name={name} size={32} className={`bg-muted ${startsRun ? '' : 'invisible'}`} />
                   ) : null}
                   <div className={`flex max-w-[78%] flex-col ${mine ? 'items-end' : 'items-start'}`}>
                     {startsRun && !mine ? <span className="mb-1 px-1 text-xs font-medium text-muted">{name}</span> : null}
                     <div
-                      className={`rounded-2xl px-3.5 py-2 shadow-card ${
-                        mine ? 'rounded-br-md bg-primary text-on-primary' : 'rounded-bl-md border border-border bg-surface-alt text-body'
+                      className={`rounded-xl px-4 py-2.5 ${
+                        mine ? 'rounded-br-md bg-primary text-on-primary' : 'rounded-bl-md bg-surface text-body'
                       }`}
                     >
                       <span className="sr-only">{mine ? 'You' : name}: </span>
                       <MessageBody m={m} mine={mine} />
                       <Files m={m} mine={mine} />
-                      <span className={`mt-0.5 block text-right text-[10.5px] ${mine ? 'text-on-primary/60' : 'text-muted'}`} title={formatDateTime(m.createdAt, timezone)}>
+                      <span className={`mt-0.5 block text-right text-[11.5px] ${mine ? 'text-on-primary/60' : 'text-muted'}`} title={formatDateTime(m.createdAt, timezone)}>
                         {timeOf(m.createdAt, timezone)}
                       </span>
                     </div>
@@ -324,9 +317,9 @@ export function ChatRoom({ initial, meId, timezone }: { initial: ChatHistoryView
         </ul>
         <div ref={end} />
       </div>
-      <div className="relative border-t border-border p-3">
+      <div className="relative px-4 pt-2 pb-4 md:px-7 md:pb-5">
         {options.length ? (
-          <ul role="listbox" aria-label="Mention suggestions" className="absolute bottom-full left-3 mb-1 w-[min(360px,calc(100%-24px))] overflow-hidden rounded-lg border border-border bg-canvas shadow-lg">
+          <ul role="listbox" aria-label="Mention suggestions" className="absolute bottom-full left-4 mb-1 w-[min(360px,calc(100%-32px))] overflow-hidden rounded-xl border border-border bg-canvas p-1.5 shadow-panel md:left-7">
             {options.map((o, i) => (
               <li key={`${o.type}:${o.id}`} role="option" aria-selected={i === active}>
                 <Button
@@ -334,7 +327,7 @@ export function ChatRoom({ initial, meId, timezone }: { initial: ChatHistoryView
                   variant="ghost"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => choose(o)}
-                  className={`h-auto w-full justify-between gap-3 rounded-none px-3 py-2 text-left font-normal ${i === active ? 'bg-surface-alt' : ''}`}
+                  className={`h-auto w-full justify-between gap-3 rounded-lg px-3 py-2 text-left font-normal ${i === active ? 'bg-surface-alt' : ''}`}
                 >
                   <span className="truncate">{o.label}</span>
                   <span className="text-xs text-muted">{o.hint ?? 'Person'}</span>
@@ -346,16 +339,8 @@ export function ChatRoom({ initial, meId, timezone }: { initial: ChatHistoryView
         <label htmlFor="chat-input" className="sr-only">
           Message
         </label>
-        <Textarea
-          id="chat-input"
-          ref={box}
-          rows={2}
-          placeholder="Write a message. Type @ for a person, # for a task, project or client."
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={onKey} />
         {file ? (
-          <div className="mt-2 flex items-center gap-2 rounded-md border border-border bg-surface px-3 py-2 text-sm">
+          <div className="mb-2 flex items-center gap-2 rounded-xl bg-surface px-4 py-2 text-sm">
             <span className="min-w-0 flex-1 truncate">
               <span className="font-medium">{file.name}</span> <span className="text-muted">· {fileSize(file.size)}</span>
             </span>
@@ -364,30 +349,39 @@ export function ChatRoom({ initial, meId, timezone }: { initial: ChatHistoryView
             </Button>
           </div>
         ) : null}
-        <div className="mt-2 flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <input
-              ref={picker}
-              type="file"
-              className="sr-only"
-              tabIndex={-1}
-              aria-hidden
-              onChange={(e) => {
-                setFile(e.target.files?.[0] ?? null);
-                e.target.value = '';
-              }}
-            />
-            <Button type="button" variant="ghost" size="icon" className="rounded-full" aria-label="Attach a file" title="Attach a file" onClick={() => picker.current?.click()}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="m21 12-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9" />
-              </svg>
-            </Button>
-            <p className="truncate text-[12px] text-muted">Client emails, numbers and logins are hidden when you send.</p>
-          </div>
+        <div className="flex items-end gap-1 rounded-section border border-border-strong bg-canvas py-1.5 pr-1.5 pl-2 focus-within:border-body focus-within:ring-1 focus-within:ring-body">
+          <input
+            ref={picker}
+            type="file"
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden
+            onChange={(e) => {
+              setFile(e.target.files?.[0] ?? null);
+              e.target.value = '';
+            }}
+          />
+          <Button type="button" variant="ghost" size="icon" className="mb-0.5 shrink-0 rounded-full" aria-label="Attach a file" title="Attach a file" onClick={() => picker.current?.click()}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="m21 12-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9" />
+            </svg>
+          </Button>
+          <textarea
+            id="chat-input"
+            ref={box}
+            rows={1}
+            placeholder={`Message ${title}`}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={onKey}
+            className="field-sizing-content max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-1.5 py-[11px] text-[15.5px] leading-[1.4] outline-none placeholder:text-muted"
+          />
           <Button onClick={submit} disabled={busy || (!text.trim() && !file)}>
+            <Icon name="send" size={16} />
             Send
           </Button>
         </div>
+        <p className="mt-2 px-2 text-[13px] text-muted">Client emails, numbers and logins are hidden when you send.</p>
         {error ? <p className="mt-2 text-[14px] text-error">{error}</p> : null}
       </div>
     </div>

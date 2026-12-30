@@ -88,7 +88,7 @@ export function ComposeForm({ clients, mailboxes, templates, initialClientId, me
           </div>
           <div className="grid gap-1.5">
             <FieldLabel id="compose-channel-label">Send by</FieldLabel>
-            <div role="radiogroup" aria-labelledby="compose-channel-label" className="inline-flex w-fit rounded-md border border-border p-0.5">
+            <div role="radiogroup" aria-labelledby="compose-channel-label" className="inline-flex w-fit gap-0.5">
               {(['EMAIL', 'WHATSAPP'] as const).map((c) => (
                 <Button key={c} type="button" role="radio" aria-checked={form.channel === c} variant={form.channel === c ? 'default' : 'ghost'} size="sm" className="shadow-none" onClick={() => setChannel(c)}>
                   {c === 'EMAIL' ? 'Email' : 'WhatsApp'}

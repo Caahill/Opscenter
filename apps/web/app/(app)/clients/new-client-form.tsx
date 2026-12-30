@@ -1,8 +1,9 @@
 'use client';
 import { MARKETS, type ClientView } from '@opshub/shared';
-import { Button, Card, FieldLabel, Input, Label, NativeSelect } from '@opshub/ui';
+import { Button, Card, FieldLabel, Input, Label, NativeSelect, PageHeader } from '@opshub/ui';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { Icon } from '@/components/icons';
 import { send, useAction } from '@/lib/client';
 
 /** Personal mail providers: a whole provider cannot belong to one client, so these people are added as contacts. */
@@ -23,10 +24,34 @@ export function domainProblem(raw: string): string | null {
   return null;
 }
 
-export function NewClientForm() {
+/** The Clients heading, with the New client button and its form under it for people who may add one. */
+export function ClientsHeader({ canCreate, count, which }: { canCreate: boolean; count: string; which: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <PageHeader
+        title="Clients"
+        count={count}
+        description="Open work, this month's progress and time spent for each client. Click a client to see everything about it."
+        actions={
+          <>
+            {which}
+            {canCreate && !open ? (
+              <Button onClick={() => setOpen(true)}>
+                <Icon name="plus" size={16} /> New client
+              </Button>
+            ) : null}
+          </>
+        }
+      />
+      {canCreate && open ? <NewClientForm onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
+function NewClientForm({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const { run, error, busy, setError } = useAction();
-  const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ companyName: '', website: '', market: 'IN', emailDomains: '' });
 
   async function submit(e: FormEvent) {
@@ -47,15 +72,8 @@ export function NewClientForm() {
     if (created) router.push(`/clients/${created.id}`);
   }
 
-  if (!open) {
-    return (
-      <div className="mb-4">
-        <Button onClick={() => setOpen(true)}>New client</Button>
-      </div>
-    );
-  }
   return (
-    <Card className="mb-6">
+    <Card className="mb-2">
       <Label>New client</Label>
       <form onSubmit={submit} className="mt-3 grid gap-4 md:grid-cols-2" aria-label="New client">
         <div className="grid gap-1.5">
@@ -91,7 +109,7 @@ export function NewClientForm() {
           <Button type="submit" disabled={busy}>
             Create client
           </Button>
-          <Button type="button" variant="tertiary" onClick={() => setOpen(false)}>
+          <Button type="button" variant="tertiary" onClick={onClose}>
             Cancel
           </Button>
           {error ? (

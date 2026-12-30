@@ -1,5 +1,5 @@
 // Job registry (TechSpec 8). Each job is idempotent, so retries and reruns are safe.
-import { deliverPush, importRankingRuns, processRankingRuns, tickRankingSlots, notifyLeaveImpact, sendDigests, sendDueReminders, sendRenewalAlerts, sendQuoteFollowups, sendRecruitReminders, sendReportReminders, sendSocialReminders, type PrismaClient, type SendMail, type SendPush } from '@opshub/db';
+import { deliverPush, importRankingRuns, processRankingRuns, tickRankingSlots, notifyLeaveImpact, sendDigests, sendDueReminders, sendRenewalAlerts, sendQuoteFollowups, sendRecruitReminders, sendReportReminders, sendSocialReminders, releasePodWatches, type PrismaClient, type SendMail, type SendPush } from '@opshub/db';
 import type { DataForSeoClient, SerpConsoleClient } from '@opshub/integrations';
 import { SerpConsoleFeed, SerpConsoleRun } from '@opshub/shared';
 import { generateCycles, istDate } from './cycle-generate';
@@ -105,6 +105,11 @@ export const JOBS = {
   'recruit.reminders': {
     cron: '30 9 * * 1-6',
     run: async ({ prisma, now }: JobContext, data: unknown) => sendRecruitReminders(prisma, dateArg(data, now)),
+  },
+  /** Every minute: "Tell me when it is free" (PRD 9), for bookings that simply end. */
+  'pods.watch': {
+    cron: '* * * * *',
+    run: async ({ prisma, now }: JobContext, _data: unknown) => ({ told: (await releasePodWatches(prisma, now())).told }),
   },
   /** Hourly: Social Media reminders, each person at the hour they picked (IST). */
   'social.reminders': {

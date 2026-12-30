@@ -13,16 +13,18 @@ import {
   todayIn,
   ymd,
   type MisRangeQuery,
+  type MisRemindInput,
   type UpdateWorkLogInput,
   type WorkLogInput,
 } from '@opshub/shared';
 import { Errors } from '../common/errors';
 import type { AuthedViewer } from '../common/request';
 import { LeaveService } from '../leave/leave.service';
+import { NotifyService } from '../notifications/notify.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ScopeService } from '../policy/scopes';
 import { TasksService } from '../tasks/tasks.service';
-import { MisDayDto, MisOptionsDto, MisPersonDto, MisTeamDto, WorkLogDto, WorkLogResultDto } from '../work/dtos';
+import { MisDayDto, MisOptionsDto, MisPersonDto, MisRemindDto, MisTeamDto, WorkLogDto, WorkLogResultDto } from '../work/dtos';
 import { buildMisXlsx, misFileName, type MisRow } from './mis-xlsx';
 
 const LOG_INCLUDE = {
@@ -50,6 +52,7 @@ export class WorkLogService {
     private readonly scopes: ScopeService,
     private readonly tasks: TasksService,
     private readonly leave: LeaveService,
+    private readonly notify: NotifyService,
   ) {}
 
   present(l: LogRow) {
@@ -358,6 +361,25 @@ export class WorkLogService {
       });
     });
     return present(MisTeamDto, { people, entries: rows.map((r) => this.present(r)) });
+  }
+
+  /** Alerts the people whose Daily Log is not complete that day. A second press replaces the first alert. */
+  async remind(v: AuthedViewer, scopes: Scope[], input: MisRemindInput) {
+    const today = todayIn(DEFAULT_TIMEZONE);
+    if (input.date > today) throw Errors.validation('date: that day has not come yet');
+    const { users, rows, facts } = await this.teamData(v, scopes, { from: input.date, to: input.date, userId: input.userId });
+    if (input.userId && !users.length) throw Errors.notFound('Person');
+    const behind = users.filter((u) => {
+      const minutes = rows.filter((r) => r.userId === u.id).reduce((t, r) => t + r.minutes, 0);
+      return u.id !== v.userId && ['missing', 'short', 'half'].includes(this.dayState(input.date, today, minutes, facts.get(u.id)).state);
+    });
+    const day = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(dayDate(input.date));
+    await this.notify.notify(
+      behind.map((u) => u.id),
+      { kind: 'LOG_REMINDER', title: `Please fill your Daily Log for ${day}`, body: `${v.name} asked. It takes a minute or two.`, link: `/daily-log?day=${input.date}`, dedupeKey: `log-remind:${input.date}` },
+      v.userId,
+    );
+    return present(MisRemindDto, { reminded: behind.map((u) => u.id) });
   }
 
   private toRows(rows: LogRow[]): MisRow[] {

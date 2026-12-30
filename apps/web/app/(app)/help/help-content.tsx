@@ -77,8 +77,8 @@ export function HelpContent({ steps, everyday, roles, glossary }: { steps: Tip[]
         ) : null}
 
         {problemShown ? (
-          <div className="rounded-xl border border-[#fcd34d] bg-pale-orange p-5">
-            <Label className="text-[#b45309]">Something wrong or confusing?</Label>
+          <div className="rounded-section bg-warning-soft p-[22px]">
+            <Label className="text-warning-ink">Something wrong or confusing?</Label>
             <ul className="mt-3 space-y-2 text-[15px]">
               <li>Take a screenshot and note which page you were on and what you clicked.</li>
               <li>Send it to the Ops Hub admin in Chat, or add it to the team testing sheet.</li>

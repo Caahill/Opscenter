@@ -28,7 +28,7 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
         <EmptyState title="No contracts here" hint="Mark a quotation won and its contract shows here." />
       ) : (
         <Card className="p-0">
-          <ul className="divide-y divide-surface-alt">
+          <ul className="divide-y divide-border">
             {rows.map((c) => (
               <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[14px]" data-testid="contract-row">
                 <div className="min-w-0">

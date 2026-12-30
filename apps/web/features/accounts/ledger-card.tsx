@@ -45,7 +45,7 @@ export function LedgerCard({ request: r }: { request: BillingRequestDetailView }
         {line('Outstanding', l.outstanding, true)}
       </dl>
       {l.payments?.length ? (
-        <ul className="mt-3 grid gap-2 border-t border-surface-alt pt-3 text-[13px]">
+        <ul className="mt-3 grid gap-2 border-t border-border pt-3 text-[13px]">
           {l.payments.map((p) => (
             <li key={p.id} className="flex items-start justify-between gap-2" data-testid="payment-row">
               <span>
@@ -87,7 +87,7 @@ export function LedgerCard({ request: r }: { request: BillingRequestDetailView }
       ) : null}
       {canEdit && editing ? (
         <form
-          className="mt-3 grid gap-2 border-t border-surface-alt pt-3"
+          className="mt-3 grid gap-2 border-t border-border pt-3"
           aria-label="GST and remark"
           onSubmit={async (e: FormEvent) => {
             e.preventDefault();
@@ -137,7 +137,7 @@ function PaymentForm({ request: r, suggestedGst }: { request: BillingRequestDeta
   const amount = typed ?? text(Math.max(0, due - paise(tds)));
   return (
     <form
-      className="mt-3 grid gap-2 border-t border-surface-alt pt-3"
+      className="mt-3 grid gap-2 border-t border-border pt-3"
       aria-label="Record payment"
       onSubmit={(e: FormEvent) => {
         e.preventDefault();

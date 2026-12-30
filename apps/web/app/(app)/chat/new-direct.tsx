@@ -19,11 +19,11 @@ export function NewDirectMessage({ colleagues }: { colleagues: Array<{ id: strin
     }
   }
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="grid gap-2">
       <label className="sr-only" htmlFor="dm-user">
         Message a colleague
       </label>
-      <NativeSelect id="dm-user" className="sm:min-w-[220px]" wrapperClassName="sm:w-auto" value={userId} onChange={(e) => setUserId(e.target.value)}>
+      <NativeSelect id="dm-user" value={userId} onChange={(e) => setUserId(e.target.value)}>
         <option value="">Message a colleague</option>
         {colleagues.map((c) => (
           <option key={c.id} value={c.id}>
@@ -31,10 +31,8 @@ export function NewDirectMessage({ colleagues }: { colleagues: Array<{ id: strin
           </option>
         ))}
       </NativeSelect>
-      <Button onClick={open} disabled={!userId}>
-        Open chat
-      </Button>
-      {error ? <p className="w-full text-[14px] text-error">{error}</p> : null}
+      {userId ? <Button onClick={open}>Open chat</Button> : null}
+      {error ? <p className="text-[14px] text-error">{error}</p> : null}
     </div>
   );
 }

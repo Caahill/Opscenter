@@ -4,10 +4,11 @@
 // sends the design back, the client's changes come back through the reviewer, and each handover alerts
 // the other person.
 import { DESIGN_COLUMNS, designColumn, type DesignColumn, type SocialMonthView, type SocialPostView } from '@opshub/shared';
-import { Button, Chip, EmptyState, NativeSelect } from '@opshub/ui';
-import Link from 'next/link';
+import { Button, Card, Chip, EmptyState, NativeSelect } from '@opshub/ui';
 import { useState } from 'react';
-import { monthName, shiftMonth } from '@/features/content/content-parts';
+import { Icon } from '@/components/icons';
+import { monthName } from '@/features/content/content-parts';
+import { MonthNav } from '@/features/content/month-nav';
 import { SocialForm } from './social-form';
 import { BackDialog, PostCard, ReminderDialog } from './social-tracker';
 
@@ -32,8 +33,6 @@ export function DesignTracker({ view, meId, today }: { view: SocialMonthView; me
   const fresh = byColumn('NEW').length;
   const changes = byColumn('CHANGES').length;
   const clients = view.clients.filter((c) => view.posts.some((p) => p.clientId === c.id));
-  const prev = shiftMonth(view.month, -1);
-  const next = shiftMonth(view.month, 1);
   const mine = designerId === meId;
   // "Sent to Steeve" when every card here has the same reviewer, else "Sent to reviewer".
   const reviewers = [...new Set(posts.map((p) => p.reviewerId).filter((id): id is string => !!id))];
@@ -41,26 +40,22 @@ export function DesignTracker({ view, meId, today }: { view: SocialMonthView; me
   const columnLabel = (key: DesignColumn, label: string) => (key === 'SENT' && reviewerFirst ? `Sent to ${reviewerFirst}` : label);
 
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-1 gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <Link href={`/design?month=${prev}`} aria-label="Previous month" className="rounded px-2 text-[18px] text-muted hover:text-body">
-          ‹
-        </Link>
-        <h2 className="min-w-32 text-center text-[16px] font-semibold">{monthName(view.month)}</h2>
-        <Link href={`/design?month=${next}`} aria-label="Next month" className="rounded px-2 text-[18px] text-muted hover:text-body">
-          ›
-        </Link>
+        <MonthNav path="/design" month={view.month} />
         <div className="flex flex-wrap gap-1" data-testid="design-counts">
           {fresh ? <Chip tone="accent">{fresh} new</Chip> : null}
           {changes ? <Chip tone="danger">{changes} with changes</Chip> : null}
         </div>
-        <Button className="ml-auto" variant="tertiary" onClick={() => setReminders(true)}>
+        <Button className="ml-auto" variant="outline" size="default" onClick={() => setReminders(true)}>
           My reminders
         </Button>
-        <Button onClick={() => setAsking(true)}>Ask for a design</Button>
+        <Button onClick={() => setAsking(true)}>
+          <Icon name="plus" size={16} /> Ask for a design
+        </Button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <Card className="flex flex-wrap items-center gap-2 px-[18px] py-[18px]">
         <div className="w-56">
           <NativeSelect aria-label="Designer" value={designerId} onChange={(e) => setDesignerId(e.target.value)}>
             <option value="">All designers</option>
@@ -81,16 +76,18 @@ export function DesignTracker({ view, meId, today }: { view: SocialMonthView; me
             ))}
           </NativeSelect>
         </div>
-      </div>
+      </Card>
 
       {posts.length === 0 ? (
+        <Card>
         <EmptyState
           title={mine ? 'Nothing for you to design yet' : `No design work in ${monthName(view.month)} yet`}
           hint="Posts show here once the content is approved and sent to you. New content and changes come with an alert."
           action={<Button onClick={() => setAsking(true)}>Ask for a design</Button>}
         />
+        </Card>
       ) : (
-        <div className="flex gap-3 overflow-x-auto pb-4">
+        <div className="flex gap-2 overflow-x-auto pb-4">
           {DESIGN_COLUMNS.map((col) => {
             const here = byColumn(col.key);
             const label = columnLabel(col.key, col.label);
@@ -99,11 +96,11 @@ export function DesignTracker({ view, meId, today }: { view: SocialMonthView; me
                 key={col.key}
                 aria-label={label}
                 data-testid="design-column"
-                className="flex w-64 shrink-0 flex-col rounded-xl border border-border bg-surface-alt p-2"
+                className="flex w-[272px] shrink-0 flex-col rounded-section bg-card p-2.5"
               >
-                <header className="mb-2 flex items-center justify-between px-1">
-                  <h2 className="text-[14px] font-semibold">{label}</h2>
-                  <span className="font-mono text-[12px] text-muted">{here.length}</span>
+                <header className="mt-1.5 mb-3 flex items-center justify-between px-2.5">
+                  <h2 className="text-[16px] font-semibold tracking-[-0.02em]">{label}</h2>
+                  <span className="text-[15px] text-muted tabular-nums">{here.length}</span>
                 </header>
                 <div className="flex flex-col gap-2">
                   {here.map((p) => (

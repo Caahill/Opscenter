@@ -49,7 +49,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             <Label>Projects</Label>
             <span className="font-mono text-[12px] text-muted">{data.projects.length}</span>
           </div>
-          <ul className="mt-3 divide-y divide-surface-alt">
+          <ul className="mt-3 divide-y divide-border">
             {data.projects.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <div>
@@ -150,7 +150,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                 </Link>
               ) : null}
             </div>
-            <ul className="mt-2 divide-y divide-surface-alt text-[14px]">
+            <ul className="mt-2 divide-y divide-border text-[14px]">
               {quotes.map((q) => (
                 <li key={q.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                   <Link href={`/quotes/${q.id}`} className="text-link">
@@ -169,7 +169,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
 
         <Card className="lg:col-span-2">
           <Label>Open tasks you can see</Label>
-          <ul className="mt-3 divide-y divide-surface-alt">
+          <ul className="mt-3 divide-y divide-border">
             {data.openTasks.map((t) => (
               <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-[14px]">
                 <Link href={`/tasks/${t.id}`} className="hover:text-link">
@@ -212,7 +212,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             ) : null}
           </div>
           {data.communications.length ? (
-            <ul className="mt-2 divide-y divide-surface-alt">
+            <ul className="mt-2 divide-y divide-border">
               {data.communications.map((t) => (
                 <ThreadRow key={t.threadKey} t={t} timezone={me.timezone} />
               ))}

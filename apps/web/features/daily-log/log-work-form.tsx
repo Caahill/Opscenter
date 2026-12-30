@@ -5,12 +5,13 @@
 // the time in one click.
 import type { MisOptionsView } from '@opshub/shared';
 import { Button, Input, NativeSelect, SearchSelect } from '@opshub/ui';
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { IconLabel as Label } from '@/components/icon-label';
 import { Icon, type IconName } from '@/components/icons';
 import { send, useAction } from '@/lib/client';
 import { clientOptions } from '@/features/daily-log/client-options';
 import { hrs } from '@/features/daily-log/hrs';
+import { LOG_DRAFT_KEY, type LogDraft } from '@/features/daily-log/log-draft';
 
 export type LogStatus = 'NOT_STARTED' | 'ACTIVE' | 'DONE';
 export interface LogDefaults {
@@ -31,10 +32,8 @@ interface SaveResult {
 
 const HOURS = Array.from({ length: 9 }, (_, i) => i);
 const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5);
-/** The main questions (client, work, time) get a soft tint so they stand out. */
-const KEY = 'rounded-lg border border-primary/30 bg-primary/5 p-3';
-/** Same box without the tint, so fields in a row line up. */
-const PLAIN = 'rounded-lg border border-transparent p-3';
+/** Each question sits on its own soft tile. */
+const TILE = 'grid content-start gap-3 rounded-section bg-surface p-3.5';
 /** One click time: 15m, 30m, 1h, 2h, 4h. */
 const QUICK = [15, 30, 60, 120, 240];
 const STATUS: Array<{ id: LogStatus; label: string; hint: string; icon?: IconName }> = [
@@ -74,6 +73,16 @@ export function LogWorkForm({
   const [form, setForm] = useState(blank);
   const [saved, setSaved] = useState<string | null>(null);
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
+  // What was typed into Ask Ops Hub on Home ("Log 2h on ..."), once. The person still picks the rest.
+  useEffect(() => {
+    if (lockTask) return;
+    const text = window.sessionStorage.getItem(LOG_DRAFT_KEY);
+    if (!text) return;
+    window.sessionStorage.removeItem(LOG_DRAFT_KEY);
+    const d = JSON.parse(text) as LogDraft;
+    const total = Math.min(d.minutes, 8 * 60 + 55);
+    setForm((f) => ({ ...f, title: d.title || f.title, ...(total ? { h: String(Math.floor(total / 60)), m: String(Math.floor((total % 60) / 5) * 5) } : {}) }));
+  }, [lockTask]);
   const minutes = (Number(form.h) || 0) * 60 + (Number(form.m) || 0);
   const todo = form.statusType === 'NOT_STARTED';
 
@@ -125,9 +134,9 @@ export function LogWorkForm({
     return (k: string) => order.indexOf(k) + 1;
   })();
   return (
-    <form onSubmit={save} className="grid gap-5" aria-label="Log your work" noValidate>
-      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]">
-        <div className={`grid content-start gap-2 ${PLAIN}`}>
+    <form onSubmit={save} className="grid gap-4" aria-label="Log your work" noValidate>
+      <div className="grid gap-4 md:grid-cols-[minmax(0,285fr)_minmax(0,285fr)_minmax(0,510fr)]">
+        <div className={TILE}>
           <Step n={n('date')}>
             <Label icon="calendar" htmlFor={id('date')} required>
               Date
@@ -136,9 +145,9 @@ export function LogWorkForm({
           <Input id={id('date')} type="date" max={today} required value={form.date} onChange={(e) => set({ date: e.target.value })} />
         </div>
         {lockTask ? null : (
-          <div className={`grid content-start gap-2 ${KEY}`}>
+          <div className={TILE}>
             <Step n={n('project')} main>
-              <Label icon="folder" htmlFor={id('project')} required={todo}>
+              <Label icon="file" htmlFor={id('project')} required={todo}>
                 Client / project
               </Label>
             </Step>
@@ -153,7 +162,7 @@ export function LogWorkForm({
             />
           </div>
         )}
-        <div className={`grid content-start gap-2 ${KEY} ${lockTask ? 'md:col-span-2' : ''}`}>
+        <div className={`${TILE} ${lockTask ? 'md:col-span-2' : ''}`}>
           <Step n={n('title')} main>
             <Label icon="list" htmlFor={id('title')} required>
               What did you work on?
@@ -163,8 +172,8 @@ export function LogWorkForm({
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.8fr)_minmax(0,0.7fr)]">
-        <div className={`grid content-start gap-2 ${PLAIN}`}>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,0.95fr)]">
+        <div className={TILE}>
           <Step n={n('activity')}>
             <Label icon="tag" htmlFor={id('activity')} required>
               Activity
@@ -179,7 +188,7 @@ export function LogWorkForm({
             ))}
           </NativeSelect>
         </div>
-        <div className={`grid content-start gap-2 ${PLAIN}`}>
+        <div className={TILE}>
           <Step n={n('product')}>
             <Label icon="box" htmlFor={id('product')} required>
               Product
@@ -194,7 +203,7 @@ export function LogWorkForm({
             ))}
           </NativeSelect>
         </div>
-        <div className={`grid content-start gap-2 ${KEY}`}>
+        <div className={TILE}>
           <Step n={n('time')} main>
             <Label icon="clock" htmlFor={id('hours')} required={!todo}>
               Time spent
@@ -211,7 +220,7 @@ export function LogWorkForm({
                   aria-pressed={on}
                   onClick={() => set({ h: String(Math.floor(q / 60)), m: String(q % 60) })}
                   className={`rounded-full border px-3 py-1 text-[13px] font-semibold tabular-nums transition-colors disabled:opacity-50 ${
-                    on ? 'border-primary bg-primary text-on-primary' : 'border-border bg-canvas hover:border-primary hover:bg-surface-alt'
+                    on ? 'border-primary bg-primary text-on-primary' : 'border-border-strong bg-canvas hover:border-primary hover:bg-surface-alt'
                   }`}
                 >
                   {hrs(q)}
@@ -238,7 +247,7 @@ export function LogWorkForm({
             </NativeSelect>
           </div>
         </div>
-        <div className={`grid content-start gap-2 ${PLAIN}`}>
+        <div className={TILE}>
           <Step n={n('qty')}>
             <Label icon="hash" htmlFor={id('qty')}>
               No. of activities
@@ -249,21 +258,21 @@ export function LogWorkForm({
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <fieldset className="grid content-start gap-2">
-          <legend className="mb-2">
+        <fieldset className={`${TILE} min-w-0`}>
+          <legend className="float-left w-full">
             <Step n={n('status')}>
               <Label icon="check">Status</Label>
             </Step>
           </legend>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Status">
+          <div className="clear-both flex flex-wrap gap-2" role="radiogroup" aria-label="Status">
             {STATUS.map((s) => {
               const on = form.statusType === s.id;
               return (
                 <label
                   key={s.id}
                   title={s.hint}
-                  className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-4 py-2 text-[14px] font-medium transition-colors ${
-                    on ? (s.id === 'DONE' ? 'border-success bg-success text-white' : 'border-primary bg-primary text-on-primary') : 'border-border hover:bg-surface-alt'
+                  className={`flex cursor-pointer items-center min-h-11 gap-1.5 rounded-full border px-4 text-[15px] font-semibold transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring ${
+                    on ? (s.id === 'DONE' ? 'border-success bg-success text-white' : 'border-primary bg-primary text-on-primary') : 'border-border-strong bg-canvas hover:bg-surface-alt'
                   }`}
                 >
                   <input type="radio" name={id('status')} value={s.id} className="sr-only" checked={on} onChange={() => set({ statusType: s.id })} />
@@ -274,7 +283,7 @@ export function LogWorkForm({
             })}
           </div>
         </fieldset>
-        <div className="grid content-start gap-2">
+        <div className={TILE}>
           <Step n={n('notes')}>
             <Label icon="note" htmlFor={id('notes')} optional>
               Notes
@@ -310,8 +319,8 @@ function Step({ n, main = false, children }: { n: number; main?: boolean; childr
     <div className="flex items-center gap-2">
       <span
         aria-hidden
-        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold tabular-nums ${
-          main ? 'bg-primary text-on-primary' : 'border border-border bg-surface-alt text-muted'
+        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[13px] font-bold tabular-nums ${
+          main ? 'bg-primary text-on-primary' : 'bg-track text-muted'
         }`}
       >
         {n}

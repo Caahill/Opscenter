@@ -3,30 +3,63 @@
 @import '@opshub/ui/tokens.css';
 @source '../../../packages/ui/src';
 
-html,
-body {
-  background: var(--color-surface);
+html {
+  background: var(--color-page);
   color: var(--color-body);
 }
 
 body {
   font-family: var(--font-sans);
   font-size: 15px;
-  line-height: 1.5;
-  letter-spacing: -0.011em;
+  line-height: 1.45;
+  letter-spacing: -0.015em;
   -webkit-font-smoothing: antialiased;
 }
 
-/* shadcn: every border defaults to the theme border colour. */
-*,
-::before,
-::after {
-  border-color: var(--color-border);
+/* Soft light at the top left and green at the bottom left, behind the frosted menu. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(520px 520px at 0% 100%, rgb(116 240 140 / 0.62) 0%, rgb(116 240 140 / 0.3) 38%, rgb(116 240 140 / 0) 72%),
+    radial-gradient(520px 300px at 190px 0%, rgb(255 255 255 / 0.95) 0%, rgb(255 255 255 / 0) 100%);
 }
 
-/* shadcn focus ring on keyboard focus. */
-:where(a, button, [role='button'], summary):focus-visible {
-  outline: 2px solid var(--color-ring);
-  outline-offset: 2px;
-  border-radius: 6px;
+@layer base {
+  /* Every border defaults to the theme border colour. */
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-border);
+  }
+
+  /* Keyboard focus. */
+  :where(a, button, [role='button'], summary):focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+  :where(a, summary):focus-visible {
+    border-radius: 8px;
+  }
+}
+
+button:not(:disabled),
+summary {
+  cursor: pointer;
+}
+
+/* Links in text are ink with an underline, so they do not rest on colour. */
+a.text-link,
+button.text-link {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--color-primary);
 }

@@ -51,8 +51,23 @@ export class PodsController {
 
   @Get('now')
   @Requires('pods.read')
-  now() {
-    return this.pods.now();
+  now(@CurrentViewer() v: AuthedViewer) {
+    return this.pods.now(v);
+  }
+
+  /** "Tell me when it is free": one alert to the viewer once this busy space is free. */
+  @Post('spaces/:id/watch')
+  @Requires('pods.read')
+  async watch(@CurrentViewer() v: AuthedViewer, @Param('id') id: string) {
+    await this.pods.watch(v, id);
+    return present(AckDto, { ok: true });
+  }
+
+  @Delete('spaces/:id/watch')
+  @Requires('pods.read')
+  async unwatch(@CurrentViewer() v: AuthedViewer, @Param('id') id: string) {
+    await this.pods.unwatch(v, id);
+    return present(AckDto, { ok: true });
   }
 
   @Get('free')

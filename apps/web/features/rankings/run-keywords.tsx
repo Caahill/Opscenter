@@ -1,8 +1,9 @@
 'use client';
 // A run's keywords with SERP Console's filter: All, Completed, Error, retrying and Failed.
 import type { RankingKeywordView, RankingQueueRowView, RankingRunDetailView } from '@opshub/shared';
-import { Chip, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
+import { Card, Chip, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
 import { useState } from 'react';
+import { pillFilter } from '@/components/pills';
 import { KeywordTable } from './keyword-table';
 
 type Option = { key: string; label: string; count: number };
@@ -16,7 +17,7 @@ function Pills({ options, value, onChange }: { options: Option[]; value: string;
           type="button"
           aria-pressed={value === o.key}
           onClick={() => onChange(o.key)}
-          className={`rounded-full border px-3 py-1 text-[13px] font-medium ${value === o.key ? 'border-primary bg-primary text-on-primary' : 'border-border text-muted hover:text-ink'}`}
+          className={pillFilter(value === o.key)}
         >
           {o.label} ({o.count})
         </button>
@@ -27,6 +28,7 @@ function Pills({ options, value, onChange }: { options: Option[]; value: string;
 
 function FailedTable({ rows }: { rows: RankingRunDetailView['failedRows'] }) {
   return (
+    <Card className="p-0">
     <Table aria-label="Keywords not checked">
       <TableHeader>
         <TableRow>
@@ -49,6 +51,7 @@ function FailedTable({ rows }: { rows: RankingRunDetailView['failedRows'] }) {
         ))}
       </TableBody>
     </Table>
+    </Card>
   );
 }
 
@@ -56,7 +59,7 @@ function FailedTable({ rows }: { rows: RankingRunDetailView['failedRows'] }) {
 export function RunKeywords({ rows, failed }: { rows: RankingKeywordView[]; failed: RankingRunDetailView['failedRows'] }) {
   const [show, setShow] = useState('all');
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-1 gap-2">
       {failed.length ? (
         <Pills
           value={show}
@@ -69,7 +72,11 @@ export function RunKeywords({ rows, failed }: { rows: RankingKeywordView[]; fail
         />
       ) : null}
       {failed.length && show !== 'done' ? <FailedTable rows={failed} /> : null}
-      {show !== 'failed' ? <KeywordTable rows={rows} /> : null}
+      {show !== 'failed' ? (
+        <Card className="p-0">
+          <KeywordTable rows={rows} />
+        </Card>
+      ) : null}
     </div>
   );
 }
@@ -82,7 +89,7 @@ export function QueueKeywords({ rows }: { rows: RankingQueueRowView[] }) {
   const count = (k: string) => rows.filter((r) => group(r) === k).length;
   const shown = rows.filter((r) => show === 'all' || group(r) === show);
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-1 gap-2">
       <Pills
         value={show}
         onChange={setShow}
@@ -93,6 +100,7 @@ export function QueueKeywords({ rows }: { rows: RankingQueueRowView[] }) {
           { key: 'failed', label: 'Failed', count: count('failed') },
         ]}
       />
+      <Card className="p-0">
       <Table aria-label="Keywords of this run">
         <TableHeader>
           <TableRow>
@@ -122,6 +130,7 @@ export function QueueKeywords({ rows }: { rows: RankingQueueRowView[] }) {
           ))}
         </TableBody>
       </Table>
+      </Card>
       {shown.length === 0 ? <p className="text-[14px] text-muted">No keywords here.</p> : null}
     </div>
   );

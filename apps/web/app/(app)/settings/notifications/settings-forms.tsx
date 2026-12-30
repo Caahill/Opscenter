@@ -1,9 +1,20 @@
 'use client';
 import type { NotificationPreferenceView } from '@opshub/shared';
-import { Button, Card, Label, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
-import { useEffect, useState } from 'react';
+import { Button, Card, Label } from '@opshub/ui';
+import { useEffect, useState, type ReactNode } from 'react';
 import { getJson, send, useAction } from '@/lib/client';
-import { Icon } from '@/components/icons';
+import { Icon, type IconName } from '@/components/icons';
+
+/** What each alert is about, in a few words. */
+const ABOUT: Record<NotificationPreferenceView['category'], string> = {
+  MENTION: 'Someone types @ and your name',
+  ASSIGNMENT: 'A new task lands on your list',
+  DUE: 'Work that needs finishing',
+  CLIENT_MESSAGE: 'New client email or WhatsApp',
+  BILLING: 'Payment and renewal updates',
+  TEAM: 'Who is out and when',
+  OTHER: 'All other alerts',
+};
 
 /** An on/off switch (screen review), read by screen readers as a switch. */
 function Toggle({ on, onChange, label }: { on: boolean; onChange: () => void; label: string }) {
@@ -14,14 +25,32 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: () => void; la
       aria-checked={on}
       aria-label={label}
       onClick={onChange}
-      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${on ? 'bg-primary' : 'bg-border-strong'}`}
+      className={`relative inline-flex h-[30px] w-[52px] shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${on ? 'bg-success' : 'bg-subtle'}`}
     >
-      <span aria-hidden className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-[22px]' : 'translate-x-0.5'}`} />
+      <span aria-hidden className={`inline-block size-6 rounded-full bg-white transition-transform ${on ? 'translate-x-[25px]' : 'translate-x-[3px]'}`} />
     </button>
   );
 }
 
-export function NotificationPreferences({ initial }: { initial: NotificationPreferenceView[] }) {
+/** One way an alert reaches you: its icon, its name and how much of it is on. */
+function Way({ icon, tint, title, state, children }: { icon: IconName; tint: string; title: string; state: string; children?: ReactNode }) {
+  return (
+    <Card>
+      <div className="flex items-center gap-3">
+        <span aria-hidden className={`flex size-10 shrink-0 items-center justify-center rounded-md ${tint}`}>
+          <Icon name={icon} size={18} />
+        </span>
+        <div>
+          <p className="text-[16px] leading-snug font-semibold tracking-[-0.01em]">{title}</p>
+          <p className="text-[15px] leading-snug text-muted">{state}</p>
+        </div>
+      </div>
+      {children ? <div className="mt-3 text-[15.5px] leading-[1.4] text-muted">{children}</div> : null}
+    </Card>
+  );
+}
+
+export function NotificationPreferences({ initial, digestTime, children }: { initial: NotificationPreferenceView[]; digestTime: string; children?: ReactNode }) {
   const [prefs, setPrefs] = useState(initial);
   const [saved, setSaved] = useState(false);
   const { run, busy, error } = useAction();
@@ -33,47 +62,55 @@ export function NotificationPreferences({ initial }: { initial: NotificationPref
     const out = await run(() => send('PUT', '/notifications/settings', { preferences: prefs.map(({ category, email, push }) => ({ category, email, push })) }));
     if (out) setSaved(true);
   }
+  const on = (key: 'email' | 'push') => `${prefs.filter((p) => p[key]).length} of ${prefs.length} alerts on`;
   return (
-    <Card>
-      <Label>What reaches you</Label>
-      <div className="mt-3 overflow-x-auto">
-        <Table className="w-full min-w-[420px] text-[15px]">
-          <TableHeader>
-            <TableRow className="text-left text-[12px] text-muted">
-              <TableHead className="py-2 font-normal">Alert</TableHead>
-              <TableHead className="w-28 py-2 text-center font-normal">In Ops Hub</TableHead>
-              <TableHead className="w-24 py-2 text-center font-normal">Email</TableHead>
-              <TableHead className="w-24 py-2 text-center font-normal">Pop-up</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {prefs.map((p) => (
-              <TableRow key={p.category} data-testid={`pref-${p.category}`}>
-                <TableCell className="py-2">{p.label}</TableCell>
-                <TableCell className="py-2 text-center">
-                  <span className="inline-flex items-center gap-1 text-[13px] text-muted" aria-label={`${p.label}: in app (always on)`}>
-                    <Icon name="lock" size={14} /> Always
-                  </span>
-                </TableCell>
-                <TableCell className="py-2 text-center">
-                  <Toggle on={p.email} onChange={() => toggle(p.category, 'email')} label={`${p.label}: email`} />
-                </TableCell>
-                <TableCell className="py-2 text-center">
-                  <Toggle on={p.push} onChange={() => toggle(p.category, 'push')} label={`${p.label}: push`} />
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+    <div className="grid gap-2 lg:grid-cols-[minmax(0,752fr)_minmax(0,396fr)]">
+      <Card className="self-start overflow-hidden p-0">
+        <div className="flex min-h-[60px] items-center border-b border-border bg-canvas pr-[22px] pl-[22px] sm:pr-[30px]">
+          <Label className="flex-1">What reaches you</Label>
+          <span aria-hidden className="w-[52px] text-center text-[14.5px] font-semibold text-muted">
+            Email
+          </span>
+          <span aria-hidden className="ml-4 w-[52px] text-center text-[14.5px] font-semibold text-muted sm:ml-7">
+            Pop-up
+          </span>
+        </div>
+        <ul>
+          {prefs.map((p) => (
+            <li key={p.category} data-testid={`pref-${p.category}`} className="flex min-h-[68px] items-center border-b border-border py-2.5 pr-[22px] pl-5 sm:pr-[30px]">
+              <div className="min-w-0 flex-1 pr-3">
+                <p className="text-[16px] leading-snug font-semibold tracking-[-0.01em]">{p.label}</p>
+                <p className="text-[15px] leading-snug text-muted">{ABOUT[p.category]}</p>
+                <span className="sr-only" aria-label={`${p.label}: in app (always on)`}>
+                  Always in Ops Hub
+                </span>
+              </div>
+              <Toggle on={p.email} onChange={() => toggle(p.category, 'email')} label={`${p.label}: email`} />
+              <span className="ml-4 inline-flex sm:ml-7">
+                <Toggle on={p.push} onChange={() => toggle(p.category, 'push')} label={`${p.label}: push`} />
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div className="flex items-center gap-3 px-5 py-4">
+          <Button onClick={save} disabled={busy} className="min-w-[90px]">
+            Save
+          </Button>
+          {saved ? <span className="text-[15px] text-success-ink">Saved</span> : null}
+          {error ? <span className="text-[15px] text-error">{error}</span> : null}
+        </div>
+      </Card>
+      <div className="grid min-w-0 content-start gap-2">
+        <Way icon="bell" tint="bg-primary text-on-primary" title="In Ops Hub" state="Always on for every alert" />
+        <Way icon="mail" tint="bg-primary text-on-primary" title="Email" state={on('email')}>
+          One digest a day at {digestTime}, not one email per alert.
+        </Way>
+        <Way icon="chat" tint="bg-warning-soft text-warning-ink" title="Pop-up" state={on('push')}>
+          Shows right away on your phone or computer.
+        </Way>
+        {children}
       </div>
-      <div className="mt-4 flex items-center gap-3">
-        <Button onClick={save} disabled={busy}>
-          Save
-        </Button>
-        {saved ? <span className="text-[14px] text-success">Saved</span> : null}
-        {error ? <span className="text-[14px] text-error">{error}</span> : null}
-      </div>
-    </Card>
+    </div>
   );
 }
 
@@ -131,14 +168,14 @@ export function PushDevice({ publicKey, devices }: { publicKey: string | null; d
   return (
     <Card>
       <Label>Pop-ups on this device</Label>
-      <p className="mt-2 text-[15px]">
+      <p className="mt-1.5 text-[15.5px]">
         {state === 'checking' && 'Checking this browser...'}
         {state === 'unsupported' && 'This browser cannot show pop-ups from Ops Hub.'}
         {state === 'blocked' && 'Notifications are blocked for Ops Hub in this browser. Allow them in the browser settings, then come back.'}
         {state === 'off' && 'Pop-ups are off on this device.'}
         {state === 'on' && 'Pop-ups are on for this device.'}
       </p>
-      <p className="mt-1 text-[13px] text-muted">
+      <p className="mt-1 text-[15px] text-muted">
         {devices} {devices === 1 ? 'device has' : 'devices have'} pop-ups turned on for you.
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
@@ -197,7 +234,7 @@ export function DevOutbox() {
       {box && box.items.length === 0 ? <p className="mt-3 text-[14px] text-muted">No emails for you yet.</p> : null}
       <ul className="mt-3 space-y-3">
         {box?.items.map((m) => (
-          <li key={m.sentAt + m.subject} className="rounded-lg border border-border p-3" data-testid="outbox-mail">
+          <li key={m.sentAt + m.subject} className="rounded-xl bg-surface p-4" data-testid="outbox-mail">
             <p className="font-semibold">{m.subject}</p>
             <pre className="mt-2 whitespace-pre-wrap font-sans text-[14px] text-muted">{m.text}</pre>
           </li>

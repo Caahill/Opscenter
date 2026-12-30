@@ -26,7 +26,7 @@ test('PRD 5.1 and 5.2: a direct message arrives live, mentions alert the person,
   // The PM mentions Manoj through the typeahead and pastes a client number.
   const box = pm.getByLabel('Message', { exact: true });
   await box.fill(`Hi ${RUN}, @Mano`);
-  await pm.getByRole('option', { name: /Manoj Member/ }).click();
+  await pm.getByRole('listbox', { name: 'Mention suggestions' }).getByRole('option', { name: /Manoj Member/ }).click();
   await box.pressSequentially('the client says call +91 98200 55555');
   await pm.getByRole('button', { name: 'Send' }).click();
   await expect(pm.getByTestId('chat-message').last()).toContainText('@Manoj Member');

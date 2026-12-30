@@ -35,7 +35,7 @@ export function useCapacityWarning(assigneeId: string | null | undefined, day: s
 export function CapacityWarning({ assigneeId, day }: { assigneeId: string | null | undefined; day: string | null | undefined }) {
   const warning = useCapacityWarning(assigneeId, day);
   return warning ? (
-    <p role="status" className="rounded-md bg-pale-orange px-3 py-2 text-[14px] text-[#8a3a12]">
+    <p role="status" className="rounded-md bg-pale-orange px-3 py-2 text-[14px] text-warning-ink">
       {warning} You can still assign.
     </p>
   ) : null;

@@ -150,7 +150,7 @@ export function BookSlotButton({ teams }: { teams: Team[] }) {
               <Input aria-label="Note" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="For example: monthly runs" />
             </Field>
             {clashes.length ? (
-              <p role="status" className="rounded-md bg-[#fffbeb] p-2 text-[13px] text-warning">
+              <p role="status" className="rounded-md bg-warning-soft p-2 text-[13px] text-warning">
                 {clashes.map((c) => `${teamLabel(c.department)} has ${clock(c.startsAt)} for ${c.durationMinutes / 60}h`).join('; ')} on this day. Pick another time if you can.
               </p>
             ) : null}

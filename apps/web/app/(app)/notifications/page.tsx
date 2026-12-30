@@ -7,10 +7,10 @@ import { MarkAllRead, OpenAlert } from './alert-actions';
 import { Icon, type IconName } from '@/components/icons';
 
 const KINDS: Array<{ title: string; hint: string; icon: IconName; tint: string }> = [
-  { title: 'Mentions', hint: 'Someone wrote @ your name', icon: 'chat', tint: 'bg-[#f1edfd] text-[#6647f0]' },
-  { title: 'New tasks', hint: 'A task is given to you', icon: 'check', tint: 'bg-[#e8f3ff] text-link' },
-  { title: 'Client messages', hint: 'A client wrote to us', icon: 'inbox', tint: 'bg-success/10 text-success' },
-  { title: 'Billing and leave', hint: 'Bills, renewals and leave', icon: 'billing', tint: 'bg-[#fff4e5] text-[#c2410c]' },
+  { title: 'Mentions', hint: 'Someone wrote @ your name', icon: 'chat', tint: 'bg-surface text-body' },
+  { title: 'New tasks', hint: 'A task is given to you', icon: 'check', tint: 'bg-surface text-link' },
+  { title: 'Client messages', hint: 'A client wrote to us', icon: 'inbox', tint: 'bg-leaf-soft text-leaf-ink' },
+  { title: 'Billing and leave', hint: 'Bills, renewals and leave', icon: 'billing', tint: 'bg-warning-soft text-warning-ink' },
 ];
 
 /** Filter tabs: each groups one or more notification categories (PRD 5.3). */
@@ -63,19 +63,19 @@ export default async function NotificationsPage({ searchParams }: { searchParams
         {items.length === 0 ? (
           <>
             <div className="flex flex-col items-center px-5 py-12 text-center">
-              <span aria-hidden className="flex size-14 items-center justify-center rounded-2xl bg-success/10 text-success">
+              <span aria-hidden className="flex size-14 items-center justify-center rounded-2xl bg-leaf-soft text-leaf-ink">
                 <Icon name="bell" size={24} />
               </span>
-              <p className="mt-3 font-display text-[18px] font-[650]">{tab.key === 'all' ? 'You are all caught up!' : `No ${tab.label.toLowerCase()} alerts`}</p>
+              <p className="mt-3 font-display text-[18px] font-semibold">{tab.key === 'all' ? 'You are all caught up!' : `No ${tab.label.toLowerCase()} alerts`}</p>
               <p className="mt-1 max-w-md text-[14px] text-muted">
                 {tab.key === 'all' ? 'No new alerts. When someone mentions you, gives you a task, or a client writes, it shows here.' : 'Nothing here right now. Other alerts are under All.'}
               </p>
-              <Link href="/settings/notifications" className="mt-4 inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border px-3 text-[14px] hover:border-border-strong">
+              <Link href="/settings/notifications" className="mt-4 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border-strong bg-canvas px-3.5 text-[14px] font-medium hover:bg-surface">
                 <Icon name="settings" size={16} /> Choose what I get by email
               </Link>
             </div>
             {/* What kinds of alerts come here (screen review). */}
-            <div className="border-t border-surface-alt px-5 py-4">
+            <div className="border-t border-border px-5 py-4">
               <p className="mb-3 text-[12px] font-semibold uppercase tracking-wide text-muted">What you will see here</p>
               <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {KINDS.map((k) => (
@@ -93,7 +93,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
             </div>
           </>
         ) : (
-          <ul className="divide-y divide-surface-alt">
+          <ul className="divide-y divide-border">
             {items.map((n) => (
               <li key={n.id} className="flex gap-3 px-5 py-3" data-testid="alert">
                 <span aria-hidden className={`mt-2 h-2 w-2 shrink-0 rounded-full ${n.readAt ? 'bg-transparent' : 'bg-accent'}`} />

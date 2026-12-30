@@ -369,7 +369,7 @@ export function UsersAdmin({ users, teams, meId, passwordAuth }: { users: UserVi
       <InviteForm teams={teams} passwordAuth={passwordAuth} />
       {passwordAuth ? <StartingPasswordsForAll people={noPassword} /> : null}
       <Card className="p-0">
-        <ul className="divide-y divide-surface-alt">
+        <ul className="divide-y divide-border">
           {users.map((u) => (
             <UserRow key={u.id} user={u} teams={teams} isMe={u.id === meId} passwordAuth={passwordAuth} />
           ))}

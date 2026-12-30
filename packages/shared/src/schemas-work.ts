@@ -349,6 +349,10 @@ export const MisRangeQuery = z
   .refine((q) => Date.parse(q.to) - Date.parse(q.from) <= 92 * 86_400_000, { message: 'Pick at most 3 months' });
 export type MisRangeQuery = z.infer<typeof MisRangeQuery>;
 
+/** Remind people whose Daily Log is not complete on `date`: one person, or everyone in the viewer's team. */
+export const MisRemindInput = z.object({ date: Day, userId: id.optional() });
+export type MisRemindInput = z.infer<typeof MisRemindInput>;
+
 // ---- Weekly Plan (PRD 1.5 weekly plan, Loop parity) ----
 
 export const PlanItemInput = z.object({

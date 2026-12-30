@@ -21,6 +21,7 @@ import {
 } from '@opshub/ui';
 import { useEffect, useState } from 'react';
 import { formatDate } from '@/lib/format';
+import { pillTab } from '@/components/pills';
 import { send, SendError, useAction } from '@/lib/client';
 import { ReopenButton, ReportActions } from './report-actions';
 import { ReportAttachments } from './report-attachments';
@@ -195,10 +196,10 @@ export function ReportEditor({ report }: { report: RankingReportView }) {
   );
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-      <div className="grid min-w-0 content-start gap-4">
+    <div className="grid gap-2 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid min-w-0 content-start gap-2">
         {report.sendCount ? (
-          <p className="rounded-md bg-surface-alt px-3 py-2 text-[14px]">
+          <p className="rounded-xl bg-surface-alt px-4 py-3 text-[14.5px]">
             The client already got this report. This is the corrected one, and it has not been sent yet.
           </p>
         ) : null}
@@ -208,7 +209,7 @@ export function ReportEditor({ report }: { report: RankingReportView }) {
             <div
               role="group"
               aria-label="Template"
-              className="inline-flex rounded-md border border-border p-0.5"
+              className="inline-flex flex-wrap gap-1"
             >
               {TEMPLATES.map((t) => (
                 <button
@@ -217,7 +218,7 @@ export function ReportEditor({ report }: { report: RankingReportView }) {
                   disabled={busy}
                   aria-pressed={variant === t.value}
                   onClick={() => template(t.value)}
-                  className={`rounded px-3 py-1 text-[13px] font-medium ${variant === t.value ? 'bg-primary text-on-primary' : 'text-muted hover:text-ink'}`}
+                  className={pillTab(variant === t.value)}
                 >
                   {t.label}
                 </button>
@@ -252,7 +253,7 @@ export function ReportEditor({ report }: { report: RankingReportView }) {
         </Card>
         <ReportAttachments report={report} />
       </div>
-      <div className="grid content-start gap-4">
+      <div className="grid content-start gap-2">
         <Card className="grid gap-4">
           {recipients('To', to, setTo, cc)}
           {recipients('Cc', cc, setCc, to)}

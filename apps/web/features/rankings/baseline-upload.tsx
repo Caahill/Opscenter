@@ -64,7 +64,7 @@ export function PreviousRankingButton({ row }: { row: RankingClientView }) {
             ) : (
               <p className="text-muted">None uploaded. Runs compare with the client&apos;s first run.</p>
             )}
-            <label className="grid cursor-pointer place-items-center gap-1 rounded-md border border-dashed border-border px-4 py-5 text-center hover:bg-surface-2">
+            <label className="grid cursor-pointer place-items-center gap-1 rounded-xl border border-dashed border-border-strong px-4 py-5 text-center hover:bg-surface-alt">
               <span className="font-medium">{file ? file.name : 'Choose the old report (.xlsx)'}</span>
               <input
                 ref={input}

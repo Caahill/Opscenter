@@ -10,7 +10,7 @@ import {
   type TaskView,
   type UserView,
 } from '@opshub/shared';
-import { Button, Chip, NativeSelect, PageHeader } from '@opshub/ui';
+import { Button, Card, NativeSelect } from '@opshub/ui';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { api, getMe } from '@/lib/api';
@@ -25,7 +25,8 @@ type Params = { department: string };
 type Search = Record<string, string | undefined>;
 
 const FILTERS = ['pmId', 'assigneeId', 'market', 'health', 'priority', 'packageId', 'includeClosed'] as const;
-const compact = 'min-h-9 py-1 text-[13px]';
+/** Selects are as wide as the chosen option, where the browser can do that. */
+const compact = 'pr-10 [field-sizing:content]';
 
 function monthRange(month: string | undefined) {
   const base = month && /^\d{4}-\d{2}$/.test(month) ? month : new Date().toISOString().slice(0, 7);
@@ -71,11 +72,13 @@ export default async function BoardPage({ params, searchParams }: { params: Prom
   const projects = board.columns.flatMap((c) => c.projects);
   const activeFilters = FILTERS.some((f) => Boolean(search[f]));
 
+  const count = `${projects.length} ${projects.length === 1 ? 'project' : 'projects'}`;
+  const pill = 'inline-flex min-h-10 items-center rounded-full px-3.5 text-[15px]';
   const views = (
-    <div className="inline-flex rounded-lg border border-border bg-surface-alt p-0.5" role="group" aria-label="View">
+    <div className="inline-flex gap-1" role="group" aria-label="View">
       {(['board', 'list', 'calendar'] as const).map((v) => (
         <Link key={v} href={link({ view: v })} aria-current={v === view ? 'page' : undefined}
-          className={`rounded-md px-4 py-1.5 text-[14px] ${v === view ? 'bg-canvas font-semibold text-body shadow-card' : 'text-muted hover:text-body'}`}>
+          className={`${pill} font-semibold ${v === view ? 'bg-primary text-on-primary' : 'hover:bg-canvas'}`}>
           {v[0]!.toUpperCase() + v.slice(1)}
         </Link>
       ))}
@@ -84,113 +87,131 @@ export default async function BoardPage({ params, searchParams }: { params: Prom
 
   return (
     <>
-      <PageHeader title={`${DEPARTMENT_LABELS[dept]} board`} description={`${projects.length} ${projects.length === 1 ? 'project' : 'projects'} · stages version ${board.pipelineVersion}`} actions={views} />
+      {/* Same look as PageHeader; the heading is announced as "Web Development board". */}
+      <header className="mt-1 mb-[22px] flex flex-wrap items-end justify-between gap-4 px-1">
+        <div className="min-w-0">
+          <h1 className="text-[34px] leading-[1.15] font-medium tracking-[-0.055em] text-body sm:text-[46px]">
+            <span aria-hidden>
+              Boards <span className="text-subtle">{count}</span>
+            </span>
+            <span className="sr-only">{DEPARTMENT_LABELS[dept]} board</span>
+          </h1>
+          <p className="mt-1.5 max-w-[640px] text-[15.5px] leading-[1.4] text-muted">Every project by stage. Pick a department, then a service.</p>
+        </div>
+        {views}
+      </header>
 
-      <div className="mb-4">
-        <nav aria-label="Teams" className="flex flex-wrap gap-1 border-b border-border">
-          {BOARD_GROUPS.map((g) => {
-            const on = g === group;
-            return (
-              <Link
-                key={g.title}
-                href={`/boards/${g.departments[0]}?view=${view}`}
-                aria-current={on ? 'true' : undefined}
-                className={`-mb-px border-b-2 px-3 py-2 text-[14px] ${on ? 'border-accent font-semibold text-body' : 'border-transparent text-muted hover:text-body'}`}
-              >
-                {g.title}
-              </Link>
-            );
-          })}
-        </nav>
-        <nav aria-label={`${group.title} boards`} className="mt-3 flex flex-wrap gap-2">
-          {group.departments.map((d) => (
-            <Link key={d} href={`/boards/${d}?view=${view}`} aria-current={d === dept ? 'page' : undefined}>
-              <Chip tone={d === dept ? 'accent' : 'neutral'}>{DEPARTMENT_LABELS[d]}</Chip>
+      <nav aria-label="Teams" className="mb-2 flex flex-wrap gap-2 lg:grid lg:grid-cols-5">
+        {BOARD_GROUPS.map((g) => {
+          const on = g === group;
+          return (
+            <Link
+              key={g.title}
+              href={`/boards/${g.departments[0]}?view=${view}`}
+              aria-current={on ? 'true' : undefined}
+              className={`flex min-h-11 items-center rounded-full px-[18px] text-[15.5px] font-semibold lg:min-h-[52px] ${on ? 'bg-primary text-on-primary' : 'bg-canvas hover:bg-surface'}`}
+            >
+              {g.title}
             </Link>
-          ))}
-        </nav>
-      </div>
+          );
+        })}
+      </nav>
 
-      <AutoFilterForm key={`${view}|${filterQs}`} className="mb-4 flex flex-wrap items-center gap-2 text-[13px]" action={`/boards/${dept}`} aria-label="Filter projects">
-        <input type="hidden" name="view" value={view} />
-        {view === 'calendar' ? <input type="hidden" name="month" value={month} /> : null}
-        <NativeSelect name="pmId" defaultValue={search.pmId ?? ''} className={compact} wrapperClassName="w-auto" aria-label="PM">
-          <option value="">Any PM</option>
-          {pms.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.name}
-            </option>
-          ))}
-        </NativeSelect>
-        <NativeSelect name="assigneeId" defaultValue={search.assigneeId ?? ''} className={compact} wrapperClassName="w-auto" aria-label="Assignee">
-          <option value="">Any assignee</option>
-          {users.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.name}
-            </option>
-          ))}
-        </NativeSelect>
-        <NativeSelect name="market" defaultValue={search.market ?? ''} className={compact} wrapperClassName="w-auto" aria-label="Market">
-          <option value="">Any market</option>
-          {MARKETS.map((m) => (
-            <option key={m}>{m}</option>
-          ))}
-        </NativeSelect>
-        <NativeSelect name="health" defaultValue={search.health ?? ''} className={compact} wrapperClassName="w-auto" aria-label="Health">
-          <option value="">Any health</option>
-          {Object.entries(HEALTH_LABELS).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
-        </NativeSelect>
-        <NativeSelect name="priority" defaultValue={search.priority ?? ''} className={compact} wrapperClassName="w-auto" aria-label="Priority">
-          <option value="">Any priority</option>
-          {Object.entries(PRIORITY_LABELS).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
-        </NativeSelect>
-        <NativeSelect name="packageId" defaultValue={search.packageId ?? ''} className={compact} wrapperClassName="w-auto" aria-label="Package">
-          <option value="">Any package</option>
-          {packages.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </NativeSelect>
-        <label className="flex cursor-pointer items-center gap-2 pl-1 text-[14px] text-muted">
-          <span className="relative inline-flex">
-            <input type="checkbox" role="switch" name="includeClosed" value="true" defaultChecked={search.includeClosed === 'true'}
-              className="peer h-5 w-9 cursor-pointer appearance-none rounded-full bg-border-strong transition-colors checked:bg-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none" />
-            <span aria-hidden className="pointer-events-none absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-canvas shadow-card transition-transform peer-checked:translate-x-4" />
-          </span>
-          Show closed
-        </label>
-        {activeFilters ? (
-          <Link href={link(Object.fromEntries(FILTERS.map((f) => [f, null])))} className="pl-1 text-[13px] text-link hover:underline">
-            Clear filters
-          </Link>
+      <Card>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-[18px]">
+          <div>
+            <p className="text-[18px] leading-tight font-semibold tracking-[-0.02em]">{DEPARTMENT_LABELS[dept]}</p>
+            <p className="mt-0.5 text-[14.5px] text-muted">
+              {count} · stages version {board.pipelineVersion}
+            </p>
+          </div>
+          <nav aria-label={`${group.title} boards`} className="flex flex-wrap gap-2">
+            {group.departments.map((d) => (
+              <Link key={d} href={`/boards/${d}?view=${view}`} aria-current={d === dept ? 'page' : undefined}
+                className={`${pill} border ${d === dept ? 'border-primary bg-primary font-semibold text-on-primary' : 'border-border-strong bg-canvas hover:bg-surface'}`}>
+                {DEPARTMENT_LABELS[d]}
+              </Link>
+            ))}
+          </nav>
+        </div>
+
+        <AutoFilterForm key={`${view}|${filterQs}`} className="mb-4 flex flex-wrap items-center gap-2" action={`/boards/${dept}`} aria-label="Filter projects">
+          <input type="hidden" name="view" value={view} />
+          {view === 'calendar' ? <input type="hidden" name="month" value={month} /> : null}
+          <NativeSelect name="pmId" defaultValue={search.pmId ?? ''} className={compact} wrapperClassName="w-auto max-w-full" aria-label="PM">
+            <option value="">Any PM</option>
+            {pms.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+              </option>
+            ))}
+          </NativeSelect>
+          <NativeSelect name="assigneeId" defaultValue={search.assigneeId ?? ''} className={compact} wrapperClassName="w-auto max-w-full" aria-label="Assignee">
+            <option value="">Any assignee</option>
+            {users.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+              </option>
+            ))}
+          </NativeSelect>
+          <NativeSelect name="market" defaultValue={search.market ?? ''} className={compact} wrapperClassName="w-auto max-w-full" aria-label="Market">
+            <option value="">Any market</option>
+            {MARKETS.map((m) => (
+              <option key={m}>{m}</option>
+            ))}
+          </NativeSelect>
+          <NativeSelect name="health" defaultValue={search.health ?? ''} className={compact} wrapperClassName="w-auto max-w-full" aria-label="Health">
+            <option value="">Any health</option>
+            {Object.entries(HEALTH_LABELS).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </NativeSelect>
+          <NativeSelect name="priority" defaultValue={search.priority ?? ''} className={compact} wrapperClassName="w-auto max-w-full" aria-label="Priority">
+            <option value="">Any priority</option>
+            {Object.entries(PRIORITY_LABELS).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </NativeSelect>
+          <NativeSelect name="packageId" defaultValue={search.packageId ?? ''} className={compact} wrapperClassName="w-auto max-w-full" aria-label="Package">
+            <option value="">Any package</option>
+            {packages.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </NativeSelect>
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 px-2 text-[15px] text-muted">
+            <input type="checkbox" name="includeClosed" value="true" defaultChecked={search.includeClosed === 'true'} className="size-[18px] cursor-pointer" />
+            Show closed
+          </label>
+          {activeFilters ? (
+            <Link href={link(Object.fromEntries(FILTERS.map((f) => [f, null])))} className="px-1 text-[14px] font-semibold underline underline-offset-4">
+              Clear filters
+            </Link>
+          ) : null}
+          <noscript>
+            <Button variant="outline" size="sm" type="submit">
+              Filter
+            </Button>
+          </noscript>
+        </AutoFilterForm>
+
+        {view === 'board' ? <BoardColumns board={board} canMove={canMove} /> : null}
+        {view === 'list' ? <BoardList board={board} /> : null}
+        {view === 'calendar' ? (
+          <BoardCalendar
+            month={month}
+            projects={projects}
+            tasks={calendarTasks}
+            prevHref={link({ month: shiftMonth(month, -1) })}
+            nextHref={link({ month: shiftMonth(month, 1) })}
+          />
         ) : null}
-        <noscript>
-          <Button variant="outline" size="sm" type="submit">
-            Filter
-          </Button>
-        </noscript>
-      </AutoFilterForm>
-
-      {view === 'board' ? <BoardColumns board={board} canMove={canMove} /> : null}
-      {view === 'list' ? <BoardList board={board} /> : null}
-      {view === 'calendar' ? (
-        <BoardCalendar
-          month={month}
-          projects={projects}
-          tasks={calendarTasks}
-          prevHref={link({ month: shiftMonth(month, -1) })}
-          nextHref={link({ month: shiftMonth(month, 1) })}
-        />
-      ) : null}
+      </Card>
     </>
   );
 }

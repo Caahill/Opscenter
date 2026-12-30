@@ -10,7 +10,7 @@ export default async function GatePage({ searchParams }: { searchParams: Promise
   return (
     <AuthFrame badge="Test site, demo data" title="Welcome to the test site" intro="This is the practice copy of Ops Hub, with demo data only. Type the test site password your team gave you.">
       {error ? (
-        <p role="alert" className="mb-4 rounded-lg border border-error/40 bg-[#fdecec] px-4 py-3 text-[14.5px] text-[#9b1c20]">
+        <p role="alert" className="mb-4 rounded-lg border border-error/40 bg-error-soft px-4 py-3 text-[14.5px] text-error-ink">
           That password is not right. Try again.
         </p>
       ) : null}

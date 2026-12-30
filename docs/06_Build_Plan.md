@@ -217,7 +217,7 @@ Decisions taken while building, recorded in TechSpec 7 and 10:
 3. Still as Pavan, reply in a thread, then use **Dev: simulate the client's reply** under it. Both messages show in the one thread. **Dev: simulate a client message** at the bottom of the Inbox starts new email or WhatsApp threads; give it an attachment name and the file is filed to the project when you triage.
 4. Open **Search** and type "Demo renewal": the 2023 email comes up.
 5. Open **Unmatched**, open "Partnership enquiry" and link it to a client. Tick "Save the sender as a contact" to do this on your own client.
-6. Use **Import WhatsApp chat** with `fixtures/whatsapp/sample-export.txt`. Upload it again: nothing is duplicated.
+6. Use **Import a chat export** with `fixtures/whatsapp/sample-export.txt`. Upload it again: nothing is duplicated.
 7. Sign in as each of the other roles:
    - **Meera PM:** Demo Co mail with labels ("Demo Co · Marketing contact") and "[phone hidden]" / "[credential hidden]".
    - **Tara Lead:** Demo Co mail, masked, and can triage it.

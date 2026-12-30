@@ -1,7 +1,7 @@
 'use client';
 // Weekly Plan board (PRD 1.5 weekly plan, Loop parity): a column per working day plus "Any day this
 // week". "Add priority" at the top is the main action; "Add here" under a day plans work straight into
-// it. Today has a strong border and past days are faded. Click a card to change it; drag it to move it.
+// it. Today is dark and past days are quieter. Click a card to change it; drag it to move it.
 import type { PlanItemView } from '@opshub/shared';
 import { Button, Chip, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, NativeSelect, SearchSelect } from '@opshub/ui';
 import Link from 'next/link';
@@ -89,7 +89,7 @@ export function PlanBoard({
         <button
           type="button"
           onClick={() => setEditing({ mode: 'add', day })}
-          className="mt-1 flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-primary/50 bg-canvas py-2 text-[13px] font-semibold text-primary hover:border-primary hover:bg-surface-alt"
+          className="mt-1 flex min-h-10 w-full items-center justify-center gap-1 rounded-full border border-border-strong bg-canvas text-[14.5px] font-semibold text-body hover:bg-surface-alt"
         >
           + Add here
         </button>
@@ -97,7 +97,7 @@ export function PlanBoard({
         <button
           type="button"
           onClick={() => setEditing({ mode: 'add', day })}
-          className="mt-1 flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-border py-2 text-[13px] font-medium text-muted hover:border-primary hover:text-body"
+          className="mt-1 flex min-h-10 w-full items-center justify-center gap-1 rounded-full text-[14.5px] font-semibold text-muted hover:bg-track hover:text-body"
         >
           + Add
         </button>
@@ -115,22 +115,22 @@ export function PlanBoard({
   return (
     <>
       {editable ? (
-        <form onSubmit={startQuick} aria-label="Quick add" className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface-alt p-2">
+        <form onSubmit={startQuick} aria-label="Quick add" className="mb-4 flex flex-wrap items-center gap-2 rounded-section bg-surface p-[9px]">
           <Input
             aria-label="New priority"
             maxLength={300}
             placeholder="What is your next priority? e.g. 20 backlinks for the blog pages"
             value={quick}
             onChange={(e) => setQuick(e.target.value)}
-            className="min-w-56 flex-1 bg-canvas"
+            className="min-w-0 flex-1 basis-56"
           />
-          <Button type="submit" size="lg">
+          <Button type="submit" className="px-6">
             + Add priority
           </Button>
         </form>
       ) : null}
       {error ? <p className="mb-3 text-[14px] text-error">{error}</p> : null}
-      <section aria-label="Your week" className="grid gap-3 md:grid-cols-3 xl:grid-cols-[repeat(var(--cols),minmax(0,1fr))]" style={{ ['--cols' as string]: days.length }}>
+      <section aria-label="Your week" className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-[repeat(var(--cols),minmax(0,1fr))]" style={{ ['--cols' as string]: days.length }}>
         {days.map((d) => {
           const list = items.filter((i) => i.day === d);
           const isToday = d === today;
@@ -141,21 +141,21 @@ export function PlanBoard({
               data-testid="plan-day"
               aria-label={`${weekday.format(at(d))} ${dayMonth.format(at(d))}`}
               aria-current={isToday ? 'date' : undefined}
-              className={`flex min-h-64 flex-col gap-2 rounded-xl p-2 transition-colors ${isToday ? 'border-2 border-primary shadow-card' : 'border border-border'} ${isPast ? 'opacity-60' : ''} ${dragOver === d ? 'bg-surface-alt' : 'bg-surface'}`}
+              className={`flex min-h-[225px] flex-col gap-2 rounded-section p-4 transition-colors ${isToday ? (dragOver === d ? 'bg-deep-panel text-on-primary' : 'bg-primary text-on-primary') : dragOver === d ? 'bg-track' : 'bg-surface'}`}
               {...dropProps(d, d)}
             >
-              <div className="flex items-start justify-between border-b border-border px-1 pb-2">
+              <div className={`flex items-start justify-between border-b pb-2.5 ${isToday ? 'border-white/25' : 'border-track'}`}>
                 <div>
-                  <p className={`font-mono text-[11px] font-medium tracking-wide uppercase ${isToday ? 'text-primary' : 'text-muted'}`}>{isToday ? 'Today' : weekday.format(at(d))}</p>
-                  <p className="text-[22px] leading-tight font-semibold tabular-nums">
-                    {at(d).getUTCDate()} <span className="text-[14px] font-normal text-muted">{dayMonth.format(at(d)).split(' ')[1]}</span>
+                  <p className={`font-mono text-[12px] font-bold uppercase ${isToday ? '' : 'text-muted'}`}>{isToday ? 'Today' : weekday.format(at(d))}</p>
+                  <p className={`text-[24px] leading-tight font-bold tabular-nums ${isPast ? 'text-muted' : ''}`}>
+                    {at(d).getUTCDate()} <span className={`text-[15.5px] font-normal ${isToday ? '' : 'text-muted'}`}>{dayMonth.format(at(d)).split(' ')[1]}</span>
                   </p>
                 </div>
                 {list.length ? (
-                  <span className={`flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[12px] font-semibold ${isToday ? 'bg-primary text-on-primary' : 'border border-border text-muted'}`}>{list.length}</span>
+                  <span className={`flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[12px] font-semibold ${isToday ? 'bg-leaf text-leaf-ink' : 'bg-track text-body'}`}>{list.length}</span>
                 ) : null}
               </div>
-              {list.length ? <ul className="flex flex-col gap-2">{list.map(card)}</ul> : <p className="flex flex-1 items-center justify-center py-6 text-[13px] text-muted">{isPast ? 'Nothing planned' : 'Free day'}</p>}
+              {list.length ? <ul className="flex flex-col gap-2">{list.map(card)}</ul> : <p className={`flex flex-1 items-center justify-center py-4 text-[15.5px] ${isToday ? 'font-semibold' : 'text-muted'}`}>{isPast ? 'Nothing planned' : 'Free day'}</p>}
               {addButton(d)}
             </div>
           );
@@ -164,17 +164,17 @@ export function PlanBoard({
 
       <section
         aria-label="Any day this week"
-        className={`mt-4 rounded-xl border p-3 transition-colors ${dragOver === 'any' ? 'border-dashed border-primary bg-surface-alt' : 'border-border bg-surface'}`}
+        className={`mt-3 rounded-section p-[18px] transition-colors ${dragOver === 'any' ? 'bg-track' : 'bg-surface'}`}
         {...dropProps('any', null)}
       >
-        <p className="text-[14px] font-semibold">
+        <p className="text-[16px] font-semibold tracking-[-0.01em]">
           Any day this week <span className="font-normal text-muted">· due {weekday.format(at(lastDay))} {dayMonth.format(at(lastDay))}</span>
         </p>
-        <p className="mb-2 text-[13px] text-muted">For work with no fixed day. Do it any time before the week ends.</p>
+        <p className="mb-3 text-[15px] text-muted">For work with no fixed day. Do it any time before the week ends.</p>
         {anyDay.length ? (
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{anyDay.map(card)}</ul>
         ) : (
-          <p className="flex items-center gap-2 rounded-lg bg-surface-alt px-3 py-2 text-[13px] text-muted">
+          <p className="flex items-center gap-2 text-[15px] text-muted">
             <Icon name="calendar" size={16} />
             Nothing here yet.{editable ? ' Drag a card here, or add one below.' : ''}
           </p>
@@ -209,7 +209,6 @@ function PlanCard({
   const done = it.statusType === 'DONE';
   const wip = it.statusType === 'ACTIVE';
   const f = flag(it, over);
-  const stripe = done ? 'border-l-success bg-success/5' : it.state === 'missed' ? 'border-l-error' : it.clientName ? 'border-l-link' : 'border-l-border';
   return (
     <li
       data-testid="plan-item"
@@ -218,7 +217,7 @@ function PlanCard({
         e.dataTransfer.setData('text/plain', it.id);
         e.dataTransfer.effectAllowed = 'move';
       }}
-      className={`rounded-lg border border-l-[3px] border-border bg-canvas shadow-card ${stripe} ${editable ? 'cursor-pointer hover:border-border-strong' : ''}`}
+      className={`rounded-xl border border-transparent bg-canvas text-body ${editable ? 'cursor-pointer hover:border-border-strong' : ''}`}
     >
       <div
         role={editable ? 'button' : undefined}
@@ -231,31 +230,28 @@ function PlanCard({
             onOpen();
           }
         }}
-        className="flex flex-col gap-1.5 p-2.5"
+        className="flex flex-col gap-1.5 rounded-xl p-3"
       >
         <p className="flex items-center gap-1.5 truncate font-mono text-[11px] font-medium tracking-wide text-muted uppercase">
-          <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${done ? 'bg-success' : it.clientName ? 'bg-link' : 'bg-muted'}`} />
+          <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${done ? 'bg-success' : it.state === 'missed' ? 'bg-error-solid' : it.clientName ? 'bg-primary' : 'bg-border-strong'}`} />
           {it.clientName ?? 'No client'}
         </p>
-        <p className={`text-[14px] leading-snug font-medium ${done ? 'text-muted' : ''}`}>{it.title}</p>
+        <p className={`text-[15px] leading-snug font-semibold ${done ? 'text-muted' : ''}`}>{it.title}</p>
         <div className="flex flex-wrap items-center gap-1">
           {done ? (
-            <span className="inline-flex items-center gap-1 rounded-md border border-success px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-success uppercase">✓ Done</span>
+            <Chip tone="success">Done</Chip>
           ) : (
-            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${wip ? 'bg-warning/15 text-warning' : 'bg-surface-alt text-muted'}`}>
-              <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />
-              {wip ? 'In progress' : 'To do'}
-            </span>
+            <Chip tone={wip ? 'warning' : 'muted'}>{wip ? 'In progress' : 'To do'}</Chip>
           )}
           {f && !(wip && f.text === 'In progress') ? <Chip tone={f.tone}>{f.text}</Chip> : null}
         </div>
       </div>
       {it.handoff ? (
-        <Link href={`/tasks/${it.handoff.taskId}`} className="block px-2.5 pb-2.5 text-[13px] text-link hover:underline">
+        <Link href={`/tasks/${it.handoff.taskId}`} className="block px-3 pb-3 text-[14px] text-link hover:underline">
           → {it.handoff.toName} · {it.handoff.waiting ? 'in queue' : it.handoff.statusType.replace(/_/g, ' ').toLowerCase()}
         </Link>
       ) : editable && done && it.projectId && canAssign ? (
-        <div className="px-2.5 pb-2.5">
+        <div className="px-3 pb-3">
           <AssignNext item={it} teams={teams} people={people} defaultTeamId={webTeam?.id ?? ''} defaultLabel={webTeam ? `Assign to ${webTeam.name.replace(/\s*team$/i, '')}` : 'Assign next step'} />
         </div>
       ) : null}
@@ -338,7 +334,7 @@ function PlanItemDialog({ editing, weekOf, days, projects, onClose }: { editing:
                   type="button"
                   aria-pressed={day === d}
                   onClick={() => setDay(day === d ? null : d)}
-                  className={`rounded-lg border px-2 py-2 text-center ${day === d ? 'border-primary bg-primary text-on-primary' : 'border-border hover:bg-surface-alt'}`}
+                  className={`rounded-xl px-2 py-2.5 text-center ${day === d ? 'bg-primary text-on-primary' : 'bg-surface hover:bg-track'}`}
                 >
                   <span className="block text-[14px] font-semibold">{weekday.format(at(d))}</span>
                   <span className={`block text-[12px] ${day === d ? 'opacity-80' : 'text-muted'}`}>{dayMonth.format(at(d))}</span>

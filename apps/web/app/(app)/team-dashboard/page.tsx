@@ -151,9 +151,6 @@ function PersonStats({ c }: { c: DashCountsView }) {
   );
 }
 
-const AVATAR = ['bg-[#2563eb]', 'bg-[#7c3aed]', 'bg-[#16a34a]', 'bg-[#c2410c]', 'bg-[#0891b2]', 'bg-[#be123c]', 'bg-[#a16207]', 'bg-[#4f46e5]'];
-const hash = (s: string) => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 0);
-
 function PersonCard({ p, today, href }: { p: DashPersonView; today: string; href: string }) {
   const c = p.counts;
   const pct = p.todayGoal ? Math.min(100, Math.round((p.todayMinutes / p.todayGoal) * 100)) : 0;
@@ -167,10 +164,10 @@ function PersonCard({ p, today, href }: { p: DashPersonView; today: string; href
           ? ['Logging', 'accent']
           : ['Not logged', 'danger'];
   return (
-    <Link href={href} className="flex flex-col gap-3 rounded-xl border border-border bg-canvas p-4 hover:border-primary" data-testid="dash-person">
+    <Link href={href} className="flex flex-col gap-3 rounded-xxl bg-card p-[18px] hover:bg-canvas" data-testid="dash-person">
       <span className="flex items-start justify-between gap-2">
         <span className="flex items-center gap-3">
-          <span aria-hidden className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold text-white ${AVATAR[hash(p.userId) % AVATAR.length]}`}>
+          <span aria-hidden className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold text-white bg-avatar`}>
             {p.name
               .split(/\s+/)
               .map((w) => w[0])
@@ -219,7 +216,7 @@ function PersonCard({ p, today, href }: { p: DashPersonView; today: string; href
           <b>{c.entries}</b> {c.entries === 1 ? 'entry' : 'entries'}
         </span>
       </span>
-      <span className="flex flex-wrap gap-4 border-t border-surface-alt pt-2 text-[13px]">
+      <span className="flex flex-wrap gap-4 border-t border-border pt-2 text-[13px]">
         {c.open || c.overdue || c.finished ? (
           <>
             <span>
@@ -324,7 +321,7 @@ export default async function TeamDashboardPage({ searchParams }: { searchParams
               <span className="px-2.5 py-2 text-muted/50">›</span>
             )}
           </div>
-          <a href={exportUrl} download className="inline-flex min-h-9 items-center rounded-md bg-primary px-4 text-[14px] font-medium text-on-primary hover:opacity-90" title="An Excel file with a summary, one sheet per team and, with a team or person picked, one sheet per person. Same data as the Weekly report.">
+          <a href={exportUrl} download className="inline-flex min-h-9 items-center rounded-full bg-primary px-4 text-[14px] font-semibold text-on-primary hover:opacity-90" title="An Excel file with a summary, one sheet per team and, with a team or person picked, one sheet per person. Same data as the Weekly report.">
             ↓ Download week
           </a>
           </div>
@@ -484,7 +481,7 @@ export default async function TeamDashboardPage({ searchParams }: { searchParams
                   : 'Each person’s tasks and work log for the week, the same as the Download week file.'}
             </p>
           </div>
-          <div className="flex rounded-md border border-border text-[14px]" role="group" aria-label="View">
+          <div className="flex overflow-hidden rounded-full border border-border-strong bg-canvas text-[14px]" role="group" aria-label="View">
             {VIEWS.map(([v, label]) => (
               <Link key={v} href={link({ view: v })} className={`px-3 py-1.5 ${view === v ? 'bg-primary text-on-primary' : ''}`} aria-current={view === v ? 'page' : undefined}>
                 {label}

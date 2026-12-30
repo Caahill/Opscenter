@@ -1,7 +1,7 @@
 // Rankings > Run slots (PRD 6.4, like SERP Console's): when each team runs its rankings, so the SEO and
 // Advanced SEO teams do not run at the same time. Another team's slot shows its time only.
 import type { RankingSlotOptionsView, RankingSlotView } from '@opshub/shared';
-import { Chip, EmptyState, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
+import { Card, Chip, EmptyState, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
 import Link from 'next/link';
 import { NoAccess } from '@/components/no-access';
 import { apiIfAllowed, getMe } from '@/lib/api';
@@ -30,16 +30,17 @@ export default async function RankingSlotsPage() {
   const options = me.permissions.includes('rankings.book') ? await apiIfAllowed<RankingSlotOptionsView>('/rankings/slots/options') : null;
 
   return (
-    <div className="grid gap-4">
-      <Link href="/rankings/runs" className="text-[14px] text-muted hover:text-accent">
-        ← Runs
+    <div className="grid grid-cols-1 gap-2">
+      <Link href="/rankings/runs" className="px-1 text-[14.5px] text-muted hover:text-body">
+        ‹ Runs
       </Link>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-2xl text-[14px] text-muted">
+      <Card className="flex flex-wrap items-center justify-between gap-3">
+        <p className="max-w-2xl text-[15px] text-muted">
           Book your team&apos;s time for ranking runs. Everyone gets a reminder when the slot opens. Press Start all then to run every client of the slot again with its last keywords.
         </p>
         {options && options.teams.length ? <BookSlotButton teams={options.teams} /> : null}
-      </div>
+      </Card>
+      <Card className="p-0">
       {slots.length === 0 ? (
         <EmptyState title="No run slots booked" hint="Book one so the other team knows when you are running." />
       ) : (
@@ -98,6 +99,7 @@ export default async function RankingSlotsPage() {
           </TableBody>
         </Table>
       )}
+      </Card>
     </div>
   );
 }

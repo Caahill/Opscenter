@@ -12,7 +12,7 @@ import {
   type UserView,
   type WorkLogView,
 } from '@opshub/shared';
-import { Button, Card, CardTitle, EmptyState } from '@opshub/ui';
+import { Button, Card, CardTitle, EmptyState, PageHeader } from '@opshub/ui';
 import { Icon } from '@/components/icons';
 import { StatCard } from '@/components/stat-card';
 import Link from 'next/link';
@@ -30,7 +30,7 @@ const TABS: Array<{ id: MyTab; label: string }> = [
   { id: 'done', label: 'Done' },
 ];
 type Filter = 'all' | 'overdue' | 'soon' | 'progress' | 'waiting';
-/** Dots match the card edges in task-card.tsx: red overdue, orange due soon. */
+/** Red overdue, orange due soon. */
 const FILTERS: Array<{ id: Filter; label: string; dot?: string }> = [
   { id: 'all', label: 'All' },
   { id: 'overdue', label: 'Overdue', dot: 'bg-error' },
@@ -85,25 +85,27 @@ export default async function MyTasksPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[24px] font-semibold leading-tight">My tasks</h1>
-          <p className="mt-1 text-[14px] text-muted">
+      <PageHeader
+        title="My tasks"
+        description={
+          <>
             {dateLine}
             {me.teamName ? ` · ${me.teamName}` : ''} · Your work, most urgent first. Update the status as you go.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button asChild variant="outline">
-            <Link href="/my-tasks?tab=queue">
-              <Icon name="users" size={16} />
-              Team queue
-            </Link>
-          </Button>
-          {canAssign ? <AssignTaskDialog people={people} teams={teamOptions} projects={projects} meId={me.id} meName={me.name} /> : null}
-        </div>
-      </header>
-      <section className={`mb-6 grid gap-4 sm:grid-cols-2 ${canLog && misTarget ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`} aria-label="Your day">
+          </>
+        }
+        actions={
+          <>
+            <Button asChild variant="outline">
+              <Link href="/my-tasks?tab=queue">
+                <Icon name="users" size={16} />
+                Team queue
+              </Link>
+            </Button>
+            {canAssign ? <AssignTaskDialog people={people} teams={teamOptions} projects={projects} meId={me.id} meName={me.name} /> : null}
+          </>
+        }
+      />
+      <section className={`mb-2 grid gap-2 sm:grid-cols-2 ${canLog && misTarget ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`} aria-label="Your day">
         {canLog && misTarget ? (
           <StatCard
             label={misLeft ? `of ${hrs(misTarget)} logged today, ${hrs(misLeft)} left` : `of ${hrs(misTarget)} logged today`}
@@ -120,39 +122,41 @@ export default async function MyTasksPage({ searchParams }: { searchParams: Prom
       </section>
 
       {summary.queue > 0 && tab !== 'queue' ? (
-        <Link href="/my-tasks?tab=queue" className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-link/30 bg-pale-blue px-4 py-3 hover:border-link" data-testid="queue-banner">
+        <Link href="/my-tasks?tab=queue" className="mb-2 flex items-center justify-between gap-3 rounded-section bg-leaf-soft px-[22px] py-3.5 text-leaf-ink hover:bg-leaf" data-testid="queue-banner">
           <span>
-            <span className="font-semibold text-link">
+            <span className="font-semibold">
               {summary.queue} new {summary.queue === 1 ? 'task' : 'tasks'} for {me.teamName ? `the ${teamLabel(me.teamName)}` : 'your team'}
             </span>
-            <span className="block text-[14px] text-muted">Nobody has taken {summary.queue === 1 ? 'it' : 'them'} yet. Whoever is free can take one.</span>
+            <span className="block text-[14px]">Nobody has taken {summary.queue === 1 ? 'it' : 'them'} yet. Whoever is free can take one.</span>
           </span>
-          <span className="text-[14px] text-link">View ›</span>
+          <span className="flex shrink-0 items-center gap-1 text-[14px] font-semibold">
+            View <Icon name="chevron" size={15} />
+          </span>
         </Link>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      <div className="grid items-start gap-2 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0">
-          <nav className="mb-4 flex flex-wrap gap-1 rounded-xl bg-surface-alt p-1" aria-label="My tasks tabs">
+          <nav className="mb-2 flex flex-wrap gap-1" aria-label="My tasks tabs">
             {TABS.map((t) => (
               <Link key={t.id} href={tabHref(t.id)} aria-current={tab === t.id ? 'page' : undefined}
-                className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-[14px] ${tab === t.id ? 'bg-canvas font-semibold shadow-sm' : 'text-muted hover:text-ink'}`}>
+                className={`flex min-h-10 items-center gap-2.5 rounded-full px-4 text-[15px] ${tab === t.id ? 'bg-primary font-semibold text-on-primary' : 'bg-canvas hover:bg-surface'}`}>
                 {t.label}
                 {tabCount[t.id] !== undefined ? (
-                  <span className={`rounded-full px-1.5 text-[12px] tabular-nums ${t.id === 'queue' && tabCount[t.id] ? 'bg-link text-on-primary' : 'bg-surface text-muted'}`}>{tabCount[t.id]}</span>
+                  <span className={`tabular-nums ${t.id === 'queue' && tabCount[t.id] && tab !== 'queue' ? 'rounded-full bg-primary px-1.5 text-[13px] font-semibold text-on-primary' : ''}`}>{tabCount[t.id]}</span>
                 ) : null}
               </Link>
             ))}
           </nav>
 
           {tab === 'todo' ? (
-            <div className="mb-4 flex flex-wrap gap-2" aria-label="Filter">
+            <div className="mb-2 flex flex-wrap gap-2" aria-label="Filter">
               {FILTERS.map((f) => (
                 <Link key={f.id} href={f.id === 'all' ? '/my-tasks' : `/my-tasks?filter=${f.id}`} aria-current={filter === f.id ? 'true' : undefined}
-                  className={`rounded-full border px-3 py-1 text-[14px] ${filter === f.id ? 'border-primary bg-primary text-on-primary' : 'border-border hover:border-border-strong'}`}>
-                  <span className="inline-flex items-center gap-1.5">
+                  className={`flex min-h-10 items-center rounded-full border px-3.5 text-[15px] ${filter === f.id ? 'border-primary bg-primary font-semibold text-on-primary' : 'border-border-strong bg-canvas hover:bg-surface'}`}>
+                  <span className="inline-flex items-center gap-2">
                     {f.dot ? <i aria-hidden className={`h-2 w-2 rounded-full ${f.dot}`} /> : null}
-                    {f.label} <span className="opacity-70">{counts[f.id]}</span>
+                    {f.label} <span className="font-semibold tabular-nums">{counts[f.id]}</span>
                   </span>
                 </Link>
               ))}
@@ -192,7 +196,7 @@ export default async function MyTasksPage({ searchParams }: { searchParams: Prom
             </Card>
           ) : (
             <MisPromptHost today={today}>
-            <ul className="grid gap-4 md:grid-cols-2">
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,350px),1fr))] gap-2">
               {shown.map((t) => (
                 <TaskCard key={t.id} task={t} tab={tab} today={today} meId={me.id} meName={me.name.split(' ')[0]} people={people} teams={teamOptions} />
               ))}
@@ -201,20 +205,20 @@ export default async function MyTasksPage({ searchParams }: { searchParams: Prom
           )}
         </div>
 
-        <aside className="flex flex-col gap-4">
+        <aside className="grid gap-2 md:max-xl:grid-cols-2">
           {canLog ? (
             <Card>
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <CardTitle className="text-[16px]">Today&apos;s log</CardTitle>
-                <Link href="/daily-log" className="text-[14px] font-medium text-link hover:underline">
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <CardTitle className="text-[17.5px] tracking-[-0.02em]">Today&apos;s log</CardTitle>
+                <Link href="/daily-log" className="text-[15px] underline underline-offset-4">
                   Open Daily Log
                 </Link>
               </div>
               {todayLog.length ? (
-                <ul className="mb-3 flex flex-col gap-1.5" aria-label="Logged today">
+                <ul className="mb-4 flex flex-col gap-2" aria-label="Logged today">
                   {todayLog.map((e) => (
                     <li key={e.id} className="flex items-center gap-2 text-[14px]">
-                      <i aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${e.statusType === 'DONE' ? 'bg-success' : 'bg-link'}`} />
+                      <i aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${e.statusType === 'DONE' ? 'bg-success' : 'bg-primary'}`} />
                       <span className="min-w-0 flex-1 truncate">
                         {e.clientName ?? 'No client'} - {e.title}
                       </span>
@@ -223,12 +227,12 @@ export default async function MyTasksPage({ searchParams }: { searchParams: Prom
                   ))}
                 </ul>
               ) : (
-                <p className="mb-3 text-[14px] text-muted">Nothing logged yet today.</p>
+                <p className="mb-4 text-[15.5px] text-muted">Nothing logged yet today.</p>
               )}
               {misLeft ? (
                 <Link
                   href={`/daily-log?min=${misLeft}#log-form`}
-                  className="flex items-center justify-center gap-1 rounded-lg border border-border py-2 text-[14px] font-medium hover:bg-surface-alt"
+                  className="flex items-center justify-center gap-1 min-h-11 rounded-full bg-surface-alt text-[15px] font-semibold hover:bg-track"
                 >
                   + Log the last {hrs(misLeft)}
                 </Link>
@@ -236,32 +240,32 @@ export default async function MyTasksPage({ searchParams }: { searchParams: Prom
             </Card>
           ) : null}
           <Card>
-            <CardTitle className="mb-2 text-[16px]">Today</CardTitle>
+            <CardTitle className="mb-4 text-[17.5px] tracking-[-0.02em]">Today</CardTitle>
             {todays.length === 0 ? (
               <p className="text-[14px] text-muted">No notifications today.</p>
             ) : (
               <ul className="flex flex-col gap-3">
                 {todays.map((n) => (
-                  <li key={n.id} className="text-[14px]">
+                  <li key={n.id} className="text-[15.5px]">
                     {n.link ? (
-                      <Link href={n.link} className={`hover:text-link ${n.readAt ? '' : 'font-semibold'}`}>
+                      <Link href={n.link} className={`hover:underline ${/overdue/i.test(n.title) ? 'text-error' : ''} ${n.readAt ? '' : 'font-semibold'}`}>
                         {n.title}
                       </Link>
                     ) : (
                       <span className={n.readAt ? '' : 'font-semibold'}>{n.title}</span>
                     )}
-                    <span className="block text-[12px] text-muted">{formatDateTime(n.createdAt, me.timezone)}</span>
+                    <span className="block text-[14.5px] text-muted">{formatDateTime(n.createdAt, me.timezone)}</span>
                   </li>
                 ))}
               </ul>
             )}
-            <Link href="/notifications" className="mt-3 block text-[14px] text-link hover:underline">
+            <Link href="/notifications" className="mt-4 block text-[15.5px] font-medium hover:underline">
               All notifications
             </Link>
           </Card>
-          <Card className="bg-surface">
-            <CardTitle className="mb-1 text-[15px]">Quick tip</CardTitle>
-            <p className="text-[14px] text-muted">Change a task&apos;s status as soon as you start it. Then nobody needs to ask you how it is going.</p>
+          <Card className="bg-surface-alt">
+            <CardTitle className="mb-2 text-[15.5px] font-medium">Quick tip</CardTitle>
+            <p className="text-[15.5px] leading-[1.35]">Change a task&apos;s status as soon as you start it. Then nobody needs to ask you how it is going.</p>
           </Card>
         </aside>
       </div>

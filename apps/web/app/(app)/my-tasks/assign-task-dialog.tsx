@@ -100,7 +100,7 @@ export function AssignTaskDialog({ people, teams, projects, meId, meName = 'Me' 
                 <IconLabel icon="box" htmlFor="assign-files" optional>
                   Attachments
                 </IconLabel>
-                <label className="inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-[14px] font-medium hover:bg-surface-alt">
+                <label className="inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-full border border-border-strong bg-canvas px-3.5 py-1.5 text-[14px] font-medium hover:bg-surface-alt">
                   <Icon name="box" size={15} /> Attach files
                   <input
                     id="assign-files"
@@ -198,12 +198,12 @@ export function AssignTaskDialog({ people, teams, projects, meId, meName = 'Me' 
               </div>
               <div className="grid gap-2">
                 <IconLabel icon="tag">Assigned by</IconLabel>
-                <p className="rounded-md border border-border bg-canvas px-3 py-2 text-[14px]">{meName}</p>
+                <p className="rounded-full bg-surface px-4 py-2.5 text-[14px]">{meName}</p>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="grid gap-2">
                   <IconLabel icon="calendar">Assigned on</IconLabel>
-                  <p className="rounded-md border border-border bg-canvas px-3 py-2 text-[14px]">{todayLabel()}</p>
+                  <p className="rounded-full bg-surface px-4 py-2.5 text-[14px]">{todayLabel()}</p>
                 </div>
                 <div className="grid gap-2">
                   <IconLabel icon="calendar" htmlFor="assign-due">

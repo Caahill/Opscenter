@@ -1,7 +1,7 @@
 // Rankings > Status (PRD 6.4, Admin only): in place of SERP Console's Settings page. Shows whether the
 // ranking tools are live, whether runs are moving, and which runs had keywords that could not be checked.
 import type { RankingStatusView } from '@opshub/shared';
-import { Chip, EmptyState, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
+import { Card as Panel, Chip, EmptyState, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
 import Link from 'next/link';
 import { NoAccess } from '@/components/no-access';
 import { apiIfAllowed, getMe } from '@/lib/api';
@@ -10,8 +10,8 @@ import { teamLabel } from '@/features/rankings/parts';
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="grid content-start gap-1 rounded-lg border border-border p-4">
-      <h2 className="text-[13px] font-medium text-muted">{title}</h2>
+    <section className="grid content-start gap-2 rounded-section bg-card p-[22px]">
+      <h2 className="text-[16px] font-semibold tracking-[-0.02em]">{title}</h2>
       {children}
     </section>
   );
@@ -28,8 +28,8 @@ export default async function RankingStatusPage() {
   const when = (iso: string | null) => (iso ? formatDateTime(iso, tz) : 'Never');
 
   return (
-    <div className="grid gap-5">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid grid-cols-1 gap-2">
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <Card title="Rank checks">
           <div>
             <Mode mode={st.rankProvider === 'fake' ? 'fake' : 'live'} />
@@ -49,7 +49,7 @@ export default async function RankingStatusPage() {
           </p>
         </Card>
         <Card title="Run queue">
-          <p className="text-[20px] font-semibold">
+          <p className="text-[22px] font-semibold tracking-[-0.03em]">
             {st.queued} waiting, {st.running} running
           </p>
           {st.stuck ? (
@@ -61,7 +61,7 @@ export default async function RankingStatusPage() {
           )}
         </Card>
         <Card title="Last 7 days">
-          <p className="text-[20px] font-semibold">
+          <p className="text-[22px] font-semibold tracking-[-0.03em]">
             {st.week.runsDone} {st.week.runsDone === 1 ? 'run' : 'runs'} done
           </p>
           <p className="text-[13px] text-muted">
@@ -70,9 +70,11 @@ export default async function RankingStatusPage() {
           </p>
         </Card>
       </div>
-      <section className="grid gap-2">
-        <h2 className="text-[16px] font-semibold">Runs with keywords not checked</h2>
-        <p className="text-[13px] text-muted">The last 14 days. Each keyword is tried 3 times before it counts as not checked.</p>
+      <Panel className="p-0">
+        <div className="px-[22px] pt-5 pb-4">
+        <h2 className="text-[17px] font-semibold tracking-[-0.02em]">Runs with keywords not checked</h2>
+        <p className="text-[14.5px] text-muted">The last 14 days. Each keyword is tried 3 times before it counts as not checked.</p>
+        </div>
         {st.problems.length === 0 ? (
           <EmptyState title="No problems" hint="Every keyword in the last 14 days was checked." />
         ) : (
@@ -107,7 +109,7 @@ export default async function RankingStatusPage() {
             </TableBody>
           </Table>
         )}
-      </section>
+      </Panel>
     </div>
   );
 }

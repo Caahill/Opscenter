@@ -162,7 +162,7 @@ export function PlannerBoard({ planner, canManage }: { planner: PlannerView; can
     <>
       {error ? <p className="mb-3 text-[14px] text-error">{error}</p> : null}
       {warnings.length ? (
-        <div role="status" className="mb-3 rounded-md bg-pale-orange px-3 py-2 text-[14px] text-[#8a3a12]">
+        <div role="status" className="mb-3 rounded-md bg-pale-orange px-3 py-2 text-[14px] text-warning-ink">
           Moved. {warnings.map(describe).join(' ')}
         </div>
       ) : null}
@@ -217,8 +217,8 @@ export function PlannerBoard({ planner, canManage }: { planner: PlannerView; can
                     className={`flex min-h-24 flex-col gap-1 p-1.5 ${over === key ? 'bg-pale-purple outline outline-2 outline-accent' : shade}`}
                   >
                     {cell?.holiday ? <p className="font-mono text-[11px] text-muted">{cell.holiday}</p> : null}
-                    {cell?.leave ? <p className="font-mono text-[11px] font-semibold text-[#8a3a12]">{cell.leave === 'FULL' ? 'On leave' : 'Half day'}</p> : null}
-                    {!cell?.leave && cell?.requested ? <p className="font-mono text-[11px] font-semibold text-[#b45309]">Leave requested</p> : null}
+                    {cell?.leave ? <p className="font-mono text-[11px] font-semibold text-warning-ink">{cell.leave === 'FULL' ? 'On leave' : 'Half day'}</p> : null}
+                    {!cell?.leave && cell?.requested ? <p className="font-mono text-[11px] font-semibold text-warning-ink">Leave requested</p> : null}
                     {inCell(r.userId, d).map((t) => (
                       <TaskCard key={t.id} t={t} planner={planner} canManage={canManage} duringLeave={cell?.leave === 'FULL'} onMove={move} busy={busy} />
                     ))}

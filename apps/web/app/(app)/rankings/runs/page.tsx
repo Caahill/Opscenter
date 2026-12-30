@@ -1,12 +1,11 @@
 // Rankings > Runs (PRD 6.4, as SERP Console's Ranking Runs): New run, the queue, and every run with
 // its buttons, newest first.
 import type { RankingLineView, RankingQueueRunView, RankingRunView, RankingSummaryView } from '@opshub/shared';
-import { buttonVariants, EmptyState, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
+import { buttonVariants, Card, EmptyState, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
 import Link from 'next/link';
 import { AutoRefresh } from '@/components/auto-refresh';
 import { NoAccess } from '@/components/no-access';
 import { apiIfAllowed, getMe } from '@/lib/api';
-import { ClientPicker } from '@/features/rankings/client-picker';
 import { DownloadExcel } from '@/features/rankings/download-excel';
 import { clientOptions, rankDay, ReportChip, teamLabel } from '@/features/rankings/parts';
 import { DeleteRunButton } from '@/features/rankings/run-buttons';
@@ -32,14 +31,13 @@ export default async function RankingRunsPage({ searchParams }: { searchParams: 
   const total = runs.length + open.length;
 
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-2">
       {line?.length ? <AutoRefresh seconds={10} /> : null}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <ClientPicker clients={clients} value={client} />
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[14px] text-muted">
+      <Card className="flex flex-wrap items-center justify-between gap-3 py-4">
+          <span className="text-[17px] font-semibold tracking-[-0.02em]">
             {total} {total === 1 ? 'run' : 'runs'}
           </span>
+        <div className="flex flex-wrap items-center gap-2">
           <Link href="/rankings/slots" className={buttonVariants({ variant: 'outline' })}>
             Run slots
           </Link>
@@ -49,11 +47,14 @@ export default async function RankingRunsPage({ searchParams }: { searchParams: 
             </Link>
           ) : null}
         </div>
-      </div>
+      </Card>
       <RunLine line={line ?? []} />
       {total === 0 ? (
-        <EmptyState title="No runs yet" hint="Press New run to start one. Runs from SERP Console also show here when the client's website or name matches the one in Ops Hub." />
+        <Card>
+          <EmptyState title="No runs yet" hint="Press New run to start one. Runs from SERP Console also show here when the client's website or name matches the one in Ops Hub." />
+        </Card>
       ) : (
+        <Card className="p-0">
         <Table aria-label="Runs">
           <TableHeader>
             <TableRow>
@@ -73,7 +74,7 @@ export default async function RankingRunsPage({ searchParams }: { searchParams: 
             {open.map((r) => (
               <TableRow key={r.id}>
                 <TableCell className="whitespace-nowrap">
-                  <Link href={`/rankings/new/${r.id}`} className="font-medium hover:text-accent hover:underline">
+                  <Link href={`/rankings/new/${r.id}`} className="font-medium hover:underline">
                     {rankDay(r.queuedAt)}
                   </Link>
                 </TableCell>
@@ -98,7 +99,7 @@ export default async function RankingRunsPage({ searchParams }: { searchParams: 
             {runs.map((r) => (
               <TableRow key={r.checkId}>
                 <TableCell className="whitespace-nowrap">
-                  <Link href={`/rankings/runs/${r.checkId}`} className="font-medium hover:text-accent hover:underline">
+                  <Link href={`/rankings/runs/${r.checkId}`} className="font-medium hover:underline">
                     {rankDay(r.checkedOn)}
                   </Link>
                 </TableCell>
@@ -126,6 +127,7 @@ export default async function RankingRunsPage({ searchParams }: { searchParams: 
             ))}
           </TableBody>
         </Table>
+        </Card>
       )}
     </div>
   );

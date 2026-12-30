@@ -200,6 +200,23 @@ describe('PRD 1.5 daily log: Team MIS and the Excel file', () => {
     expect((await team(crew.lead, `&userId=${outsiderId}`)).people).toEqual([]);
   });
 
+  it('Remind alerts only the people whose log is not complete that day, in the viewer team', async () => {
+    const remind = async (who: string, body: object) => post(who, '/api/v1/mis/remind', body);
+    for (const who of [AS.PM_OWN, AS.TEAM_MEMBER, AS.ACCOUNTS, AS.HR, crew.ana]) expect((await remind(who, { date: MON })).status, who).toBe(403);
+    const [ana, ben, outsider] = [await ctx.userId(crew.ana), await ctx.userId(crew.ben), await ctx.userId(crew.outsider)];
+    // Monday: Ana logged her 8 hours, Ben nothing. Thursday: neither.
+    expect((await remind(crew.lead, { date: MON })).body).toEqual({ reminded: [ben] });
+    expect((await remind(crew.lead, { date: THU })).body.reminded.sort()).toEqual([ana, ben].sort());
+    expect((await remind(crew.lead, { date: THU, userId: outsider })).status).toBe(404);
+    expect((await remind(crew.lead, { date: '2099-01-01' })).status).toBe(400);
+    // Pressing it again replaces the alert, so nobody gets two for one day.
+    await remind(crew.lead, { date: MON, userId: ben });
+    const alerts = await ctx.prisma.notification.findMany({ where: { userId: ben, kind: 'LOG_REMINDER' }, orderBy: { createdAt: 'asc' } });
+    expect(alerts.map((a) => a.link).sort()).toEqual([`/daily-log?day=${MON}`, `/daily-log?day=${THU}`]);
+    expect(alerts.some((a) => a.title === 'Please fill your Daily Log for Monday 30 November')).toBe(true);
+    expect(await ctx.prisma.notification.count({ where: { userId: outsider, kind: 'LOG_REMINDER' } })).toBe(0);
+  });
+
   it('downloads the MIS in the SySpree template layout', async () => {
     const res = await ctx.http().get(`/api/v1/me/mis/export?from=${MON}&to=${SAT}`).set('Cookie', await as(crew.ana)).buffer(true).parse((r, cb) => {
       const chunks: Buffer[] = [];

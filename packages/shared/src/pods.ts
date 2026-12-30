@@ -195,6 +195,8 @@ export interface PodNowView {
   state: PodNowState;
   until: string | null;
   nextFreeAt: string | null;
+  /** The viewer asked to be told when it is free. */
+  watching: boolean;
 }
 
 export interface PodFreeView {

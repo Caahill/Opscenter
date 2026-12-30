@@ -10,6 +10,7 @@
 import type { MeView, MyNudgesView, NudgeTaskView } from '@opshub/shared';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { getJson } from '@/lib/client';
 import { hrs } from '@/features/daily-log/hrs';
 
@@ -196,6 +197,21 @@ function desktop(c: Card) {
 
 export function Reminders({ me }: { me: MeView }) {
   const [cards, setCards] = useState<Card[]>([]);
+  // While something is dragged (a board or plan card) the reminders let it drop on what is behind them.
+  const [dragging, setDragging] = useState(false);
+  useEffect(() => {
+    // At once: a quick drag is already over the reminders by the next frame.
+    const start = () => flushSync(() => setDragging(true));
+    const end = () => setDragging(false);
+    window.addEventListener('dragstart', start);
+    window.addEventListener('dragend', end);
+    window.addEventListener('drop', end);
+    return () => {
+      window.removeEventListener('dragstart', start);
+      window.removeEventListener('dragend', end);
+      window.removeEventListener('drop', end);
+    };
+  }, []);
   const firstName = me.name.split(/\s+/)[0] ?? me.name;
   const canDash = me.permissions.includes('mis.read');
 
@@ -230,7 +246,7 @@ export function Reminders({ me }: { me: MeView }) {
   if (!cards.length) return null;
   const close = (c: Card) => setCards((old) => old.filter((x) => x !== c));
   return (
-    <div className="fixed right-4 bottom-4 z-30 flex w-[min(400px,calc(100vw-32px))] flex-col gap-2" aria-live="polite">
+    <div className={`fixed right-4 bottom-4 z-30 flex w-[min(400px,calc(100vw-32px))] flex-col gap-2 ${dragging ? 'pointer-events-none opacity-30' : ''}`} aria-live="polite">
       {cards.map((c) => (
         <div key={c.id} role={c.big ? 'dialog' : 'status'} aria-label={c.title} className="rounded-xl border border-border bg-canvas p-4 shadow-lg" data-testid={c.big ? 'reminder-card' : 'reminder-toast'}>
           <div className="flex items-start justify-between gap-3">

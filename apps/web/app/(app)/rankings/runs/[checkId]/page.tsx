@@ -1,6 +1,6 @@
 // One finished run (PRD 6.4, as SERP Console's run page): its buttons, totals and keywords.
 import type { RankingRunDetailView } from '@opshub/shared';
-import { buttonVariants } from '@opshub/ui';
+import { buttonVariants, Card } from '@opshub/ui';
 import Link from 'next/link';
 import { AutoRefresh } from '@/components/auto-refresh';
 import { NoAccess } from '@/components/no-access';
@@ -22,22 +22,22 @@ export default async function RankingRunPage({ params }: { params: Promise<{ che
   const ranked = d.keywordRows.flatMap((k) => (k.position === null ? [] : [k.position]));
   const average = ranked.length ? Math.round((ranked.reduce((a, b) => a + b, 0) / ranked.length) * 10) / 10 : '-';
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-2">
       {d.busy ? <AutoRefresh seconds={10} /> : null}
-      <div>
-        <p className="text-[14px]">
-          <Link href="/rankings/runs" className="text-muted hover:text-accent">
-            ← Runs
+      <Card>
+        <p className="text-[14.5px]">
+          <Link href="/rankings/runs" className="text-muted hover:text-body">
+            ‹ Runs
           </Link>
         </p>
         <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-[20px] font-semibold">
+            <h2 className="text-[26px] font-medium tracking-[-0.04em]">
               {r.clientName} · {rankDay(r.checkedOn)}
             </h2>
             <p className="mt-1 flex flex-wrap items-center gap-2 text-[14px] text-muted">
               {teamLabel(r.department)} · <ReportChip sentAt={r.reportSentAt} /> ·{' '}
-              <Link href={`/rankings/${r.clientId}?team=${r.department}`} className="text-accent hover:underline">
+              <Link href={`/rankings/${r.clientId}?team=${r.department}`} className="underline underline-offset-4">
                 Client rankings
               </Link>
               {d.source === 'SERP_CONSOLE' ? <span>· from SERP Console</span> : null}
@@ -58,16 +58,16 @@ export default async function RankingRunPage({ params }: { params: Promise<{ che
             {canRun && !d.busy ? <DeleteRunButton path={`runs/${r.checkId}`} name={`${r.clientName}, ${rankDay(r.checkedOn)}`} sent={!!r.reportSentAt} /> : null}
           </div>
         </div>
-      </div>
+      </Card>
       {d.busy && d.queueRunId ? (
-        <p className="rounded-md bg-surface-alt px-3 py-2 text-[14px]">
+        <p className="rounded-xl bg-surface-alt px-4 py-3 text-[14px]">
           The failed keywords are being checked again.{' '}
-          <Link href={`/rankings/new/${d.queueRunId}`} className="text-accent hover:underline">
+          <Link href={`/rankings/new/${d.queueRunId}`} className="underline underline-offset-4">
             See progress
           </Link>
         </p>
       ) : null}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
         <Stat label="Keywords" value={r.keywords} />
         <Stat label="Top 3" value={ranked.filter((p) => p <= 3).length} />
         <Stat label="Top 10" value={r.top10} />

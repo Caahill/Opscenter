@@ -61,7 +61,7 @@ export function ImpactTasks({
       {tasks.length === 0 ? (
         <p className="mt-3 text-muted">Nothing to reassign.</p>
       ) : (
-        <ul className="mt-2 divide-y divide-surface-alt">
+        <ul className="mt-2 divide-y divide-border">
           {tasks.map((t) => (
             <Row key={t.id} t={t} candidates={candidates} suggested={suggestions[t.id]} canReassign={canReassign} />
           ))}

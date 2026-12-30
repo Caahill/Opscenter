@@ -43,7 +43,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       }
     >
       {error ? (
-        <p role="alert" className="mb-4 rounded-lg border border-error/40 bg-[#fdecec] px-4 py-3 text-[14.5px] text-[#9b1c20]">
+        <p role="alert" className="mb-4 rounded-lg border border-error/40 bg-error-soft px-4 py-3 text-[14.5px] text-error-ink">
           {ERRORS[error] ?? 'Sign-in failed. Please try again.'}
         </p>
       ) : null}

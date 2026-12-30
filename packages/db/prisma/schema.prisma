@@ -384,6 +384,7 @@ model User {
   workLogs         WorkLog[]
   planItems        PlanItem[]
   notifications    Notification[]
+  podWatches       PodWatch[]
   contentWriting   ContentItem[]  @relation("ContentWriter")
   contentAsked     ContentItem[]  @relation("ContentAskedBy")
   socialDesigning  SocialPost[]   @relation("SocialDesigner")
@@ -1953,6 +1954,20 @@ model PodSpace {
   sortOrder Int          @default(0)
   createdAt DateTime     @default(now())
   bookings  PodBooking[]
+  watches   PodWatch[]
+}
+
+/// "Tell me when it is free" (PRD 9): one row per person and busy space, removed once they are told,
+/// when they stop it, or when that office day is over.
+model PodWatch {
+  id        String   @id @default(cuid())
+  spaceId   String
+  space     PodSpace @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([spaceId, userId])
 }
 
 /// One booking of one space. Two live bookings on one space never overlap: the migration adds the

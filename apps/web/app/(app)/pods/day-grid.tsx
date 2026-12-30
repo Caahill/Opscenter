@@ -1,22 +1,25 @@
 'use client';
-// The day view: one column per space, 09:30 to 18:30 India time in quarter hours. Free time is green and
-// opens the booking form; a booking you made (or any, for Admin) opens change and cancel.
-import { formatPodTime, freeGaps, istAt, istTimeOf, POD_CLOSE, POD_KIND_LABELS, POD_KINDS, POD_OPEN, POD_STEP_MIN, type PodBookingView, type PodDayView, type PodKind } from '@opshub/shared';
+// The day timeline: one row per space, 9 am to 7 pm India time. Clicking an empty quarter hour opens the
+// booking form; a booking you made (or any, for Admin) opens change and cancel, others show the details.
+import { formatPodTime, freeGaps, istAt, istDayOf, istTimeOf, podNow, POD_CLOSE, POD_KIND_LABELS, POD_KINDS, POD_OPEN, POD_STEP_MIN, type PodBookingView, type PodDayView, type PodKind } from '@opshub/shared';
 import { Button, ConfirmButton, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, NativeSelect } from '@opshub/ui';
 import { useEffect, useState } from 'react';
 import { ErrorLine, Labelled } from '@/features/recruit/actions';
 import { send, useAction } from '@/lib/client';
 
-const ROW_PX = 24;
 const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 const toHhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const OPEN = toMin(POD_OPEN);
 const CLOSE = toMin(POD_CLOSE);
-const ROWS = (CLOSE - OPEN) / POD_STEP_MIN;
 /** Every quarter hour from a to b, inclusive. */
 const quarters = (a: number, b: number) => Array.from({ length: Math.floor((b - a) / POD_STEP_MIN) + 1 }, (_, i) => toHhmm(a + i * POD_STEP_MIN));
 const label = (hhmm: string) => formatPodTime(istAt('2027-01-04', hhmm));
-const rowOf = (iso: string) => (toMin(istTimeOf(new Date(iso))) - OPEN) / POD_STEP_MIN;
+/** The timeline runs from 9 am to 7 pm, a little wider than the bookable hours. */
+const FROM = 9 * 60;
+const TO = 19 * 60;
+const HOURS = Array.from({ length: (TO - FROM) / 60 }, (_, i) => FROM / 60 + i);
+const pct = (min: number) => `${((min - FROM) / (TO - FROM)) * 100}%`;
+const minOf = (iso: string) => toMin(istTimeOf(new Date(iso)));
 
 type Form = { mode: 'new'; spaceId: string; from: number; to: number } | { mode: 'edit'; booking: PodBookingView };
 
@@ -31,90 +34,104 @@ export function DayGrid({ day }: { day: PodDayView }) {
     return () => clearInterval(t);
   }, []);
 
-  if (day.spaces.length === 0) return <p className="text-sm text-muted">No spaces yet. An Admin can add them.</p>;
+  if (day.spaces.length === 0) return <p className="px-[22px] text-[15px] text-muted">No spaces yet. An Admin can add them.</p>;
   const opens = new Date(day.opens);
   const closes = new Date(day.closes);
+  const nowMin = now !== null && istDayOf(new Date(now)) === day.date ? toMin(istTimeOf(new Date(now))) : null;
+  const showNow = nowMin !== null && nowMin >= FROM && nowMin <= TO;
 
   return (
-    <div className="overflow-x-auto">
-      <div
-        className="grid min-w-[480px] gap-x-2"
-        style={{ gridTemplateColumns: `72px repeat(${day.spaces.length}, minmax(140px, 1fr))`, gridTemplateRows: `auto repeat(${ROWS}, ${ROW_PX}px)` }}
-        data-testid="pod-grid"
-      >
-        <div />
-        {day.spaces.map((s, c) => (
-          <div key={s.id} className="pb-2 text-sm font-semibold" style={{ gridColumn: c + 2, gridRow: 1 }}>
-            {s.name}
-            {s.active ? null : <span className="ml-1 text-xs font-normal text-muted">(switched off)</span>}
-          </div>
-        ))}
-        {Array.from({ length: ROWS }, (_, r) =>
-          r % 2 === 0 ? (
-            <div key={`t${r}`} className="-mt-1.5 whitespace-nowrap pr-2 text-right text-[11px] tabular-nums text-muted" style={{ gridColumn: 1, gridRow: r + 2 }}>
-              {label(toHhmm(OPEN + r * POD_STEP_MIN))}
-            </div>
-          ) : null,
-        )}
-        {day.spaces.map((s, c) => {
-          const bookings = day.bookings.filter((b) => b.spaceId === s.id);
-          const gaps = day.open && s.active ? freeGaps(bookings.map((b) => ({ startsAt: new Date(b.startsAt), endsAt: new Date(b.endsAt) })), opens, closes) : [];
-          const col = c + 2;
-          return [
-            // The column background: grey when nothing can be booked.
-            <div key={`bg${s.id}`} className={`rounded-md border border-border ${day.open && s.active ? 'bg-canvas' : 'bg-surface-alt'}`} style={{ gridColumn: col, gridRow: `2 / ${ROWS + 2}` }} />,
-            ...gaps.flatMap((g) => {
-              const first = rowOf(g.startsAt.toISOString());
-              const last = rowOf(g.endsAt.toISOString());
-              return Array.from({ length: last - first }, (_, k) => {
-                const r = first + k;
-                const from = OPEN + r * POD_STEP_MIN;
-                const past = now !== null && istAt(day.date, toHhmm(from + POD_STEP_MIN)).getTime() <= now;
-                return (
-                  <button
-                    key={`f${s.id}${r}`}
-                    type="button"
-                    disabled={past}
-                    onClick={() => setForm({ mode: 'new', spaceId: s.id, from, to: OPEN + last * POD_STEP_MIN })}
-                    className={`relative z-10 mx-0.5 border-t text-left text-[11px] ${past ? 'cursor-default border-transparent' : 'border-[#dcfce7] bg-[#f0fdf4] text-[#15803d] hover:bg-[#dcfce7]'} ${k === 0 ? 'rounded-t-md' : ''} ${k === last - first - 1 ? 'rounded-b-md' : ''}`}
-                    style={{ gridColumn: col, gridRow: r + 2 }}
-                    aria-label={`${s.name}: book from ${label(toHhmm(from))}`}
-                    data-testid="pod-free"
-                  >
-                    {k === 0 && !past ? <span className="px-1.5 font-medium">Free until {formatPodTime(g.endsAt)}</span> : null}
-                  </button>
-                );
-              });
-            }),
-            ...bookings.map((b) => {
-              const a = Math.max(0, rowOf(b.startsAt));
-              const z = Math.min(ROWS, rowOf(b.endsAt));
-              const body = (
-                <>
-                  <span className="block font-semibold">
-                    {POD_KIND_LABELS[b.kind]} · {formatPodTime(b.startsAt)} to {formatPodTime(b.endsAt)}
-                  </span>
-                  {z - a > 1 ? <span className="block truncate text-muted">Booked by {b.bookedByName ?? 'someone'}</span> : null}
-                  {b.candidateName && z - a > 2 ? <span className="block truncate text-muted">Candidate: {b.candidateName}</span> : null}
-                </>
-              );
-              const cls = `relative z-20 mx-0.5 overflow-hidden rounded-md border px-1.5 py-0.5 text-left text-[11px] leading-tight ${b.kind === 'INTERVIEW' ? 'border-[#fdba74] bg-pale-orange' : 'border-border-strong bg-surface-alt'}`;
-              const style = { gridColumn: col, gridRow: `${a + 2} / ${z + 2}` };
-              return b.canChange ? (
-                <button key={b.id} type="button" className={`${cls} hover:border-ink`} style={style} onClick={() => setForm({ mode: 'edit', booking: b })} data-testid="pod-booking">
-                  {body}
-                </button>
-              ) : (
-                <div key={b.id} className={cls} style={style} data-testid="pod-booking" title={`${POD_KIND_LABELS[b.kind]}, booked by ${b.bookedByName ?? 'someone'}`}>
-                  {body}
+    <div className="overflow-x-auto px-[22px] pb-2">
+      <div className="min-w-[860px]" data-testid="pod-grid">
+        <div aria-hidden className="ml-[144px] grid grid-cols-10 pb-2.5 text-[15px] text-muted">
+          {HOURS.map((h) => (
+            <span key={h}>{h === 9 ? '9 am' : h === 12 ? '12 pm' : h > 12 ? h - 12 : h}</span>
+          ))}
+        </div>
+        <ul className="grid gap-2.5">
+          {day.spaces.map((s) => {
+            const bookings = day.bookings.filter((b) => b.spaceId === s.id);
+            const gaps = day.open && s.active ? freeGaps(bookings.map((b) => ({ startsAt: new Date(b.startsAt), endsAt: new Date(b.endsAt) })), opens, closes) : [];
+            const state = nowMin === null || !day.open || nowMin < OPEN || nowMin >= CLOSE ? null : podNow(bookings.map((b) => ({ startsAt: new Date(b.startsAt), endsAt: new Date(b.endsAt) })), new Date(now!), opens, closes, true);
+            return (
+              <li key={s.id} className="grid grid-cols-[134px_minmax(0,1fr)] items-center gap-2.5">
+                <div className="min-w-0 leading-[1.35]">
+                  <p className="truncate text-[15.5px] font-medium">{s.name}</p>
+                  <p className="truncate text-[14.5px] text-muted">
+                    {!s.active ? 'Switched off' : state?.until ? `${state.state === 'FREE' ? 'Free' : 'Busy'} until ${formatPodTime(state.until)}` : bookings.length ? `${bookings.length} ${bookings.length === 1 ? 'booking' : 'bookings'}` : day.open ? 'Free all day' : 'Closed'}
+                  </p>
                 </div>
-              );
-            }),
-          ];
-        })}
+                <div className="relative h-[54px] rounded-md bg-surface">
+                  {gaps.flatMap((g) => {
+                    const end = toMin(istTimeOf(g.endsAt));
+                    return quarters(toMin(istTimeOf(g.startsAt)), end - POD_STEP_MIN).map((q) => {
+                      const from = toMin(q);
+                      const past = now !== null && istAt(day.date, toHhmm(from + POD_STEP_MIN)).getTime() <= now;
+                      if (past) return null;
+                      return (
+                        <button
+                          key={q}
+                          type="button"
+                          onClick={() => setForm({ mode: 'new', spaceId: s.id, from, to: end })}
+                          className="absolute inset-y-1 rounded-sm hover:bg-leaf focus-visible:bg-leaf"
+                          style={{ left: pct(from), width: `${(POD_STEP_MIN / (TO - FROM)) * 100}%` }}
+                          aria-label={`${s.name}: book from ${label(q)}`}
+                          title={`Book from ${label(q)}. Free until ${formatPodTime(g.endsAt)}`}
+                          data-testid="pod-free"
+                        />
+                      );
+                    });
+                  })}
+                  {bookings.map((b) => {
+                    const a = Math.max(FROM, minOf(b.startsAt));
+                    const z = Math.min(TO, minOf(b.endsAt));
+                    return (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => setForm({ mode: 'edit', booking: b })}
+                        title={`${formatPodTime(b.startsAt)} to ${formatPodTime(b.endsAt)}, ${b.bookedByName ?? 'someone'}`}
+                        className="absolute inset-y-1.5 z-10 flex items-center overflow-hidden rounded-[10px] bg-primary px-2.5 text-left text-[14.5px] font-semibold text-on-primary ring-1 ring-surface hover:bg-deep-panel"
+                        style={{ left: pct(a), width: `${((z - a) / (TO - FROM)) * 100}%` }}
+                        data-testid="pod-booking"
+                      >
+                        <span aria-hidden className="truncate">
+                          {/* Half an hour or less is too narrow for the word; hovering shows the times. */}
+                          {z - a > 45 ? POD_KIND_LABELS[b.kind] : null}
+                        </span>
+                        <span className="sr-only">
+                          {POD_KIND_LABELS[b.kind]} · {formatPodTime(b.startsAt)} to {formatPodTime(b.endsAt)}. Booked by {b.bookedByName ?? 'someone'}
+                        </span>
+                      </button>
+                    );
+                  })}
+                  {showNow ? <span aria-hidden className="absolute -inset-y-[5px] z-[5] w-[3px] rounded-full bg-success" style={{ left: pct(nowMin) }} /> : null}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       </div>
-      {form ? <BookingForm day={day} form={form} onClose={() => setForm(null)} /> : null}
+      {form?.mode === 'edit' && !form.booking.canChange ? <BookingDetails b={form.booking} onClose={() => setForm(null)} /> : form ? <BookingForm day={day} form={form} onClose={() => setForm(null)} /> : null}
     </div>
+  );
+}
+
+/** Someone else's booking: what everyone may know, nothing to change. */
+function BookingDetails({ b, onClose }: { b: PodBookingView; onClose: () => void }) {
+  return (
+    <Dialog open onOpenChange={(o) => (o ? null : onClose())}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            {b.spaceName}: {POD_KIND_LABELS[b.kind]}
+          </DialogTitle>
+          <DialogDescription>
+            {formatPodTime(b.startsAt)} to {formatPodTime(b.endsAt)}. Booked by {b.bookedByName ?? 'someone'}.{b.candidateName ? ` Candidate: ${b.candidateName}.` : ''}
+          </DialogDescription>
+        </DialogHeader>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -147,7 +164,7 @@ function BookingForm({ day, form, onClose }: { day: PodDayView; form: Form; onCl
             {editing
               ? fixed
                 ? 'Booked for an interview. To change the time, move the interview in HR Recruitment and the pod moves with it.'
-                : `Booked by ${editing.bookedByName ?? 'someone'}.`
+                : `Booked by ${editing.bookedByName ?? 'someone'}.${editing.candidateName ? ` Candidate: ${editing.candidateName}.` : ''}`
               : 'Everyone can see the space, the time, Interview or Meeting, and your name.'}
           </DialogDescription>
         </DialogHeader>

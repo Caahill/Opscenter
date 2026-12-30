@@ -86,7 +86,7 @@ export function SearchSelect({
         aria-autocomplete="list"
         aria-activedescendant={open && matches[active] ? `${listId}-${active}` : undefined}
         autoComplete="off"
-        className={cn(inputClass, 'pr-8', !open && chosen ? 'placeholder:text-body' : '')}
+        className={cn(inputClass, 'pr-10 font-medium', !open && chosen ? 'placeholder:text-body' : '')}
         placeholder={open ? 'Type to search' : (chosenText ?? placeholder)}
         value={open ? query : (chosenText ?? '')}
         onFocus={show}
@@ -125,7 +125,7 @@ export function SearchSelect({
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
-        className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-muted"
+        className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-body"
       >
         <path d="m6 9 6 6 6-6" />
       </svg>
@@ -134,7 +134,7 @@ export function SearchSelect({
           ref={list}
           id={listId}
           role="listbox"
-          className="absolute z-50 mt-1 max-h-72 w-max max-w-[min(36rem,90vw)] min-w-full overflow-x-hidden overflow-y-auto rounded-md border border-border bg-canvas p-1 text-sm shadow-lg"
+          className="absolute z-50 mt-1 max-h-72 w-max max-w-[min(36rem,90vw)] min-w-full overflow-x-hidden overflow-y-auto rounded-xl border border-border bg-canvas p-1.5 text-[15px] shadow-panel"
         >
           {matches.length === 0 ? (
             <li className="px-3 py-2 text-muted">{emptyText}</li>
@@ -147,7 +147,7 @@ export function SearchSelect({
                 role="option"
                 aria-selected={o.value === value}
                 className={cn(
-                  'cursor-pointer rounded-sm px-3 py-2 break-words',
+                  'cursor-pointer rounded-lg px-3 py-2 break-words',
                   i === active ? 'bg-surface-alt' : '',
                   o.value === value ? 'font-medium' : '',
                 )}

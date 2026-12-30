@@ -14,7 +14,7 @@ export default async function DesignPage({ searchParams }: { searchParams: Promi
   const me = await getMe();
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: me.timezone || 'Asia/Kolkata' }).format(new Date());
   return (
-    <div className="grid gap-4">
+    <div>
       <PageHeader
         title="Design Tracker"
         description="New content and changes land here with an alert. Send the design to your reviewer when it is ready; they send it to the client and back to you if the client wants changes."

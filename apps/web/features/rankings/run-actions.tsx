@@ -68,7 +68,7 @@ export function NewRunForm({ teams, withRuns, startTeam, startClient }: { teams:
   return (
     <Card className="grid gap-4">
       <div>
-        <h2 className="text-[16px] font-semibold">New ranking run</h2>
+        <h2 className="text-[17px] font-semibold tracking-[-0.02em]">New ranking run</h2>
         <p className="mt-1 text-[13px] text-muted">
           Upload the client&apos;s keyword Excel. It needs the columns Keywords, Full URL, URL, Location, Domain and Language in the first row, like the SERP Console template.
         </p>
@@ -117,7 +117,7 @@ export function NewRunForm({ teams, withRuns, startTeam, startClient }: { teams:
           </label>
         ) : null}
       </div>
-      <label className="grid cursor-pointer place-items-center gap-1 rounded-md border border-dashed border-border px-4 py-6 text-center hover:bg-surface-alt">
+      <label className="grid cursor-pointer place-items-center gap-1 rounded-xl border border-dashed border-border-strong px-4 py-6 text-center hover:bg-surface-alt">
         <span className="text-[14px] font-medium">{file ? file.name : 'Choose the keyword Excel'}</span>
         <span className="text-[12px] text-muted">{file ? `${Math.max(1, Math.round(file.size / 1024))} KB` : '.xlsx only'}</span>
         <input
@@ -131,7 +131,7 @@ export function NewRunForm({ teams, withRuns, startTeam, startClient }: { teams:
       </label>
       {error ? <p className="text-[13px] text-error" role="alert">{error.replace(/^file: /, '')}</p> : null}
       {found ? (
-        <div className="rounded-md bg-surface-alt px-3 py-2 text-[13px]" role="status">
+        <div className="rounded-xl bg-surface-alt px-4 py-3 text-[14px]" role="status">
           <p>
             <strong>{found.rows}</strong> {found.rows === 1 ? 'keyword' : 'keywords'} ready. Columns found: {found.columns.join(', ')}.
           </p>

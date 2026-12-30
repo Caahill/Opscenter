@@ -26,8 +26,16 @@ test('PRD 1.1: a PM moves a project between stages and the move is logged', asyn
   // The board drag does the same.
   await page.goto('/boards/WEB_DEV');
   const card = page.getByTestId('board-card').filter({ hasText: client.companyName });
-  await card.dragTo(page.getByTestId('board-column').filter({ hasText: 'Client design approval' }));
-  await expect(page.getByTestId('board-column').filter({ hasText: 'Client design approval' }).getByText(client.companyName)).toBeVisible();
+  const column = page.getByTestId('board-column').filter({ hasText: 'Client design approval' });
+  // With a real mouse, not dragTo: the "Good morning" card may lie over the column, and dropping there
+  // has to work anyway (dragTo refuses to start when anything covers the target).
+  await column.scrollIntoViewIfNeeded();
+  await card.hover();
+  await page.mouse.down();
+  const box = (await column.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
+  await page.mouse.up();
+  await expect(column.getByText(client.companyName)).toBeVisible();
   await api.post(`/api/v1/projects/${project.id}/stop`, { data: { reason: 'SCOPE_CANCELLED', note: 'e2e cleanup' } });
 });
 

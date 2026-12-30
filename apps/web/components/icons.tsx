@@ -146,6 +146,8 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M6 18l1.6-1.6M16.4 7.6 18 6" />
     </>
   ),
+  // Notification settings: two sliders.
+  sliders: <path d="M4 8h9M17 8h3M15 5.5v5M4 16h3M11 16h9M9 13.5v5" />,
   help: (
     <>
       <circle cx="12" cy="12" r="8.5" />
@@ -161,7 +163,14 @@ const PATHS: Record<string, ReactNode> = {
   download: <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />,
   upload: <path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19.5h14" />,
   file: <path d="M6.5 3.5h7l4 4v12a1 1 0 0 1-1 1h-10a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1ZM13.5 3.5v4h4M9 13h6M9 16.5h4" />,
-  logout: <path d="M14 5h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h9" />,
+  logout: <path d="M9.5 8V5.5a1 1 0 0 1 1-1H18a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-7.5a1 1 0 0 1-1-1V16M8 15l-3-3 3-3M5 12h9.5" />,
+  open: <path d="M7 17 17 7M8.5 7H17v8.5" />,
+  up: <path d="M12 20V4.5M5 11l7-7 7 7" />,
+  down: <path d="M12 4v15.5M5 13l7 7 7-7" />,
+  send: <path d="m20.5 3.5-17 6.8 7 3.2 3.2 7 6.8-17ZM10.5 13.5l4-4" />,
+  flag: <path d="M6 20.5v-16h12l-2.5 4 2.5 4H6" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  tick: <path d="m5 12.5 4.5 4.5L19 7.5" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   lock: <path d="M6.5 10.5h11a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1ZM8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3M12 14.5v2.5" />,
   calendar: (
@@ -216,7 +225,7 @@ const PATHS: Record<string, ReactNode> = {
 
 export type IconName = keyof typeof PATHS;
 
-export function Icon({ name, size = 18, className }: { name: IconName; size?: number; className?: string }) {
+export function Icon({ name, size = 19, className }: { name: IconName; size?: number; className?: string }) {
   return (
     <svg
       aria-hidden
@@ -225,7 +234,7 @@ export function Icon({ name, size = 18, className }: { name: IconName; size?: nu
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.7"
+      strokeWidth="1.8"
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}

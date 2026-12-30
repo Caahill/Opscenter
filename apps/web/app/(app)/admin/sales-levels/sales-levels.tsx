@@ -8,7 +8,7 @@ export function SalesLevels({ people }: { people: SalesPersonView[] }) {
   return (
     <div className="grid gap-3">
       <Card className="p-0">
-        <ul className="divide-y divide-surface-alt">
+        <ul className="divide-y divide-border">
           {people.map((p) => (
             <PersonRow key={p.id} person={p} leads={leads} />
           ))}

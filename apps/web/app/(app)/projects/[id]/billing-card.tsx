@@ -63,7 +63,7 @@ export function BillingCard({ projectId, requests, tasks, canRaise, preselect }:
       {flagged.some((t) => !t.billableConfirmed) ? <p className="mt-2 text-[13px] text-muted">{flagged.filter((t) => !t.billableConfirmed).length} task(s) flagged as extra work and waiting for you.</p> : null}
 
       {open ? (
-        <form onSubmit={submit} className="mt-4 grid gap-2 border-t border-surface-alt pt-4" aria-label="Raise billing request">
+        <form onSubmit={submit} className="mt-4 grid gap-2 border-t border-border pt-4" aria-label="Raise billing request">
           <NativeSelect aria-label="Reason" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })}>
             <option value="ADDITIONAL_TASK">{BILLING_REASON_LABELS.ADDITIONAL_TASK}</option>
             <option value="NEW_PACKAGE">{BILLING_REASON_LABELS.NEW_PACKAGE}</option>

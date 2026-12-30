@@ -40,7 +40,7 @@ export function TaskQuickUpdate({ task }: { task: TaskDetailView }) {
         </label>
         <div>
           <p className="text-[13px] text-muted">Progress</p>
-          <div className="flex overflow-hidden rounded-md border border-border" role="group" aria-label="Progress">
+          <div className="flex overflow-hidden rounded-full border border-border-strong bg-canvas" role="group" aria-label="Progress">
             {STEPS.map((p) => (
               <Button
                 key={p}
