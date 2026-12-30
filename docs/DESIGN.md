@@ -5,7 +5,7 @@ From Vedika's redesign, 30 Dec 2026. It replaces the earlier ClickUp-style guide
 
 ## The idea
 
-Calm grey page, large soft cards close together, near-black for what matters, one bright green for "good" and
+Calm grey page, large soft cards close together, near-black for what matters, one soft green for "good" and
 "go". Numbers that matter are large. No rows of thin upright lines (taken out on 30 Dec 2026).
 
 ## Colour
@@ -22,15 +22,15 @@ Calm grey page, large soft cards close together, near-black for what matters, on
 | `subtle` | `#666b77` | The grey half of a page title, never small text |
 | `border-strong` | `#8a8f9b` | Outline of buttons, pills and inputs |
 | `border` | `#dcdee4` | Lines between rows |
-| `leaf` | `#74f08c` | Bright green: main action on a dark card, done, free. Text on it is `leaf-ink` |
-| `leaf-soft` | `#a3f6b1` | A quiet good state |
+| `leaf` | `#b7e4c3` | Soft mint green, never neon (30 Dec 2026): main action on a dark card, done, free. Text on it is `leaf-ink` |
+| `leaf-soft` | `#d5efdc` | A quiet good state |
 | `success` | `#1e9e48` | Green bars and rings on a light card |
 | `warning-soft`, `warning-ink` | `#f3e0ae`, `#4a3300` | Partly done, needs a look |
 | `error-soft`, `error-ink` | `#ffd3d6`, `#7d0f1e` | Missing |
 | `error-solid` | `#cf3140` | Count badges |
 
 Surfaces with their own class: `bg-night` (dark card with a green corner, at most one or two on a page),
-`bg-leafy` (bright green card, one per page, for the thing to do or the free room), `bg-nav-active`.
+`bg-leafy` (soft green card, one per page, for the thing to do or the free room), `bg-nav-active`.
 
 Colour never carries meaning alone. A chip has a sign as well (`Chip` adds it): warning triangle for late or busy,
 clock for waiting, tick for good.

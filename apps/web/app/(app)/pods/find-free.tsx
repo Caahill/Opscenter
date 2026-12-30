@@ -118,7 +118,7 @@ export function FindFreePod({ date: initial }: { date: string }) {
               </Labelled>
               <ul className="flex flex-col gap-2" data-testid="free-pods">
                 {found.spaces.map((s) => (
-                  <li key={s.id} className="flex items-center justify-between gap-2 rounded-md bg-leaf-soft px-3 py-2 text-sm text-success-ink">
+                  <li key={s.id} className="flex items-center justify-between gap-2 rounded-md bg-leaf-soft px-3 py-2 text-sm text-leaf-ink">
                     <span className="font-medium">{s.name}</span>
                     <Button size="sm" disabled={busy} onClick={() => void book(s.id, s.name)}>
                       Book

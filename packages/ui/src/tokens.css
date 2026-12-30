@@ -23,8 +23,8 @@
   --color-ring: #14171f;
   --color-link: #14171f;
 
-  --color-leaf: #74f08c;
-  --color-leaf-soft: #a3f6b1;
+  --color-leaf: #b7e4c3;
+  --color-leaf-soft: #d5efdc;
   --color-leaf-ink: #0b2a14;
   --color-success: #1e9e48;
   --color-success-ink: #1b7a3a;
@@ -75,12 +75,12 @@
   --text-caption--line-height: 1.5;
 }
 
-/* The dark card with a green glow in its corner, and the bright green card. */
+/* The dark card with a green glow in its corner, and the soft green card. */
 @utility bg-night {
-  background: radial-gradient(90% 90% at 100% 100%, rgb(116 240 140 / 0.34) 0%, rgb(116 240 140 / 0) 62%), linear-gradient(170deg, #323947 0%, #14171f 58%);
+  background: radial-gradient(90% 90% at 100% 100%, rgb(183 228 195 / 0.24) 0%, rgb(183 228 195 / 0) 62%), linear-gradient(170deg, #323947 0%, #14171f 58%);
 }
 @utility bg-leafy {
-  background: linear-gradient(165deg, #a3f6b1 0%, #7fee94 50%, #63e67d 100%);
+  background: linear-gradient(165deg, #def3e4 0%, #cdecd6 50%, #bce4c8 100%);
 }
 @utility bg-nav-active {
   background: linear-gradient(180deg, #323947 0%, #14171f 88%);
