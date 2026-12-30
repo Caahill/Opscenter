@@ -14,7 +14,7 @@ import { AddOnsController } from './add-ons/add-ons.controller';
 import { AddOnsService } from './add-ons/add-ons.service';
 import { SalesTeamController } from './sales-team/sales-team.controller';
 import { SalesTeamService } from './sales-team/sales-team.service';
-import { ContractsController } from './contracts/contracts.controller';
+import { ContractsController, SigningController } from './contracts/contracts.controller';
 import { ContractsService } from './contracts/contracts.service';
 import { AccountsController } from './accounts/accounts.controller';
 import { ExpensesService } from './accounts/expenses.service';
@@ -138,6 +138,7 @@ export class AppModule {
         NdaController,
         QuotesController,
         ContractsController,
+        SigningController,
         IncentivesController,
         AccountsController,
         SalesTeamController,

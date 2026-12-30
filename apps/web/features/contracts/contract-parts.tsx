@@ -1,5 +1,5 @@
 'use client';
-// Contracts (PRD 4.9): check and edit a draft, email it, upload the signed PDF, then ask for the invoice.
+// Contracts (PRD 4.9): check and edit a draft, email it with a signing link (or upload the signed PDF), then ask for the invoice.
 import { CONTRACT_STATUS_LABELS, quoteGaps, type ContractStatus, type ContractView, type QuoteSection } from '@opshub/shared';
 import { Button, Card, Chip, Input, Label, NativeSelect, Textarea, useConfirm } from '@opshub/ui';
 import Link from 'next/link';
@@ -19,6 +19,7 @@ export function ContractActions({ contract: c }: { contract: ContractView }) {
   const [confirm, dialog] = useConfirm();
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState('');
+  const [linkSent, setLinkSent] = useState(false);
   const can = (a: ContractView['can'][number]) => c.can.includes(a);
   if (!c.can.length) return null;
   const gaps = quoteGaps(texts(c.clauses));
@@ -39,7 +40,7 @@ export function ContractActions({ contract: c }: { contract: ContractView }) {
             <Button
               disabled={busy || gaps.length > 0 || !c.contactId}
               onClick={async () => {
-                if (await confirm({ title: `Email contract ${c.number}?`, description: `The PDF goes to ${c.clientName}'s ${c.contactLabel ?? 'contact'} now. Open the PDF first to check it.`, confirmLabel: 'Send contract' }))
+                if (await confirm({ title: `Email contract ${c.number}?`, description: `The PDF and a private link to sign it online go to ${c.clientName}'s ${c.contactLabel ?? 'contact'} now. Open the PDF first to check it.`, confirmLabel: 'Send contract' }))
                   await run(() => send('POST', `/contracts/${c.id}/send`));
               }}
             >
@@ -53,6 +54,28 @@ export function ContractActions({ contract: c }: { contract: ContractView }) {
             <Button asChild>
               <Link href={`/billing?contract=${c.id}`}>Ask for invoice</Link>
             </Button>
+          </>
+        ) : null}
+        {can('LINK') ? (
+          <>
+            <p className="text-[13px] text-muted">The client signs with the link in our email. You are told as soon as they do.</p>
+            <Button
+              variant="tertiary"
+              disabled={busy}
+              onClick={async () => {
+                if (await confirm({ title: `Email a new link for ${c.number}?`, description: `${c.clientName}'s ${c.contactLabel ?? 'contact'} gets a new link to sign online. The old link stops working.`, confirmLabel: 'Email new link' })) {
+                  const ok = await run(() => send('POST', `/contracts/${c.id}/link`));
+                  if (ok) setLinkSent(true);
+                }
+              }}
+            >
+              Email a new signing link
+            </Button>
+            {linkSent ? (
+              <p role="status" className="text-[13px] text-muted">
+                New link emailed.
+              </p>
+            ) : null}
           </>
         ) : null}
         {can('UPLOAD') ? <SignedForm contract={c} /> : null}
@@ -213,16 +236,9 @@ function SignedForm({ contract: c }: { contract: ContractView }) {
       ) : null}
     </form>
   );
-  if (!replacing)
-    return (
-      <div className="grid gap-2">
-        <p className="text-[13px] text-muted">When the client sends it back signed, upload that PDF here.</p>
-        {form}
-      </div>
-    );
   return (
     <details>
-      <summary className="cursor-pointer text-[13px] text-muted">Wrong file? Replace the signed PDF</summary>
+      <summary className="cursor-pointer text-[13px] text-muted">{replacing ? 'Wrong file? Replace the signed PDF' : 'Got a signed PDF back by email? Upload it'}</summary>
       <div className="mt-2">{form}</div>
     </details>
   );

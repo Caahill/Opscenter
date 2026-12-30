@@ -71,9 +71,11 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
                   {c.sentByName ? ` by ${c.sentByName}` : ''}
                 </Field>
               ) : null}
+              {c.signLinkExpiresAt ? <Field label="Signing link">{new Date(c.signLinkExpiresAt) > new Date() ? `Works until ${formatDate(c.signLinkExpiresAt)}` : 'Has run out. Email a new one.'}</Field> : null}
               {c.signedOn ? (
                 <Field label="Signed on">
                   {day(c.signedOn)}
+                  {c.signedOnline ? ' · online by the client' : ''}
                   {c.signedUploadedByName ? ` · uploaded by ${c.signedUploadedByName}` : ''}
                 </Field>
               ) : null}

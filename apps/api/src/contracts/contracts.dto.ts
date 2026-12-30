@@ -46,11 +46,33 @@ export const ContractDto = defineDto('Contract', {
   signedOn: 'contract.signedOn',
   signedAt: 'contract.signedAt',
   signedUploadedByName: 'contract.signedUploadedByName',
+  signedOnline: 'contract.signedOnline',
+  signLinkExpiresAt: 'contract.signLinkExpiresAt',
   cancelledAt: 'contract.cancelledAt',
   cancelReason: 'contract.cancelReason',
   invoices: 'contract.invoices',
   can: 'contract.can',
 });
+
+/** For the client's signing page; the secret from the link is the only way in. */
+export const SigningDto = defineDto('Contract', {
+  number: 'signing.number',
+  companyName: 'signing.companyName',
+  services: 'signing.services',
+  signed: 'signing.signed',
+  signedOn: 'signing.signedOn',
+  linkExpiresAt: 'signing.linkExpiresAt',
+});
+
+export const presentSigning = (r: ContractRow) =>
+  present(SigningDto, {
+    number: contractNumber(r.number),
+    companyName: r.quotation.client.companyName,
+    services: r.quotation.items.map((i) => i.name),
+    signed: r.status === 'SIGNED',
+    signedOn: day(r.signedOn),
+    linkExpiresAt: r.signLinkExpiresAt,
+  });
 
 export interface ContractExtras {
   names: Map<string, string>;
@@ -95,6 +117,8 @@ export function presentContract(r: ContractRow, x: ContractExtras) {
       signedOn: day(r.signedOn),
       signedAt: r.signedAt,
       signedUploadedByName: name(r.signedUploadedById),
+      signedOnline: r.signedOnline,
+      signLinkExpiresAt: r.status === 'SENT' ? r.signLinkExpiresAt : null,
       cancelledAt: r.cancelledAt,
       cancelReason: r.cancelReason,
       invoices: x.invoices.map((i) => present(ContractInvoiceDto, { id: i.id, status: i.status })),

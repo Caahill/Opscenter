@@ -276,6 +276,11 @@ model Contract {
   signedAt           DateTime?
   signedFileKey      String?
   signedUploadedById String?
+  /// SHA-256 of the secret in the client's signing link; null when no link works.
+  signTokenHash      String?          @unique
+  signLinkExpiresAt  DateTime?
+  /// Signed by the client through the link, not uploaded by us.
+  signedOnline       Boolean          @default(false)
   cancelledAt        DateTime?
   /// Masked before storage (maskBody).
   cancelReason       String?

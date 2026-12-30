@@ -4,7 +4,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Communication, Mailbox } from '@opshub/db';
 import { buildMime, WHATSAPP_WINDOW_MS, type WhatsAppClient } from '@opshub/integrations';
-import { present, scopesFor, type Scope } from '@opshub/policy';
+import { hideSignLinks, present, scopesFor, type Scope } from '@opshub/policy';
 import type { SendMessageInput } from '@opshub/shared';
 import { ActivityService } from '../common/activity.service';
 import { AppError, Errors } from '../common/errors';
@@ -133,7 +133,7 @@ export class SendService {
         const originalBody = await this.open(original, original.bodyEnc);
         const when = original.sentAt.toUTCString();
         if (input.mode === 'FORWARD') {
-          text += `\n\n---------- Forwarded message ----------\nDate: ${when}\nSubject: ${original.subject ?? ''}\n\n${originalBody}`;
+          text += `\n\n---------- Forwarded message ----------\nDate: ${when}\nSubject: ${original.subject ?? ''}\n\n${hideSignLinks(originalBody)}`;
           for (const a of original.attachments as unknown as StoredAttachment[]) {
             attachments.push({ fileName: a.fileName, contentType: a.contentType, content: await this.storage.read(a.key) });
           }
