@@ -1226,6 +1226,13 @@ model RankingCheck {
   department   Department
   checkedOn    DateTime         @db.Date
   baselineOn   DateTime?        @db.Date
+  /// The day of the ranks in previousPosition. Null: nothing to compare with.
+  comparedOn   DateTime?        @db.Date
+  /// SERP Console only: the day these ranks became the client's baseline (verified report sent, or an imported
+  /// report). Runs compare with these and with runs whose report went out from Ops Hub, never with other runs.
+  clientReportOn DateTime?      @db.Date
+  /// The keyword Excel a SERP Console run was made from: the name of its Download Excel.
+  sourceFilename String?
   reportSentAt DateTime?
   syncedAt     DateTime         @default(now())
   /// Set when the team corrected the ranks in Ops Hub: the SERP Console copy leaves its keywords alone.
@@ -1247,8 +1254,17 @@ model RankingKeyword {
   keyword          String
   position         Int?
   previousPosition Int?
+  /// The comparison has this keyword: without a previousPosition it was not in the top 100, not new.
+  previousListed   Boolean      @default(false)
   baselinePosition Int?
   rankingUrl       String?
+  /// The keyword Excel's columns and order, for a SERP Console run. An Ops Hub run keeps them in RankingRunRow.
+  rowNumber        Int?
+  fullUrl          String?
+  targetUrl        String?
+  locationName     String?
+  seDomain         String?
+  languageName     String?
 
   @@unique([checkId, keyword])
 }

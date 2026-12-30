@@ -108,7 +108,11 @@ export function readKeywordExcel(bytes: Uint8Array, maxRows = 2000): KeywordExce
     }
   }
   const missing = REQUIRED.filter((k) => cols[k] === undefined).map((k) => KEYWORD_COLUMNS[k]);
-  if (missing.length) throw new KeywordExcelError(`The first row needs these column names: ${missing.join(', ')}`);
+  if (missing.length) {
+    // A results file (Ranks, but no website or location) cannot be checked on Google.
+    const results = [...header.values()].some((t) => t.toLowerCase() === 'ranks');
+    throw new KeywordExcelError(`The first row needs these column names: ${missing.join(', ')}${results ? '. This looks like a results file. Use the keyword Excel the client\'s runs are made from' : ''}`);
+  }
   const rows: KeywordExcelRow[] = [];
   const problems: KeywordExcel['problems'] = [];
   for (const rowNumber of [...sheet.keys()].filter((n) => n > 1).sort((a, b) => a - b)) {

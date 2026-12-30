@@ -59,10 +59,13 @@ export class FakeSerpConsole implements SerpConsoleClient {
       department: 'SEO',
       checkedOn: iso(daysAgo),
       baselineOn,
+      comparedOn: sent ? null : iso(14),
+      clientReportOn: sent ? iso(daysAgo) : null,
+      sourceFilename: 'Demo Co keywords.xlsx',
       reportSentAt: sent ? new Date(this.now().getTime() - (daysAgo - 1) * 86_400_000).toISOString() : null,
       keywords: KEYWORDS.map((k) => {
         const [position, previousPosition] = pick(k);
-        return { keyword: k[0], position, previousPosition, baselinePosition: k[3], rankingUrl: position ? `https://demo.example.com/${k[0].replace(/\s+/g, '-')}` : null };
+        return { keyword: k[0], position, previousPosition, previousListed: previousPosition !== null, baselinePosition: k[3], rankingUrl: position ? `https://demo.example.com/${k[0].replace(/\s+/g, '-')}` : null, fullUrl: 'demo.example.com', targetUrl: '*demo.*', locationName: 'India', seDomain: 'google.co.in', languageName: 'English' };
       }),
     });
     return {

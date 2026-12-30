@@ -22,7 +22,7 @@ beforeAll(async () => {
   clientId = (await prisma.client.create({ data: { companyName: `Runs Co ${RUN}`, market: 'IN', pmId: userId } })).id;
   // An earlier check: "demo widgets" was 30 then (the baseline), "flaky widgets" was 9.
   await prisma.rankingCheck.create({
-    data: { externalId: `test:${RUN}`, clientId, department: 'SEO', checkedOn: new Date('2033-02-01'), keywords: { create: [{ keyword: 'demo widgets', position: 30 }, { keyword: 'flaky widgets', position: 9 }] } },
+    data: { externalId: `test:${RUN}`, clientId, department: 'SEO', checkedOn: new Date('2033-02-01'), clientReportOn: new Date('2033-02-01'), keywords: { create: [{ keyword: 'demo widgets', position: 30 }, { keyword: 'flaky widgets', position: 9 }] } },
   });
 });
 afterAll(() => prisma.$disconnect());
@@ -67,9 +67,9 @@ describe('rankings.run', () => {
   it('asks a sharp drop once more and keeps the better place', async () => {
     expect([isSharpDrop(1, 45), isSharpDrop(8, null), isSharpDrop(7, 11), isSharpDrop(30, 45), isSharpDrop(null, null)]).toEqual([true, true, false, false, false]);
     const other = (await prisma.client.create({ data: { companyName: `Drop Co ${RUN}`, market: 'IN', pmId: userId } })).id;
-    await prisma.rankingCheck.create({ data: { externalId: `drop:${RUN}`, clientId: other, department: 'SEO', checkedOn: new Date('2033-02-01'), keywords: { create: [{ keyword: 'fell', position: 2 }, { keyword: 'steady', position: 5 }, { keyword: 'gone', position: 6 }] } } });
+    await prisma.rankingCheck.create({ data: { externalId: `drop:${RUN}`, clientId: other, department: 'SEO', checkedOn: new Date('2033-02-01'), clientReportOn: new Date('2033-02-01'), keywords: { create: [{ keyword: 'fell', position: 2 }, { keyword: 'steady', position: 5 }, { keyword: 'gone', position: 6 }] } } });
     // A newer check of a different keyword list is not what this run compares with.
-    await prisma.rankingCheck.create({ data: { externalId: `drop2:${RUN}`, clientId: other, department: 'SEO', checkedOn: new Date('2033-02-15'), keywords: { create: [{ keyword: 'local list', position: 1 }] } } });
+    await prisma.rankingCheck.create({ data: { externalId: `drop2:${RUN}`, clientId: other, department: 'SEO', checkedOn: new Date('2033-02-15'), clientReportOn: new Date('2033-02-15'), keywords: { create: [{ keyword: 'local list', position: 1 }] } } });
     const run = await prisma.rankingRun.create({ data: { clientId: other, department: 'SEO', sourceFilename: 'k.xlsx', totalRows: 3, createdById: userId, rows: { create: [kw('fell', 2), kw('steady', 3), kw('gone', 4)] } } });
     const answers: Record<string, Array<number | null>> = { fell: [48, 3], steady: [7], gone: [null, null] };
     const check = async (r: { keyword: string }) => {
@@ -85,6 +85,34 @@ describe('rankings.run', () => {
       { keyword: 'gone', position: null, previousPosition: 6 },
       { keyword: 'steady', position: 7, previousPosition: 5 },
     ]);
+  });
+
+  it('compares with the ranks the client last got, never with a run nobody sent (as SERP Console)', async () => {
+    const own = (await prisma.client.create({ data: { companyName: `Sent Co ${RUN}`, market: 'IN', pmId: userId } })).id;
+    const check = (id: string, checkedOn: string, position: number | null, data: object = {}) =>
+      prisma.rankingCheck.create({ data: { externalId: `${id}:${RUN}`, clientId: own, department: 'SEO', checkedOn: new Date(checkedOn), keywords: { create: [{ keyword: 'demo widgets', position }] }, ...data } });
+    const go = async () => {
+      const run = await prisma.rankingRun.create({ data: { clientId: own, department: 'SEO', sourceFilename: 'k.xlsx', totalRows: 1, createdById: userId, rows: { create: [kw('demo widgets', 2)] } } });
+      await processRankingRuns(prisma, async () => ({ ok: true, position: 5, display: '5', rankingUrl: null }), { now: () => new Date('2033-03-02T06:00:00Z') });
+      const done = await prisma.rankingRun.findUniqueOrThrow({ where: { id: run.id } });
+      const { comparedOn, keywords } = await prisma.rankingCheck.findUniqueOrThrow({ where: { id: done.checkId! }, include: { keywords: true } });
+      return [comparedOn?.toISOString().slice(0, 10) ?? null, keywords[0]!.previousPosition, keywords[0]!.previousListed];
+    };
+    await check('unsent', '2033-02-20', 8);
+    expect(await go()).toEqual([null, null, false]);
+    // Verified and sent in SERP Console two days after the run.
+    await check('serp', '2033-02-01', 12, { clientReportOn: new Date('2033-02-03') });
+    expect(await go()).toEqual(['2033-02-03', 12, true]);
+    // An old report uploaded in Ops Hub, newer than that one.
+    const up = (baselineOn: string, position: number | null) =>
+      prisma.rankingBaseline.create({ data: { clientId: own, department: 'SEO', sourceFilename: 'old.xlsx', baselineOn: new Date(baselineOn), createdById: userId, rows: { create: [{ keyword: 'demo widgets', normalizedKeyword: 'demo widgets', position, display: '' }] } } });
+    await up('2033-02-10', null);
+    await up('2033-03-02', 77); // the run's own day is not "previous"
+    expect(await go()).toEqual(['2033-02-10', null, true]);
+    // A report sent from Ops Hub.
+    const day = new Date('2033-02-25');
+    await check('ops', '2033-02-25', 6, { report: { create: { subject: 's', body: 'b', contactIds: [], ccContactIds: [], periodStart: day, periodEnd: day, status: 'SENT', sendCount: 1, createdById: userId } } });
+    expect(await go()).toEqual(['2033-02-25', 6, true]);
   });
 
   it('checks an urgent run first, leaves an uploaded one alone, and stops at Cancel run', async () => {

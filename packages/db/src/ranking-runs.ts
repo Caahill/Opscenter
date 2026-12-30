@@ -61,20 +61,47 @@ export function runKeywordNames(rows: ReadonlyArray<{ keyword: string; locationN
   });
 }
 
-/**
- * The check a run is compared with: the client's newest one holding most of the same keywords, so a client
- * with two keyword lists compares each with its own. Without a good match, the newest one.
- */
-async function previousCheck(prisma: PrismaClient, clientId: string, department: Department, keywords: string[], own?: OwnCheck | null) {
+/** The newest list holding most of the wanted keywords, so a client with two keyword lists compares each with its own. Else the newest one. */
+function sameList<T extends { names: string[] }>(newestFirst: T[], keywords: string[]): T | null {
+  const wanted = new Set(keywords.map(norm));
+  return newestFirst.find((c) => new Set(c.names.map(norm).filter((k) => wanted.has(k))).size >= wanted.size * SAME_LIST_SHARE) ?? newestFirst[0] ?? null;
+}
+
+/** The client's last run, sent or not: only to notice a sharp drop while checking. */
+async function lastCheck(prisma: PrismaClient, clientId: string, department: Department, keywords: string[], own?: OwnCheck | null) {
   const recent = await prisma.rankingCheck.findMany({
     where: { clientId, department, ...earlierThan(own) },
     orderBy: [{ checkedOn: 'desc' }, { syncedAt: 'desc' }],
     take: 12,
     include: { keywords: true },
   });
-  const wanted = new Set(keywords.map(norm));
-  const same = recent.find((c) => new Set(c.keywords.map((k) => norm(k.keyword)).filter((k) => wanted.has(k))).size >= wanted.size * SAME_LIST_SHARE);
-  return same ?? recent[0] ?? null;
+  return sameList(recent.map((c) => ({ ...c, names: c.keywords.map((k) => k.keyword) })), keywords);
+}
+
+/**
+ * What a run is compared with, as in SERP Console: the ranks the client last got. That is a run whose report was
+ * sent, or an old report that was uploaded (dated before the run's day). A run nobody sent never counts.
+ */
+async function clientReport(prisma: PrismaClient, clientId: string, department: Department, keywords: string[], own: OwnCheck | null | undefined, on: Date) {
+  const [checks, uploads] = await Promise.all([
+    prisma.rankingCheck.findMany({
+      where: { clientId, department, ...earlierThan(own), OR: [{ clientReportOn: { not: null } }, { report: { OR: [{ status: 'SENT' }, { sendCount: { gt: 0 } }] } }] },
+      orderBy: [{ checkedOn: 'desc' }, { syncedAt: 'desc' }],
+      take: 25,
+      select: { checkedOn: true, clientReportOn: true, keywords: { select: { keyword: true, position: true } } },
+    }),
+    prisma.rankingBaseline.findMany({
+      where: { clientId, department, baselineOn: { lt: on } },
+      orderBy: [{ baselineOn: 'desc' }, { createdAt: 'desc' }],
+      take: 25,
+      select: { baselineOn: true, rows: { select: { keyword: true, position: true } } },
+    }),
+  ]);
+  const all = [
+    ...checks.map((c) => ({ on: c.clientReportOn ?? c.checkedOn, keywords: c.keywords })),
+    ...uploads.map((b) => ({ on: b.baselineOn, keywords: b.rows })),
+  ].map((c) => ({ ...c, names: c.keywords.map((k) => k.keyword) }));
+  return sameList(all.sort((a, b) => b.on.getTime() - a.on.getTime()), keywords);
 }
 
 /** Works on the oldest running or queued run for up to `maxRows` keywords or until `deadline`. */
@@ -94,7 +121,7 @@ export async function processRankingRuns(prisma: PrismaClient, check: RankChecke
   const rows = await prisma.rankingRunRow.findMany({ where: { runId: run.id, status: 'PENDING' }, orderBy: { rowNumber: 'asc' }, take: maxRows });
   const all = await prisma.rankingRunRow.findMany({ where: { runId: run.id }, select: { keyword: true } });
   const own = run.checkId ? await prisma.rankingCheck.findUnique({ where: { id: run.checkId }, select: { id: true, checkedOn: true } }) : null;
-  const before = await previousCheck(prisma, run.clientId, run.department, all.map((r) => r.keyword), own);
+  const before = await lastCheck(prisma, run.clientId, run.department, all.map((r) => r.keyword), own);
   const last = new Map((before?.keywords ?? []).map((k) => [norm(k.keyword), k.position]));
   let checked = 0;
   const one = async (row: (typeof rows)[number]) => {
@@ -132,11 +159,11 @@ export async function processRankingRuns(prisma: PrismaClient, check: RankChecke
   return { runId: run.id, checked, left };
 }
 
-/** What a run's keywords are compared with: the previous check, and the uploaded previous ranking or first check. */
-export async function rankingComparison(prisma: PrismaClient, run: { clientId: string; department: Department }, keywords: string[], own?: OwnCheck | null) {
+/** What a run's keywords are compared with: the ranks the client last got, and the uploaded previous ranking or first check. `on` is the run's day. */
+export async function rankingComparison(prisma: PrismaClient, run: { clientId: string; department: Department }, keywords: string[], own: OwnCheck | null, on: Date) {
   const { clientId, department } = run;
   const [previous, first, uploaded] = await Promise.all([
-    previousCheck(prisma, clientId, department, keywords, own),
+    clientReport(prisma, clientId, department, keywords, own, on),
     prisma.rankingCheck.findFirst({ where: { clientId, department, ...earlierThan(own) }, orderBy: [{ checkedOn: 'asc' }, { syncedAt: 'asc' }], include: { keywords: true } }),
     // An uploaded previous ranking wins over the first run (newest date, then newest upload).
     prisma.rankingBaseline.findFirst({ where: { clientId, department }, orderBy: [{ baselineOn: 'desc' }, { createdAt: 'desc' }], include: { rows: true } }),
@@ -147,6 +174,8 @@ export async function rankingComparison(prisma: PrismaClient, run: { clientId: s
     : new Map((first?.keywords ?? []).map((k) => [norm(k.keyword), k.baselinePosition ?? k.position]));
   return {
     baselineOn: uploaded ? uploaded.baselineOn : first ? first.checkedOn : null,
+    comparedOn: previous?.on ?? null,
+    previousListed: (keyword: string) => prev.has(norm(keyword)),
     previous: (keyword: string) => prev.get(norm(keyword)) ?? null,
     baseline: (keyword: string) => base.get(norm(keyword)) ?? null,
   };
@@ -166,11 +195,11 @@ export async function finishRankingRun(prisma: PrismaClient, runId: string, at: 
   const checkedOn = istDay(at);
   // "Rerun failed" works on a run that already has its check: the check is refreshed in place.
   const own = run.checkId ? await prisma.rankingCheck.findUnique({ where: { id: run.checkId }, select: { id: true, checkedOn: true } }) : null;
-  const compare = await rankingComparison(prisma, { clientId: run.clientId, department }, done.map((r) => r.keyword), own);
+  const compare = await rankingComparison(prisma, { clientId: run.clientId, department }, done.map((r) => r.keyword), own, own?.checkedOn ?? checkedOn);
   const names = runKeywordNames(done);
   const keywords = done.flatMap((r, i) => {
     const name = names[i];
-    return name ? [{ keyword: name, position: r.position, previousPosition: compare.previous(name), baselinePosition: compare.baseline(name), rankingUrl: r.rankingUrl }] : [];
+    return name ? [{ keyword: name, position: r.position, previousPosition: compare.previous(name), previousListed: compare.previousListed(name), baselinePosition: compare.baseline(name), rankingUrl: r.rankingUrl }] : [];
   });
   const externalId = `ops-run:${run.id}`;
   const result = await prisma.$transaction(async (tx) => {
@@ -180,12 +209,13 @@ export async function finishRankingRun(prisma: PrismaClient, runId: string, at: 
     if (own) {
       await tx.rankingKeyword.deleteMany({ where: { checkId: own.id } });
       await tx.rankingKeyword.createMany({ data: keywords.map((k) => ({ checkId: own.id, ...k })) });
+      await tx.rankingCheck.update({ where: { id: own.id }, data: { comparedOn: compare.comparedOn } });
       return tx.rankingRun.findUniqueOrThrow({ where: { id: run.id } });
     }
     const check = await tx.rankingCheck.upsert({
       where: { externalId },
       update: {},
-      create: { externalId, clientId: run.clientId, department, checkedOn, baselineOn: compare.baselineOn, keywords: { create: keywords } },
+      create: { externalId, clientId: run.clientId, department, checkedOn, baselineOn: compare.baselineOn, comparedOn: compare.comparedOn, keywords: { create: keywords } },
     });
     return tx.rankingRun.update({ where: { id: run.id }, data: { checkId: check.id } });
   });

@@ -52,13 +52,24 @@ export async function importRankingRuns(prisma: PrismaClient, runs: readonly Ser
       baselineOn: run.baselineOn ? day(run.baselineOn) : null,
       // Sent from Ops Hub: SERP Console does not know, so its empty date does not undo it.
       reportSentAt: run.reportSentAt ? new Date(run.reportSentAt) : (kept.get(run.runId)?.reportSentAt ?? null),
+      clientReportOn: run.clientReportOn === undefined ? undefined : run.clientReportOn && day(run.clientReportOn),
+      sourceFilename: run.sourceFilename,
       syncedAt: new Date(),
     };
+    const comparedOn = run.comparedOn === undefined ? undefined : run.comparedOn && day(run.comparedOn);
     // Last one wins when a run lists the same keyword twice.
-    const keywords = [...new Map(run.keywords.map((k) => [k.keyword, k])).values()];
+    const keywords = [...new Map(run.keywords.map((k) => [k.keyword, k])).values()].map((k, i) => ({ ...k, previousListed: k.previousListed ?? k.previousPosition !== null, rowNumber: i + 2 }));
     await prisma.$transaction(async (tx) => {
-      const check = await tx.rankingCheck.upsert({ where: { externalId: run.runId }, create: { externalId: run.runId, ...data }, update: data });
-      if (check.editedAt) return;
+      const check = await tx.rankingCheck.upsert({ where: { externalId: run.runId }, create: { externalId: run.runId, ...data, comparedOn }, update: data });
+      if (check.editedAt) {
+        // Ranks and comparison were changed here and stay; only the keyword file's columns are filled in.
+        if (await tx.rankingKeyword.count({ where: { checkId: check.id, rowNumber: null } })) {
+          for (const { keyword, rowNumber, fullUrl, targetUrl, locationName, seDomain, languageName } of keywords)
+            await tx.rankingKeyword.updateMany({ where: { checkId: check.id, keyword }, data: { rowNumber, fullUrl, targetUrl, locationName, seDomain, languageName } });
+        }
+        return;
+      }
+      if (comparedOn !== undefined) await tx.rankingCheck.update({ where: { id: check.id }, data: { comparedOn } });
       await tx.rankingKeyword.deleteMany({ where: { checkId: check.id } });
       await tx.rankingKeyword.createMany({ data: keywords.map((k) => ({ checkId: check.id, ...k })) });
     });

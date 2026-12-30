@@ -109,24 +109,29 @@ export class RankingReportsService {
     const report = await this.prisma.rankingReport.findUnique({ where: { id: reportId } });
     if (!report) throw Errors.notFound('Report');
     const check = await this.check(v, scopes, report.checkId);
-    return { report, check };
+    return { report: await this.inStep(report, check), check };
   }
 
-  /** The period the report covers: from the run before (or the baseline) to this run. */
-  async period(check: RankingCheck): Promise<{ start: Date; end: Date }> {
-    const before = await this.prisma.rankingCheck.findFirst({
-      where: {
-        clientId: check.clientId,
-        department: check.department,
-        checkedOn: { lt: check.checkedOn },
-      },
-      orderBy: { checkedOn: 'desc' },
-      select: { checkedOn: true },
-    });
+  /** The period the report covers: from the ranks it is compared with to this run. */
+  private period(check: RankingCheck): { start: Date; end: Date } {
+    return { start: check.comparedOn ?? check.checkedOn, end: check.checkedOn };
+  }
+
+  /** The report's start date, also in the subject and body the team may have edited. */
+  private startingOn(report: RankingReport, start: Date) {
+    const words = (d: Date) => `${ordinalDate(d)} - ${ordinalDate(report.periodEnd)}`;
     return {
-      start: before?.checkedOn ?? check.baselineOn ?? check.checkedOn,
-      end: check.checkedOn,
+      periodStart: start,
+      subject: report.subject.replace(words(report.periodStart), words(start)),
+      body: report.body.replace(words(report.periodStart), words(start)),
     };
+  }
+
+  /** SERP Console may say later what a run compares with: a draft written before that takes the new date. */
+  private async inStep(report: RankingReport, check: RankingCheck): Promise<RankingReport> {
+    if (report.status !== 'DRAFT' || !check.comparedOn || ymd(check.comparedOn) === ymd(report.periodStart)) return report;
+    await this.prisma.rankingReport.updateMany({ where: { id: report.id, status: 'DRAFT' }, data: this.startingOn(report, check.comparedOn) });
+    return this.prisma.rankingReport.findUniqueOrThrow({ where: { id: report.id } });
   }
 
   /** Reports tab: every run in scope with where its email stands, newest first. */
@@ -175,14 +180,14 @@ export class RankingReportsService {
   /** Opens the run's draft, writing it from the template the first time. */
   async draft(v: AuthedViewer, scopes: Scope[], checkId: string) {
     const check = await this.check(v, scopes, checkId);
-    if (check.report) return this.view(check.report, check);
+    if (check.report) return this.view(await this.inStep(check.report, check), check);
     if (check.reportSentAt)
       throw Errors.invalidState('This report was already sent from SERP Console');
     return this.view(await this.newDraft(v, check), check);
   }
 
   private async newDraft(v: AuthedViewer, check: CheckWithClient) {
-    const { start, end } = await this.period(check);
+    const { start, end } = this.period(check);
     // Client management defaults: template and contacts (only contacts still on the client).
     const setting = await this.prisma.rankingClientSetting.findUnique({
       where: { clientId_department: { clientId: check.clientId, department: check.department } },
@@ -305,11 +310,12 @@ export class RankingReportsService {
   private async compareOptions(check: RankingCheck) {
     const same = { clientId: check.clientId, department: check.department };
     const [checks, uploads] = await Promise.all([
-      this.prisma.rankingCheck.findMany({ where: { ...same, checkedOn: { lt: check.checkedOn } }, orderBy: [{ checkedOn: 'desc' }, { syncedAt: 'desc' }], take: 24, select: { id: true, checkedOn: true } }),
+      this.prisma.rankingCheck.findMany({ where: { ...same, checkedOn: { lt: check.checkedOn } }, orderBy: [{ checkedOn: 'desc' }, { syncedAt: 'desc' }], take: 24, select: { id: true, checkedOn: true, clientReportOn: true } }),
       this.prisma.rankingBaseline.findMany({ where: { ...same, baselineOn: { lt: check.checkedOn } }, orderBy: [{ baselineOn: 'desc' }, { createdAt: 'desc' }], take: 10, select: { id: true, baselineOn: true } }),
     ]);
     return [
-      ...checks.map((c) => ({ id: c.id, date: ymd(c.checkedOn), label: 'Run' })),
+      // A run the client got is known by the day of that report, as in comparedOn.
+      ...checks.map((c) => ({ id: c.id, date: ymd(c.clientReportOn && c.clientReportOn < check.checkedOn ? c.clientReportOn : c.checkedOn), label: 'Run' })),
       ...uploads.map((b) => ({ id: `baseline:${b.id}`, date: ymd(b.baselineOn), label: 'Uploaded previous ranking' })),
     ].sort((a, b) => b.date.localeCompare(a.date));
   }
@@ -323,16 +329,15 @@ export class RankingReportsService {
       : (await this.prisma.rankingKeyword.findMany({ where: { checkId: id }, select: { keyword: true, position: true } })).map((r) => [normalizeKeyword(r.keyword), r.position] as const);
     const positions = new Map(before);
     const start = new Date(`${option.date}T00:00:00.000Z`);
-    const words = (d: Date) => `${ordinalDate(d)} - ${ordinalDate(report.periodEnd)}`;
     const keywords = await this.prisma.rankingKeyword.findMany({ where: { checkId: check.id }, select: { id: true, keyword: true } });
     return this.prisma.$transaction(
       async (tx) => {
-        for (const k of keywords) await tx.rankingKeyword.update({ where: { id: k.id }, data: { previousPosition: positions.get(normalizeKeyword(k.keyword)) ?? null } });
+        for (const k of keywords) await tx.rankingKeyword.update({ where: { id: k.id }, data: { previousPosition: positions.get(normalizeKeyword(k.keyword)) ?? null, previousListed: positions.has(normalizeKeyword(k.keyword)) } });
         // Marked as changed here, so the SERP Console copy does not undo the choice.
-        await tx.rankingCheck.update({ where: { id: check.id }, data: { editedAt: new Date() } });
+        await tx.rankingCheck.update({ where: { id: check.id }, data: { editedAt: new Date(), comparedOn: start } });
         return tx.rankingReport.update({
           where: { id: report.id },
-          data: { periodStart: start, subject: report.subject.replace(words(report.periodStart), words(start)), body: report.body.replace(words(report.periodStart), words(start)) },
+          data: this.startingOn(report, start),
         });
       },
       { timeout: 30_000 },
@@ -673,7 +678,7 @@ export class RankingReportsService {
           return [
             k.keyword,
             k.position ?? 'Not in top 100',
-            k.previousPosition ?? '-',
+            k.previousPosition ?? (k.previousListed ? 'Not in top 100' : '-'),
             change ?? '-',
             k.baselinePosition ?? '-',
             k.rankingUrl ?? '',
