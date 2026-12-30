@@ -66,7 +66,7 @@ Manrope for text. **Space Grotesk for big letters**: page titles, card titles an
 - **Inputs** are white, 44px, fully rounded, with a `border-strong` outline.
 - **Tables** have a white header row and a line between rows. No zebra stripes.
 - **BigNumber**, in the big-letter font, for the few figures a page is about.
-- **Ticks**: one line per item, in groups. Done is green and tallest, in progress amber, not started grey and
+- **Ticks**: one line per item, in groups. Not on the Content Tracker stage boxes (removed 30 Dec 2026). Done is green and tallest, in progress amber, not started grey and
   shortest. Always write the same numbers next to it.
 - **MovementBars**: up above the middle, down below it, on one scale.
 - **Ring** for the share of a day. **Avatar** for initials.
