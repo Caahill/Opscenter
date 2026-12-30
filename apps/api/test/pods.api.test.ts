@@ -96,10 +96,31 @@ describe('booking', () => {
     expect(mine(await dayView('ADMIN', MON), A)).toHaveLength(3);
   });
 
-  it('two people booking the same time at once: exactly one gets it', async () => {
-    const tries = await Promise.all((['TEAM_MEMBER', 'TEAM_LEADER', 'PM_OWN', 'PM_OTHER', 'ACCOUNTS', 'HR'] as Who[]).map((who) => book(who, B, TUE, '14:00', '15:00')));
-    expect(tries.map((r) => r.status).sort()).toEqual([201, 409, 409, 409, 409, 409]);
+  it('people booking the same time at once: exactly one gets it, the others hear it is booked', async () => {
+    // Many rounds: writes that only meet at the overlap constraint deadlock now and then (a 500, seen in CI).
+    for (let round = 1; round <= 5; round++) {
+      if (round > 1) await ctx.prisma.podBooking.updateMany({ where: { spaceId: B.id, cancelledAt: null }, data: { cancelledAt: new Date() } });
+      const tries = await Promise.all((['TEAM_MEMBER', 'TEAM_LEADER', 'PM_OWN', 'PM_OTHER', 'ACCOUNTS', 'HR'] as Who[]).map((who) => book(who, B, TUE, '14:00', '15:00')));
+      expect(tries.map((r) => r.status).sort(), `round ${round}`).toEqual([201, 409, 409, 409, 409, 409]);
+    }
     expect(mine(await dayView('ADMIN', TUE), B)).toHaveLength(1);
+  });
+
+  it('a booking waits for the one being made on the same space, then hears it is booked', async () => {
+    const bookedById = await ctx.userId(AS.ADMIN);
+    let second!: ReturnType<typeof book>;
+    await ctx.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "PodSpace" WHERE "id" = ${B.id} FOR NO KEY UPDATE`;
+      await tx.podBooking.create({ data: { spaceId: B.id, kind: 'MEETING', bookedById, startsAt: new Date(iso(TUE, '16:30')), endsAt: new Date(iso(TUE, '17:30')) } });
+      second = book('HR', B, TUE, '17:00', '18:00');
+      // Another space is not held up.
+      expect((await book('ACCOUNTS', A, TUE, '17:00', '18:00')).status).toBe(201);
+      await new Promise((done) => setTimeout(done, 300));
+    });
+    const late = await second;
+    expect(late.status).toBe(409);
+    // The clash itself, not the overlap constraint: the two never met in the database.
+    expect(late.body.error.message).toContain('is booked from 4:30 PM to 5:30 PM');
   });
 
   it('the database itself refuses an overlap, even past the API', async () => {

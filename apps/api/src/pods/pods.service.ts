@@ -207,6 +207,9 @@ export class PodsService {
     const reason = await this.closedReason(startsAt, endsAt, tx);
     if (reason) throw Errors.validation(reason);
     if (!opts.keepPast && endsAt <= new Date()) throw Errors.validation('This time has already passed');
+    // One booking at a time per space: the next one waits here, then sees the clash. Meeting only at the
+    // overlap constraint, several at once deadlock and Postgres stops them with an error.
+    await tx.$queryRaw`SELECT "id" FROM "PodSpace" WHERE "id" = ${spaceId} FOR NO KEY UPDATE`;
     const space = await tx.podSpace.findUnique({ where: { id: spaceId } });
     if (!space) throw Errors.validation('Pick a space');
     if (!space.active) throw Errors.validation(`${space.name} is switched off`);
