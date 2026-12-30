@@ -2,7 +2,7 @@
 // movement and this month's blogs for the SEO teams, Ask Ops Hub, your work and your plan. Every number
 // comes from what the API sent this person; a card whose list they may not open is left out.
 import { homeSentence, homeWeekLog, daysLate, oldestLate, type CapacityView, type ContentMonthView, type MeDashboardView, type MeView, type MisDayView, type MyNudgesView, type MyPlanView, type RankingOverviewView, type TaskView } from '@opshub/shared';
-import { Button, Card, Chip, BigNumber, Ticks } from '@opshub/ui';
+import { Button, Card, Chip, BigNumber } from '@opshub/ui';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { MovementBars } from '@/features/rankings/movement-bars';
@@ -169,22 +169,11 @@ function Blogs({ c }: { c: ContentMonthView }) {
           <h2 id="home-blogs" className="font-display text-[20px] font-semibold tracking-[-0.025em]">
             {month} SEO blogs
           </h2>
-          <p className="mt-0.5 text-[15.5px]">{waiting ? `${waiting} with the client for over 5 days` : 'Each line is one blog'}</p>
+          <p className="mt-0.5 text-[15.5px]">{waiting ? `${waiting} with the client for over 5 days` : 'Done and still to do this month'}</p>
         </div>
         <RoundLink href="/content" label="Open the Content Tracker" look="white" />
       </div>
-      <BigNumber value={done} height={43} unit={<span className="font-display text-[18px] font-medium">of {blogs.length} done</span>} className="mt-6" />
-      <Ticks
-        className="mt-auto mb-3"
-        height={92}
-        spread={blogs.length > 20}
-        gap={6}
-        groups={[
-          { count: done, className: 'bg-success' },
-          { count: blogs.length - done - write, className: 'bg-warning', heightPct: 80 },
-          { count: write, className: 'bg-tick', heightPct: 57 },
-        ]}
-      />
+      <BigNumber value={done} height={92} unit={<span className="font-display text-[18px] font-medium">of {blogs.length} done</span>} className="my-auto" />
       <dl className="grid grid-cols-4 gap-1.5">
         {(
           [

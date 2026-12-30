@@ -22,19 +22,20 @@ const span = (ms: number) => {
   return words || 'few minutes';
 };
 
-/** The day in ten-minute lines, 9 am to 7 pm: dark is booked, green is now. */
-function DayTicks({ bookings, now }: { bookings: PodBookingView[]; now: number }) {
-  const at = istMinutes(new Date(now));
-  const spans = bookings.map((b) => [istMinutes(new Date(b.startsAt)), istMinutes(new Date(b.endsAt))] as const);
+/** The day as one bar, 9 am to 7 pm: dark is booked, the green mark is now. */
+function DayBar({ bookings, now }: { bookings: PodBookingView[]; now: number }) {
+  const at = (ms: number) => Math.min(100, Math.max(0, ((istMinutes(new Date(ms)) - 9 * 60) / 600) * 100));
+  const here = at(now);
   return (
     <div aria-hidden>
-      <div className="flex h-16 items-end justify-between">
-        {Array.from({ length: 60 }, (_, i) => {
-          const m = 9 * 60 + i * 10;
-          const here = at >= m && at < m + 10;
-          const booked = spans.some(([a, z]) => m >= a && m < z);
-          return <span key={m} className={cn('w-[3px] rounded-full sm:w-[3.5px]', here ? 'h-full bg-success' : booked ? 'h-[78%] bg-primary' : 'h-[46%] bg-tick')} />;
-        })}
+      <div className="relative h-4">
+        <div className="relative h-full overflow-hidden rounded-full bg-track">
+          {bookings.map((b) => {
+            const left = at(Date.parse(b.startsAt));
+            return <span key={b.id} className="absolute inset-y-0 bg-primary" style={{ left: `${left}%`, width: `${at(Date.parse(b.endsAt)) - left}%` }} />;
+          })}
+        </div>
+        {here > 0 && here < 100 ? <span className="absolute -inset-y-1 w-1.5 -translate-x-1/2 rounded-full bg-success ring-2 ring-card" style={{ left: `${here}%` }} /> : null}
       </div>
       <p className="mt-2 flex justify-between text-[14px] text-muted">
         <span>9 am</span>
@@ -120,11 +121,11 @@ export function RoomCard({ room, bookings, now }: { room: PodNowView; bookings: 
       </div>
       <p className="mt-5 font-display text-[45px] leading-none font-medium tracking-[-0.055em]">{closed ? 'Closed now' : `Until ${big(room.nextFreeAt ?? room.until!)}`}</p>
       <p className="mt-3.5 text-[15.5px] text-muted">
-        {closed ? 'Open 9:30 am to 6:30 pm, Monday to Friday' : current ? `${POD_KIND_LABELS[current.kind]}, started ${big(current.startsAt)}${mine ? '. Booked for you.' : ''}` : 'Booked'}
+        {closed ? 'Open 9:30 am to 6:30 pm, Monday to Friday' : current ? `${POD_KIND_LABELS[current.kind]}, started ${big(current.startsAt)}${mine ? '. Booked for you' : ''}` : 'Booked'}
         {!closed && !room.nextFreeAt ? '. Not free again today' : ''}
       </p>
       <div className="mt-auto pt-6">
-        <DayTicks bookings={bookings} now={now} />
+        <DayBar bookings={bookings} now={now} />
         {closed ? null : (
           <Button
             variant="outline"

@@ -1,15 +1,12 @@
 'use client';
 import type { BoardView, ProjectView } from '@opshub/shared';
-import { BigNumber, Ticks } from '@opshub/ui';
+import { BigNumber } from '@opshub/ui';
 import Link from 'next/link';
 import { useState } from 'react';
 import { HealthChip, StatusChip } from '@/components/chips';
 import { useStageMove } from '@/features/projects/stage-move';
 import { siteLabel } from '@/lib/format';
 import { ScrollRow } from './scroll-row';
-
-/** Ticks under each stage's number: dark for the projects in it, light up to this many. */
-const TICKS = 24;
 
 function ProjectCard({ p, canMove, onDragStart }: { p: ProjectView; canMove: boolean; onDragStart: () => void }) {
   // PRD 1.1 Phases: cards lead with the client's website; the card opens the client's phase dashboard.
@@ -86,17 +83,7 @@ export function BoardColumns({ board, canMove }: { board: BoardView; canMove: bo
               <span className="min-w-0">{c.stageName}</span>
             </h2>
             {c.phase === 'CYCLE' ? <p className="mt-1 text-[13.5px] text-muted">Monthly cycle</p> : null}
-            <BigNumber value={c.projects.length} height={30} className="mt-6" />
-            <Ticks
-              className="mt-[18px] mb-4"
-              height={22}
-              width={2}
-              gap={5}
-              groups={[
-                { count: Math.min(c.projects.length, TICKS), className: 'bg-body' },
-                { count: Math.max(0, TICKS - c.projects.length), className: 'bg-border-strong/40' },
-              ]}
-            />
+            <BigNumber value={c.projects.length} height={30} className="mt-6 mb-4" />
             <div className="flex flex-1 flex-col gap-2">
               {c.projects.map((p) => (
                 <ProjectCard key={p.id} p={p} canMove={canMove} onDragStart={() => setDragging(p.id)} />

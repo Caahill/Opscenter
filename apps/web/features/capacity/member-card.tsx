@@ -1,4 +1,4 @@
-// One person's week on Capacity (PRD 3.3) as a dark card: a line per slice of their week. White is
+// One person's week on Capacity (PRD 3.3) as a dark card, with their week as one bar. White is
 // work given (orange when almost full, red when too much), green is free, grey is leave or holiday.
 import type { MemberCapacityView } from '@opshub/shared';
 import { Avatar, Chip } from '@opshub/ui';
@@ -17,17 +17,15 @@ const CHIP: Record<Level, { text: string; tone: 'success' | 'warning' | 'danger'
 };
 const GIVEN: Record<Level, string> = { room: 'bg-canvas', full: 'bg-warning', over: 'bg-error-solid' };
 
-function WeekTicks({ weeklyH, availableH, assignedH, level, count, height }: { weeklyH: number; availableH: number; assignedH: number; level: Level; count: number; height: number }) {
+function WeekBar({ weeklyH, availableH, assignedH, level, height }: { weeklyH: number; availableH: number; assignedH: number; level: Level; height: number }) {
   const whole = Math.max(weeklyH, availableH, 1);
-  const free = Math.round((availableH / whole) * count);
-  const given = Math.min(free, assignedH > 0 ? Math.max(1, Math.round((assignedH / whole) * count)) : 0);
   // Someone on leave all week with work waiting still shows red, not grey.
-  const colour = (i: number) => (i < given || (level === 'over' && free === 0) ? GIVEN[level] : i < free ? 'bg-leaf' : 'bg-white/20');
+  const given = level === 'over' && availableH === 0 ? whole : Math.min(availableH, assignedH);
+  const pct = (h: number) => `${(h / whole) * 100}%`;
   return (
-    <div aria-hidden className="flex items-end gap-px sm:gap-[1.5px]" style={{ height }}>
-      {Array.from({ length: count }, (_, i) => (
-        <span key={i} className={`min-w-px flex-1 rounded-full ${colour(i)}`} style={{ height: i % 16 === 0 ? '100%' : '72%' }} />
-      ))}
+    <div aria-hidden className="flex overflow-hidden rounded-xl bg-white/20" style={{ height }}>
+      <span className={GIVEN[level]} style={{ width: pct(given) }} />
+      <span className="bg-leaf" style={{ width: pct(Math.max(0, availableH - given)) }} />
     </div>
   );
 }
@@ -49,7 +47,7 @@ export function WeekCard({
   sub: string;
   weeklyH: number;
   week: { availableH: number; assignedH: number; utilisationPct: number | null; over: boolean };
-  /** Leave and holidays, at the right under the lines. */
+  /** Leave and holidays, at the right under the bar. */
   note?: string;
   large?: boolean;
 }) {
@@ -71,7 +69,7 @@ export function WeekCard({
         </div>
       </div>
       <div className={`mt-auto ${large ? 'pt-10' : 'pt-5'}`}>
-        <WeekTicks weeklyH={weeklyH} availableH={week.availableH} assignedH={week.assignedH} level={level} count={large ? 121 : 81} height={large ? 150 : 72} />
+        <WeekBar weeklyH={weeklyH} availableH={week.availableH} assignedH={week.assignedH} level={level} height={large ? 56 : 12} />
       </div>
       <p className="mt-3 flex flex-wrap justify-between gap-x-3 text-[15px] font-medium">
         <span className="text-leaf">

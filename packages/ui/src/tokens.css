@@ -32,8 +32,7 @@
   --color-warning-soft: #f3e0ae;
   --color-warning-ink: #4a3300;
   --color-avatar: #565b68; /* initials that are not you */
-  --color-tick: #b6bac6; /* a line for something not started */
-  --color-tick-dark: #474c59; /* the same on a dark card */
+  --color-tick-dark: #474c59; /* the empty part of a bar on a dark card */
   --color-error-bright: #ff8087; /* late or missing on a dark card */
   --color-error: #b3152a;
   --color-error-solid: #cf3140;
