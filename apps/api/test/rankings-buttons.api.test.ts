@@ -56,9 +56,9 @@ const work = async (ranks: Record<string, number | null | 'fail'>) => {
   };
   await processRankingRuns(ctx.prisma as never, check, { parallel: 3, recheckDelayMs: 1 });
 };
-const seo = async (externalId: string, checkedOn: string, keywords: Array<[string, number | null, number | null]>, reportSentAt: string | null = null) => {
+const seo = async (externalId: string, checkedOn: string, keywords: Array<[string, number | null, number | null]>, reportSentAt: string | null = null, more: { comparedOn?: string; clientReportOn?: string } = {}) => {
   await importRankingRuns(ctx.prisma as never, [
-    { runId: externalId, domain, department: 'SEO', checkedOn, baselineOn: null, reportSentAt, keywords: keywords.map(([keyword, position, previousPosition]) => ({ keyword, position, previousPosition, baselinePosition: null, rankingUrl: null })) },
+    { runId: externalId, domain, department: 'SEO', checkedOn, baselineOn: null, reportSentAt, ...more, keywords: keywords.map(([keyword, position, previousPosition]) => ({ keyword, position, previousPosition, baselinePosition: null, rankingUrl: null })) },
   ]);
   return ctx.prisma.rankingCheck.findUnique({ where: { externalId } });
 };
@@ -163,7 +163,7 @@ describe('from the file to the results', () => {
   });
 
   it('Rerun failed checks only the failed keywords and fills in the same results', async () => {
-    await seo(`btn-old-${RUN}`, '2026-12-01', [['red widgets', 9, null], ['blue widgets', 20, null]]);
+    await seo(`btn-old-${RUN}`, '2026-12-01', [['red widgets', 9, null], ['blue widgets', 20, null]], null, { clientReportOn: '2026-12-01' });
     const run = await create();
     await post('TEAM_MEMBER', `/queue/${run.id}/start`);
     await work({ 'red widgets|India': 4, 'blue widgets|India': 'fail', 'red widgets|Dubai': null });
@@ -201,22 +201,22 @@ describe('Download Excel and Upload verified Excel', () => {
   });
 
   it('gives the template back with the ranks, takes the corrected file, all rows or none', async () => {
-    await seo(`btn-old-${RUN}`, '2026-12-01', [['red widgets', 9, null], ['blue widgets', 20, null]]);
+    await seo(`btn-old-${RUN}`, '2026-12-01', [['red widgets', 9, null], ['blue widgets', 20, null]], null, { clientReportOn: '2026-12-01' });
     const run = await create();
     await post('TEAM_MEMBER', `/queue/${run.id}/start`);
     await work({ 'red widgets|India': 4, 'blue widgets|India': 'fail', 'red widgets|Dubai': null });
     const checkId = (await ctx.prisma.rankingRun.findUniqueOrThrow({ where: { id: run.id } })).checkId!;
     const file = await excel('TEAM_MEMBER', checkId);
     expect(file.name).toContain('Button keywords.xlsx');
-    expect(file.rows[0]).toEqual(['Keywords', 'Full URL', 'URL', 'Location', 'Domain', 'Language', 'Status', 'Previous (1st December 2026)', 'Ranks', 'Change', 'Ranking URL']);
-    const by = file.rows.slice(1).map((r) => [r[0], r[3], r[6], r[7], r[8], r[9]]);
+    expect(file.rows[0]).toEqual(['Keywords', 'Full URL', 'URL', 'Concatenate', 'Location', 'Domain', 'Language', 'Status', 'Previous (1st December 2026)', 'Ranks', 'Change', 'Ranking URL']);
+    const by = file.rows.slice(1).map((r) => [r[0], r[4], r[7], r[8], r[9], r[10]]);
     expect(by).toEqual([
       ['red widgets', 'India', 'Completed', '9', '4', '↑ +5'],
       ['blue widgets', 'India', 'Failed', '', '', '-'],
       ['red widgets', 'Dubai', 'Completed', '-', 'Not in 100', '-'],
     ]);
 
-    const rank = (i: number, value: string) => file.rows.map((r, n) => (n === i ? r.map((c, x) => (x === 8 ? value : c)) : r));
+    const rank = (i: number, value: string) => file.rows.map((r, n) => (n === i ? r.map((c, x) => (x === 9 ? value : c)) : r));
     const bad = await put('TEAM_MEMBER', `/runs/${checkId}/verified`, xlsx(rank(1, '140')));
     expect(bad.status).toBe(400);
     expect(JSON.stringify(bad.body)).toContain('Row 2');
@@ -244,7 +244,7 @@ describe('Download Excel and Upload verified Excel', () => {
   it('a SERP Console run too: asks before correcting a sent report, and the copy keeps the correction', async () => {
     const ext = `btn-serp-${RUN}`;
     const rows: Array<[string, number | null, number | null]> = [['red widgets', 4, 9], ['blue widgets', null, 20]];
-    const check = (await seo(ext, '2026-12-10', rows, '2026-12-11T09:00:00Z'))!;
+    const check = (await seo(ext, '2026-12-10', rows, '2026-12-11T09:00:00Z', { comparedOn: '2026-11-20' }))!;
     const file = await excel('TEAM_MEMBER', check.id);
     expect(file.rows[0]![0]).toBe('Keywords');
     expect(file.rows[2]).toEqual(['blue widgets', 'Completed', '20', 'Not in 100', '↓ Lost', '']);
@@ -264,12 +264,59 @@ describe('Download Excel and Upload verified Excel', () => {
 
   it('is refused once a later report compares with the run; without one the next run follows', async () => {
     const a = (await seo(`btn-a-${RUN}`, '2026-12-01', [['red widgets', 9, null]]))!;
-    const b = (await seo(`btn-b-${RUN}`, '2026-12-15', [['red widgets', 5, 9]]))!;
+    const b = (await seo(`btn-b-${RUN}`, '2026-12-15', [['red widgets', 5, 9]], null, { comparedOn: '2026-12-01' }))!;
     const file = (n: number) => xlsx([['Keywords', 'Ranks'], ['red widgets', n]]);
     expect((await put('TEAM_MEMBER', `/runs/${a.id}/verified`, file(8))).status).toBe(200);
     expect(await ctx.prisma.rankingKeyword.findFirstOrThrow({ where: { checkId: b.id } })).toMatchObject({ previousPosition: 8 });
     await post('TEAM_MEMBER', `/runs/${b.id}/report`);
     expect((await put('TEAM_MEMBER', `/runs/${a.id}/verified`, file(7))).status).toBe(409);
+  });
+
+  it("gives a SERP Console run's own keyword file back, in its order, against the ranks the client last got", async () => {
+    const ext = `btn-full-${RUN}`;
+    const col = { fullUrl: 'demo.example.com', targetUrl: '*demo.*', seDomain: 'google.ae', languageName: 'English' };
+    const kw = (keyword: string, position: number | null, previousPosition: number | null, previousListed: boolean, locationName = 'Dubai') => ({ keyword, position, previousPosition, previousListed, baselinePosition: null, rankingUrl: position ? 'https://demo.example.com/a' : null, locationName, ...col });
+    const feed = { runId: ext, domain, department: 'SEO' as const, checkedOn: '2026-12-29', baselineOn: '2026-10-01', comparedOn: '2026-12-16', clientReportOn: null, sourceFilename: 'Button Co.xlsx', reportSentAt: null, keywords: [kw('site guards', 2, 9, true), kw('top guards', null, null, true), kw('new guards', null, null, false), kw('site guards (Sharjah)', 1, 2, true, 'Sharjah')] };
+    await importRankingRuns(ctx.prisma as never, [feed]);
+    const check = await ctx.prisma.rankingCheck.findUniqueOrThrow({ where: { externalId: ext } });
+    const out = await excel('TEAM_MEMBER', check.id);
+    expect(out.name).toContain('Button Co.xlsx');
+    expect(out.rows).toEqual([
+      ['Keywords', 'Full URL', 'URL', 'Concatenate', 'Location', 'Domain', 'Language', 'Status', 'Previous (16th December 2026)', 'Ranks', 'Change', 'Ranking URL'],
+      ['site guards', 'demo.example.com', '*demo.*', 'site guards demo.example.com', 'Dubai', 'google.ae', 'English', 'Completed', '9', '2', '↑ +7', 'https://demo.example.com/a'],
+      ['top guards', 'demo.example.com', '*demo.*', 'top guards demo.example.com', 'Dubai', 'google.ae', 'English', 'Completed', 'Not in 100', 'Not in 100', '-', ''],
+      ['new guards', 'demo.example.com', '*demo.*', 'new guards demo.example.com', 'Dubai', 'google.ae', 'English', 'Completed', '-', 'Not in 100', '-', ''],
+      ['site guards', 'demo.example.com', '*demo.*', 'site guards demo.example.com', 'Sharjah', 'google.ae', 'English', 'Completed', '2', '1', '↑ +1', 'https://demo.example.com/a'],
+    ]);
+    // The file starts a new run as it is, and comes back as the verified Excel in any order.
+    const again = await put('TEAM_MEMBER', '/queue', xlsx(out.rows), { clientId, department: 'SEO' }, 'again.xlsx');
+    expect((again.body as RankingRunCreatedView).run.totalRows).toBe(4);
+    const results = await put('TEAM_MEMBER', '/queue', xlsx([['Keywords', 'Status', 'Ranks'], ['site guards', 'Completed', 2]]), { clientId, department: 'SEO' }, 'results.xlsx');
+    expect(results.status).toBe(400);
+    expect(JSON.stringify(results.body)).toContain('This looks like a results file');
+    const [head, ...rows] = out.rows;
+    const fixed = [head!, ...rows.reverse().map((r) => (r[4] === 'Sharjah' ? r.map((c, x) => (x === 9 ? '3' : c)) : r))];
+    const ok = await put('TEAM_MEMBER', `/runs/${check.id}/verified`, xlsx(fixed));
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    // The report covers the same dates.
+    expect(ok.body).toMatchObject({ periodStart: '2026-12-16', periodEnd: '2026-12-29' });
+    const after = await excel('TEAM_MEMBER', check.id);
+    expect(after.rows.slice(1).map((r) => [r[0], r[4], r[9], r[10]])).toEqual([['site guards', 'Dubai', '2', '↑ +7'], ['top guards', 'Dubai', 'Not in 100', '-'], ['new guards', 'Dubai', 'Not in 100', '-'], ['site guards', 'Sharjah', '3', '↓ -1']]);
+    // The next copy keeps what was corrected here.
+    await importRankingRuns(ctx.prisma as never, [{ ...feed, comparedOn: '2026-12-01' }]);
+    expect((await excel('TEAM_MEMBER', check.id)).rows).toEqual(after.rows);
+  });
+
+  it('a draft written before SERP Console said the comparison takes its date, and keeps the words of the team', async () => {
+    const ext = `btn-step-${RUN}`;
+    const check = (await seo(ext, '2026-12-29', [['red widgets', 4, 5]], null, { comparedOn: '2026-12-22' }))!;
+    const draft = (await post('TEAM_MEMBER', `/runs/${check.id}/report`)).body as RankingReportView;
+    expect(draft).toMatchObject({ periodStart: '2026-12-22' });
+    await patch('TEAM_MEMBER', `/reports/${draft.id}`, { body: `Our own words. ${draft.body}` });
+    await seo(ext, '2026-12-29', [['red widgets', 4, 9]], null, { comparedOn: '2026-12-16' });
+    const now = (await get('TEAM_MEMBER', `/reports/${draft.id}`)).body as RankingReportView;
+    expect(now).toMatchObject({ periodStart: '2026-12-16', subject: `${clientName} Keyword Ranking Report 16th December 2026 - 29th December 2026` });
+    expect(now.body).toBe(`Our own words. ${draft.body}`.replaceAll('22nd December 2026', '16th December 2026'));
   });
 });
 

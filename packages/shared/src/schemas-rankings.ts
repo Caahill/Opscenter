@@ -22,6 +22,11 @@ export const SerpConsoleRun = z.object({
   department: z.enum(RANKING_DEPARTMENTS),
   checkedOn: z.string().date(),
   baselineOn: z.string().date().nullable(),
+  /** The day of the ranks in previousPosition; null when there is nothing to compare with. */
+  comparedOn: z.string().date().nullish(),
+  /** The day these ranks became the client's baseline (report sent or imported); null for every other run. */
+  clientReportOn: z.string().date().nullish(),
+  sourceFilename: z.string().trim().max(200).nullish(),
   reportSentAt: z.string().datetime({ offset: true }).nullable(),
   keywords: z
     .array(
@@ -29,8 +34,16 @@ export const SerpConsoleRun = z.object({
         keyword: z.string().trim().min(1).max(300),
         position,
         previousPosition: position,
+        /** In the comparison, even when not in the top 100 then. */
+        previousListed: z.boolean().optional(),
         baselinePosition: position,
         rankingUrl: z.string().trim().max(2000).nullable(),
+        // The keyword Excel's own columns, in the file's order.
+        fullUrl: z.string().trim().max(2000).nullish(),
+        targetUrl: z.string().trim().max(2000).nullish(),
+        locationName: z.string().trim().max(300).nullish(),
+        seDomain: z.string().trim().max(100).nullish(),
+        languageName: z.string().trim().max(100).nullish(),
       }),
     )
     .max(5000),

@@ -27,6 +27,18 @@ export function changeLabel(now: number | null, before: number | null): string {
   return now < before ? `↑ +${before - now}` : `↓ -${now - before}`;
 }
 
+/** The keyword as in the file: a second copy for another location is saved with the location in its name. */
+function plainName(k: { keyword: string; locationName: string | null }, all: ReadonlyArray<{ keyword: string }>): string {
+  const end = ` (${k.locationName ?? ''})`;
+  if (!k.locationName || !k.keyword.endsWith(end)) return k.keyword;
+  const plain = k.keyword.slice(0, -end.length);
+  return all.some((o) => normalizeKeyword(o.keyword) === normalizeKeyword(plain)) ? plain : k.keyword;
+}
+
+/** The keyword file's columns of a SERP Console run, kept when its ranks are corrected. */
+const fileColumns = (k: { rowNumber: number | null; fullUrl: string | null; targetUrl: string | null; locationName: string | null; seDomain: string | null; languageName: string | null } | undefined) =>
+  k ? { rowNumber: k.rowNumber, fullUrl: k.fullUrl, targetUrl: k.targetUrl, locationName: k.locationName, seDomain: k.seDomain, languageName: k.languageName } : {};
+
 @Injectable()
 export class RankingChecksService {
   constructor(
@@ -43,37 +55,55 @@ export class RankingChecksService {
 
   async excel(v: AuthedViewer, scopes: Scope[], checkId: string) {
     const check = await this.reports.check(v, scopes, checkId);
-    const [run, keywords, period] = await Promise.all([
+    const [run, keywords] = await Promise.all([
       this.runOf(check.id),
-      this.prisma.rankingKeyword.findMany({ where: { checkId: check.id }, orderBy: [{ position: { sort: 'asc', nulls: 'last' } }, { keyword: 'asc' }] }),
-      this.reports.period(check),
+      this.prisma.rankingKeyword.findMany({ where: { checkId: check.id }, orderBy: [{ rowNumber: { sort: 'asc', nulls: 'last' } }, { position: { sort: 'asc', nulls: 'last' } }, { keyword: 'asc' }] }),
     ]);
-    const compared = keywords.some((k) => k.previousPosition !== null);
-    const start = check.report?.periodStart ?? period.start;
-    const previousHead = compared && start < check.checkedOn ? `Previous (${ordinalDate(start)})` : 'Previous';
+    // Without ranks to compare with, the file has no Previous and Change columns (as SERP Console).
+    const compared = check.comparedOn;
     const byName = new Map(keywords.map((k) => [k.keyword, k]));
     const rank = (p: number | null) => p ?? NOT_IN_100;
-    const cells = (k: (typeof keywords)[number]): Cell[] => [k.previousPosition ?? (compared ? '-' : ''), rank(k.position), compared ? changeLabel(k.position, k.previousPosition) : '-', k.rankingUrl ?? ''];
+    const cells = (k: (typeof keywords)[number]): Cell[] => [
+      ...(compared ? [k.previousPosition ?? (k.previousListed ? NOT_IN_100 : '-')] : []),
+      rank(k.position),
+      ...(compared ? [changeLabel(k.position, k.previousPosition)] : []),
+      k.rankingUrl ?? '',
+    ];
+    const file = (keyword: string, r: { fullUrl: string | null; targetUrl: string | null; locationName: string | null; seDomain: string | null; languageName: string | null }): Cell[] =>
+      [keyword, r.fullUrl ?? '', r.targetUrl ?? '', `${keyword} ${r.fullUrl ?? ''}`.trim(), r.locationName ?? '', r.seDomain ?? '', r.languageName ?? ''];
+    const fileHead: Array<[string, number]> = [['Keywords', 40], ['Full URL', 30], ['URL', 24], ['Concatenate', 50], ['Location', 22], ['Domain', 16], ['Language', 12]];
+    const rankHead: Array<[string, number]> = [
+      ['Status', 12],
+      ...(compared ? [[`Previous (${ordinalDate(compared)})`, 28] as [string, number]] : []),
+      ['Ranks', 12],
+      ...(compared ? [['Change', 10] as [string, number]] : []),
+      ['Ranking URL', 60],
+    ];
 
     let head: Array<[string, number]>;
     let rows: Cell[][];
     if (run) {
-      head = [['Keywords', 40], ['Full URL', 30], ['URL', 24], ['Location', 22], ['Domain', 16], ['Language', 12], ['Status', 12], [previousHead, 22], ['Ranks', 12], ['Change', 10], ['Ranking URL', 60]];
+      head = [...fileHead, ...rankHead];
       const names = new Map(this.named(run.rows));
       rows = run.rows.map((r) => {
         const k = byName.get(names.get(r.id) ?? '');
-        const own: Cell[] = [r.keyword, r.fullUrl ?? '', r.targetUrl, r.locationName, r.seDomain, r.languageName];
+        const own = file(r.keyword, r);
         if (r.status === 'DONE' && k) return [...own, 'Completed', ...cells(k)];
-        return [...own, r.status === 'FAILED' ? 'Failed' : r.status === 'DONE' ? 'Completed' : 'Pending', '', r.status === 'DONE' ? rank(r.position) : '', '-', r.rankingUrl ?? ''];
+        return [...own, r.status === 'FAILED' ? 'Failed' : r.status === 'DONE' ? 'Completed' : 'Pending', ...(compared ? [''] : []), r.status === 'DONE' ? rank(r.position) : '', ...(compared ? ['-'] : []), r.rankingUrl ?? ''];
       });
+    } else if (keywords.some((k) => k.targetUrl)) {
+      head = [...fileHead, ...rankHead];
+      rows = keywords.map((k) => [...file(plainName(k, keywords), k), 'Completed', ...cells(k)]);
     } else {
-      head = [['Keywords', 40], ['Status', 12], [previousHead, 22], ['Ranks', 12], ['Change', 10], ['Ranking URL', 60]];
+      // An old report imported in SERP Console: only keywords and ranks exist.
+      head = [['Keywords', 40], ...rankHead];
       rows = keywords.map((k) => [k.keyword, 'Completed', ...cells(k)]);
     }
     const sheet = new ReportSheet('Keywords');
     sheet.rows.push({ cells: head.map(([h]) => h), style: 'head' }, ...rows.map((c) => ({ cells: c, style: 'body' as const })));
     sheet.widths.push(...head.map(([, w]) => w));
-    const name = run ? `${cleanName(run.sourceFilename).replace(/\.xlsx?$/i, '')}.xlsx` : `${cleanName(check.client.companyName)} - Keyword Rankings - ${ordinalDate(check.checkedOn)}.xlsx`;
+    const source = run?.sourceFilename ?? check.sourceFilename;
+    const name = source ? `${cleanName(source).replace(/\.xlsx?$/i, '')}.xlsx` : `${cleanName(check.client.companyName)} - Keyword Rankings - ${ordinalDate(check.checkedOn)}.xlsx`;
     return { bytes: buildReportXlsx([sheet]), name };
   }
 
@@ -108,8 +138,10 @@ export class RankingChecksService {
     }
     if (!parsed.rows.length) throw Errors.validation('file: the sheet has no keywords');
 
+    // Only the runs compared with this one: the day it was checked, or the day its report went out.
+    const days = [check.checkedOn, ...(check.clientReportOn ? [check.clientReportOn] : [])];
     const later = await this.prisma.rankingCheck.findMany({
-      where: { clientId: check.clientId, department: check.department, checkedOn: { gt: check.checkedOn } },
+      where: { clientId: check.clientId, department: check.department, checkedOn: { gt: check.checkedOn }, comparedOn: { in: days } },
       orderBy: { checkedOn: 'asc' },
       select: { id: true, reportSentAt: true, report: { select: { id: true } } },
     });
@@ -124,7 +156,7 @@ export class RankingChecksService {
     if (wasSent && !resend) throw Errors.needsYes('ALREADY_SENT', 'This report was already sent to the client');
 
     const added = changes.filter((c) => !old.has(c.name));
-    const compare = added.length ? await rankingComparison(this.prisma, { clientId: check.clientId, department: check.department }, changes.map((c) => c.name), check) : null;
+    const compare = added.length ? await rankingComparison(this.prisma, { clientId: check.clientId, department: check.department }, changes.map((c) => c.name), check, check.checkedOn) : null;
     const now = new Date();
     await this.prisma.$transaction(
       async (tx) => {
@@ -144,16 +176,18 @@ export class RankingChecksService {
             position: c.position,
             rankingUrl: c.rankingUrl,
             previousPosition: old.get(c.name)?.previousPosition ?? compare?.previous(c.name) ?? null,
+            previousListed: old.get(c.name)?.previousListed ?? compare?.previousListed(c.name) ?? false,
+            ...fileColumns(old.get(c.name)),
             baselinePosition: old.get(c.name)?.baselinePosition ?? compare?.baseline(c.name) ?? null,
           })),
         });
         await tx.rankingCheck.update({ where: { id: check.id }, data: { editedAt: now, verifiedFilename: cleanName(file.originalname) } });
-        // The next run was compared with the old ranks: move it along (no report has gone out for it).
-        if (later[0]) {
+        // Later runs were compared with the old ranks: move them along (no report has gone out for them).
+        for (const next of later) {
           for (const c of changes) {
             const before = old.get(c.name);
             if (before && before.position !== c.position)
-              await tx.rankingKeyword.updateMany({ where: { checkId: later[0].id, keyword: c.name, previousPosition: before.position }, data: { previousPosition: c.position } });
+              await tx.rankingKeyword.updateMany({ where: { checkId: next.id, keyword: c.name, previousPosition: before.position }, data: { previousPosition: c.position } });
           }
         }
         await this.audit.record(v.userId, 'RANKING_VERIFIED_UPLOAD', 'RankingCheck', check.id, { keywords: changes.length, resend: wasSent }, tx);
@@ -181,11 +215,23 @@ export class RankingChecksService {
     return done.flatMap((d, i) => (names[i] ? [{ name: names[i], rowId: d.row.id as string | null, position: d.file!.position, rankingUrl: d.file!.rankingUrl }] : []));
   }
 
-  private matchKeywords(keywords: Array<{ keyword: string }>, file: VerifiedRow[]) {
-    const left = new Map<string, VerifiedRow[]>();
-    for (const f of file) left.set(normalizeKeyword(f.keyword), [...(left.get(normalizeKeyword(f.keyword)) ?? []), f]);
-    const found = keywords.map((k) => ({ name: k.keyword, file: left.get(normalizeKeyword(k.keyword))?.shift() }));
-    this.assertSame(found.filter((f) => !f.file).length, [...left.values()].flat());
+  private matchKeywords(keywords: Array<{ keyword: string; locationName: string | null }>, file: VerifiedRow[]) {
+    const left = [...file];
+    // The first row that fits, once: by the run's name for it, or by the file's keyword and location.
+    const take = (fits: (f: VerifiedRow) => boolean) => {
+      const at = left.findIndex(fits);
+      return at < 0 ? undefined : left.splice(at, 1)[0];
+    };
+    const same = (a: string | null, b: string | null) => normalizeKeyword(a ?? '') === normalizeKeyword(b ?? '');
+    const found = keywords.map((k) => {
+      const plain = plainName(k, keywords);
+      const twice = keywords.some((o) => o !== k && same(plainName(o, keywords), plain));
+      return {
+        name: k.keyword,
+        file: take((f) => same(f.keyword, plain) && (!twice || !f.locationName || same(f.locationName, k.locationName))) ?? take((f) => same(f.keyword, k.keyword)),
+      };
+    });
+    this.assertSame(found.filter((f) => !f.file).length, left);
     return found.map((f) => ({ name: f.name, rowId: null as string | null, position: f.file!.position, rankingUrl: f.file!.rankingUrl }));
   }
 
