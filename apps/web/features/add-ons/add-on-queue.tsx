@@ -18,7 +18,7 @@ export function AddOnQueue({ requests, canQuote }: { requests: AddOnView[]; canQ
     <Card id="add-ons" className="mb-4" data-testid="add-on-queue">
       <Label>Add-on requests</Label>
       <p className="mt-1 text-[12px] text-muted">The team asked for more than the client&apos;s package gives. Make a quotation, or mark it not needed.</p>
-      <ul className="mt-3 divide-y divide-surface-alt text-[14px]">
+      <ul className="mt-3 divide-y divide-border text-[14px]">
         {requests.map((r) => (
           <li key={r.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
             <div className="min-w-0">

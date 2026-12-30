@@ -18,6 +18,8 @@ describe('grants.expire', () => {
     expect(JOBS['grants.expire'].cron).toBe('0 * * * *');
     expect(JOBS['cycle.generate'].cron).toBe('30 0 * * *');
     expect(JOBS['search.reindex'].cron).toBe('0 3 * * *');
+    // "Tell me when it is free" has to come within a minute.
+    expect(JOBS['pods.watch'].cron).toBe('* * * * *');
   });
 });
 

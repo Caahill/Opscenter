@@ -16,12 +16,15 @@ import {
 import { useState, type FormEvent } from 'react';
 import { send, useAction } from '@/lib/client';
 
+/** A field with its question above it. */
+const LABEL = 'grid gap-2 text-[14.5px] font-semibold [&_input]:font-normal [&_textarea]:font-normal';
+
 const empty = { userId: '', startDate: '', endDate: '', halfDay: false, halfDayPart: 'FIRST' as HalfDayPart, kind: 'PLANNED' as LeaveKind, reason: '' };
 
 /** 1st half / 2nd half switch, shown only for half days. */
 function HalfPicker({ value, onChange, compact = false }: { value: HalfDayPart; onChange: (v: HalfDayPart) => void; compact?: boolean }) {
   return (
-    <div role="radiogroup" aria-label="Which half of the day" className="inline-flex rounded-md border border-border p-0.5">
+    <div role="radiogroup" aria-label="Which half of the day" className="inline-flex rounded-full bg-surface p-0.5">
       {HALF_DAY_PARTS.map((p) => (
         <Button
           key={p}
@@ -66,7 +69,7 @@ export function LeaveForm({ users }: { users: UserView[] }) {
   }
 
   return (
-    <form onSubmit={save} className="mt-3 grid gap-2" aria-label="Record leave">
+    <form onSubmit={save} className="mt-4 grid gap-3" aria-label="Record leave">
       <NativeSelect required aria-label="Person" value={form.userId} onChange={(e) => setForm({ ...form, userId: e.target.value })}>
         <option value="">Who is out?</option>
         {users.map((u) => (
@@ -75,18 +78,18 @@ export function LeaveForm({ users }: { users: UserView[] }) {
           </option>
         ))}
       </NativeSelect>
-      <div className="grid grid-cols-2 gap-2">
-        <label className="text-[13px] text-muted">
+      <div className="grid gap-3 min-[420px]:grid-cols-2">
+        <label className={LABEL}>
           From
           <Input type="date" required value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
         </label>
-        <label className="text-[13px] text-muted">
+        <label className={LABEL}>
           To
           <Input type="date" disabled={form.halfDay} value={form.halfDay ? form.startDate : form.endDate} min={form.startDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} />
         </label>
       </div>
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
-        <label className="flex items-center gap-2 text-[14px]">
+        <label className="flex items-center gap-2.5 text-[15px]">
           <Checkbox checked={form.halfDay} onCheckedChange={(v) => setForm({ ...form, halfDay: v === true })} />
           Half day
         </label>
@@ -117,7 +120,7 @@ const REQUEST_KINDS: LeaveKind[] = ['PLANNED', 'SICK', 'OTHER'];
 const emptyRequest = { startDate: '', endDate: '', halfDay: false, halfDayPart: 'FIRST' as HalfDayPart, kind: 'PLANNED' as LeaveKind, reason: '', coverUserId: '' };
 
 /** Your own leave request (22 Dec 2026): your Team Leader approves first, then HR. */
-export function RequestLeaveForm({ people, straightToHr }: { people: UserView[]; straightToHr: boolean }) {
+export function RequestLeaveForm({ people }: { people: UserView[] }) {
   const { run, error, busy } = useAction();
   const [form, setForm] = useState(emptyRequest);
   const [done, setDone] = useState<string | null>(null);
@@ -144,16 +147,14 @@ export function RequestLeaveForm({ people, straightToHr }: { people: UserView[];
   }
 
   return (
-    <form onSubmit={save} className="mt-3 grid gap-2" aria-label="Request leave">
-      <p className="text-[13px] text-muted">
-        {straightToHr ? 'HR or an Admin approves it.' : 'Your Team Leader approves it first, then HR.'} Until then your hours still count.
-      </p>
-      <div className="grid grid-cols-2 gap-2">
-        <label className="text-[13px] text-muted">
+    <form onSubmit={save} className="mt-1 grid gap-4" aria-label="Request leave">
+      <p className="mb-1 text-[15.5px] text-muted">Until it is approved, your hours still count.</p>
+      <div className="grid gap-3 min-[420px]:grid-cols-2">
+        <label className={LABEL}>
           From
           <Input type="date" required min={today} value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
         </label>
-        <label className="text-[13px] text-muted">
+        <label className={LABEL}>
           To
           <Input
             type="date"
@@ -165,33 +166,37 @@ export function RequestLeaveForm({ people, straightToHr }: { people: UserView[];
         </label>
       </div>
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
-        <label className="flex items-center gap-2 text-[14px]">
+        <label className="flex items-center gap-2.5 text-[15px]">
           <Checkbox checked={form.halfDay} onCheckedChange={(v) => setForm({ ...form, halfDay: v === true })} />
           Half day
         </label>
         {form.halfDay ? <HalfPicker value={form.halfDayPart} onChange={(p) => setForm({ ...form, halfDayPart: p })} /> : null}
       </div>
-      <NativeSelect aria-label="Type of leave" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as LeaveKind })}>
-        {REQUEST_KINDS.map((k) => (
-          <option key={k} value={k}>
-            {LEAVE_KIND_LABELS[k]}
-          </option>
-        ))}
-      </NativeSelect>
-      <NativeSelect aria-label="Who covers your work" value={form.coverUserId} onChange={(e) => setForm({ ...form, coverUserId: e.target.value })}>
-        <option value="">Who covers your work? (optional)</option>
-        {people.map((u) => (
-          <option key={u.id} value={u.id}>
-            {u.name}
-          </option>
-        ))}
-      </NativeSelect>
-      <Textarea
-        className="min-h-16"
-        placeholder="Reason (optional, seen by HR and Admin only)"
-        value={form.reason}
-        onChange={(e) => setForm({ ...form, reason: e.target.value })}
-      />
+      <label className={LABEL}>
+        Type
+        <NativeSelect aria-label="Type of leave" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as LeaveKind })}>
+          {REQUEST_KINDS.map((k) => (
+            <option key={k} value={k}>
+              {LEAVE_KIND_LABELS[k]}
+            </option>
+          ))}
+        </NativeSelect>
+      </label>
+      <label className={LABEL}>
+        Who covers your work? (optional)
+        <NativeSelect aria-label="Who covers your work" value={form.coverUserId} onChange={(e) => setForm({ ...form, coverUserId: e.target.value })}>
+          <option value="">Choose a colleague</option>
+          {people.map((u) => (
+            <option key={u.id} value={u.id}>
+              {u.name}
+            </option>
+          ))}
+        </NativeSelect>
+      </label>
+      <label className={LABEL}>
+        Reason (optional, seen by HR and Admin only)
+        <Textarea className="min-h-[82px]" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
+      </label>
       <Button type="submit" disabled={busy}>
         Send request
       </Button>
@@ -308,7 +313,7 @@ export function HolidayForm() {
     <form onSubmit={save} className="mt-4 grid gap-2" aria-label="Add a holiday">
       <p className="text-sm font-medium">Add a holiday</p>
       <Input required placeholder="Holiday name, e.g. Diwali" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-      <div className="grid grid-cols-[1fr_64px_auto] gap-2">
+      <div className="grid grid-cols-[minmax(0,1fr)_64px_auto] gap-2">
         <Input type="date" required aria-label="Holiday date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
         <Input required aria-label="Location" title="Country code, e.g. IN" maxLength={2} className="text-center uppercase" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value.toUpperCase() })} />
         <Button type="submit" disabled={busy}>
@@ -324,7 +329,7 @@ export function RemoveHoliday({ id, name }: { id: string; name: string }) {
   const { run, busy } = useAction();
   return (
     <ConfirmButton
-      className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'size-8 text-muted opacity-60 hover:bg-[#fef2f2] hover:text-error group-hover:opacity-100 focus-visible:opacity-100')}
+      className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'size-8 text-muted opacity-60 hover:bg-error-soft hover:text-error group-hover:opacity-100 focus-visible:opacity-100')}
       disabled={busy}
       aria-label={`Remove ${name}`}
       trigger={

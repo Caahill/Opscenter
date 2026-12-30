@@ -60,7 +60,7 @@ export function PipelineEditor({ pipeline, title }: { pipeline: PipelineView; ti
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <h2 className="font-display text-[18px] font-[650]">{title}</h2>
+          <h2 className="font-display text-[18px] font-semibold">{title}</h2>
           <Chip tone="muted">v{pipeline.version}</Chip>
           <Chip tone="muted">{plural(pipeline.projectCount, 'project')}</Chip>
         </div>

@@ -25,7 +25,7 @@ export function DevLogin({ users }: { users: DevUserView[] }) {
 
   return (
     <div className="mt-4">
-      <ul className="divide-y divide-surface-alt overflow-hidden rounded-lg border border-border">
+      <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
         {users.map((u) => (
           <li key={u.id}>
             <Button

@@ -3,9 +3,11 @@ import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Res } from '@
 import { present, type Scope } from '@opshub/policy';
 import {
   MisRangeQuery,
+  MisRemindInput,
   UpdateWorkLogInput,
   WorkLogInput,
   type MisRangeQuery as MisRange,
+  type MisRemindInput as MisRemind,
   type UpdateWorkLogInput as UpdateWorkLog,
   type WorkLogInput as WorkLogBody,
 } from '@opshub/shared';
@@ -93,6 +95,13 @@ export class WorkLogController {
   @Requires('mis.read')
   team(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Query(new ZodPipe(MisRangeQuery)) q: MisRange) {
     return this.log.team(v, s, q);
+  }
+
+  /** "Remind": an alert to each person whose Daily Log is not complete that day. */
+  @Post('mis/remind')
+  @Requires('mis.read')
+  remind(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Body(new ZodPipe(MisRemindInput)) body: MisRemind) {
+    return this.log.remind(v, s, body);
   }
 
   @Get('mis/export')

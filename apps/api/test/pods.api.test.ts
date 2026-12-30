@@ -3,6 +3,7 @@
 // Invented people only. Each run books a different far-future week, on its own spaces.
 import type { PodBookingView, PodDayView, PodFreeView, PodNowView, PodSpaceView, RecruitCandidateView, RecruitSettingsView } from '@opshub/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { releasePodWatches } from '@opshub/db';
 import { AS, RUN, startApp, type TestContext } from './helpers';
 
 type Who = keyof typeof AS;
@@ -175,6 +176,41 @@ describe('booking', () => {
     const a = now.find((n) => n.spaceId === A.id)!;
     expect(['FREE', 'BOOKED', 'CLOSED']).toContain(a.state);
     expect(now.map((n) => n.spaceId)).not.toContain(undefined);
+  });
+});
+
+describe('Tell me when it is free', () => {
+  it('every role may ask; a space that is free or closed now has nothing to wait for', async () => {
+    for (const who of ROLES) {
+      // A has no booking today, so it is free, or closed outside office hours.
+      expect((await post(who, `pods/spaces/${A.id}/watch`)).status, who).toBe(422);
+      expect((await del(who, `pods/spaces/${A.id}/watch`)).status, who).toBe(200);
+    }
+    expect((await post('TEAM_MEMBER', 'pods/spaces/nope/watch')).status).toBe(404);
+  });
+
+  it('tells each person once when the space is free, and drops watches when the day is over', async () => {
+    const p = ctx.prisma;
+    const day = dayOf(4);
+    const [member, pm] = [await ctx.userId(AS.TEAM_MEMBER), await ctx.userId(AS.PM_OWN)];
+    expect((await book('ADMIN', A, day, '10:00', '11:00')).status).toBe(201);
+    const watch = (userId: string, hhmm: string) => p.podWatch.create({ data: { spaceId: A.id, userId, createdAt: new Date(t(day, hhmm)) } });
+    await watch(member, '10:10');
+    const alerts = () => p.notification.findMany({ where: { kind: 'POD_FREE', userId: { in: [member, pm] }, title: `${A.name} is free now` } });
+
+    expect((await releasePodWatches(p, new Date(t(day, '10:30')))).told).toBe(0);
+    expect(await alerts()).toEqual([]);
+    // Two runners at the same minute send one alert.
+    await Promise.all([releasePodWatches(p, new Date(t(day, '11:00'))), releasePodWatches(p, new Date(t(day, '11:00')))]);
+    const got = await alerts();
+    expect(got).toHaveLength(1);
+    expect(got[0]).toMatchObject({ userId: member, link: '/pods', body: 'Free until 6:30 PM. Book it before someone else does.' });
+    expect(await p.podWatch.count({ where: { spaceId: A.id } })).toBe(0);
+
+    await watch(pm, '10:20');
+    await releasePodWatches(p, new Date(t(day, '18:30')));
+    expect(await p.podWatch.count({ where: { spaceId: A.id } })).toBe(0);
+    expect(await alerts()).toHaveLength(1);
   });
 });
 

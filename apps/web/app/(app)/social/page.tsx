@@ -14,7 +14,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
   const me = await getMe();
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: me.timezone || 'Asia/Kolkata' }).format(new Date());
   return (
-    <div className="grid gap-4">
+    <div>
       <PageHeader
         title="Social Media Tracker"
         description="Each post goes from content plan to client approval, design, review, client approval and posting. Click the button on a post when it moves on."

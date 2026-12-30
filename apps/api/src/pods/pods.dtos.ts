@@ -40,6 +40,7 @@ export const PodNowDto = defineDto('PodNow', {
   state: 'podNow.state',
   until: 'podNow.until',
   nextFreeAt: 'podNow.nextFreeAt',
+  watching: 'podNow.watching',
 });
 
 export const PodFreeDto = defineDto('PodFree', {

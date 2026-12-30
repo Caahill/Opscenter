@@ -48,7 +48,7 @@ export function ProjectTasks({ project, users, canCreate }: { project: ProjectDe
           </Button>
         ) : null}
       </div>
-      <ul className="mt-3 divide-y divide-surface-alt">
+      <ul className="mt-3 divide-y divide-border">
         {tasks.map((t) => (
           <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-[14px]">
             <div className="min-w-0">
@@ -56,7 +56,7 @@ export function ProjectTasks({ project, users, canCreate }: { project: ProjectDe
                 {t.title}
               </Link>
               <p className="text-[13px] text-muted">
-                {t.assigneeName ?? <span className="font-medium text-[#b45309]">Unassigned</span>}
+                {t.assigneeName ?? <span className="font-medium text-warning-ink">Unassigned</span>}
                 {t.dueDate ? (
                   <span className={isOverdue(t.dueDate, t.statusType) ? 'font-medium text-error' : undefined}>
                     {` · due ${formatDate(t.dueDate)}`}
@@ -81,7 +81,7 @@ export function ProjectTasks({ project, users, canCreate }: { project: ProjectDe
       </ul>
 
       {canCreate ? (
-        <form onSubmit={add} className="mt-4 grid gap-2 border-t border-surface-alt pt-4 md:grid-cols-[1fr_180px]">
+        <form onSubmit={add} className="mt-4 grid gap-2 border-t border-border pt-4 md:grid-cols-[1fr_180px]">
           <Input placeholder="New task" required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
           <NativeSelect value={form.assigneeId} onChange={(e) => setForm({ ...form, assigneeId: e.target.value })} aria-label="Assignee">
             <option value="">Unassigned</option>

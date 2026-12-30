@@ -16,8 +16,8 @@ test('SEO member adds two blogs for Demo Co and moves one forward', async ({ pag
   await page.getByRole('button', { name: 'Everyone' }).click();
   await expect(page.getByText('Blog 1')).toBeVisible();
   await expect(page.getByText('Blog 2')).toBeVisible();
-  await page.getByRole('button', { name: 'Written ›' }).first().click();
-  await expect(page.getByRole('button', { name: 'Images ready ›' })).toBeVisible();
+  await page.getByRole('button', { name: 'Mark written' }).first().click();
+  await expect(page.getByRole('button', { name: 'Images ready' })).toBeVisible();
 });
 
 test('Content Tracker is not in the menu for Accounts', async ({ page }) => {

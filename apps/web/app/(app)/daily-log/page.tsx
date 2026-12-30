@@ -2,7 +2,7 @@
 // work with the time it took. The week row at the top shows which days are filled (8 hours), short or
 // not filled; a missed past day is red with "Fill now". A ring shows today's hours against the day goal.
 import { addDays, dayDate, todayIn, ymd, type MeView, type MisDayView, type MisOptionsView, type WorkLogView } from '@opshub/shared';
-import { Card, CardTitle, Chip, EmptyState, PageHeader, Progress, type ChipTone } from '@opshub/ui';
+import { buttonVariants, Card, Chip, EmptyState, Label, PageHeader, Progress, Ring, type ChipTone } from '@opshub/ui';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { api } from '@/lib/api';
@@ -87,14 +87,13 @@ export default async function DailyLogPage({ searchParams }: { searchParams: Pro
   const link = (params: Record<string, string>) => `/daily-log?${new URLSearchParams(params).toString()}`;
   const exportHref = (f: string, t: string) => `/api/v1/me/mis/export?from=${f}&to=${t}`;
   const thisMonth = monthRange(today.slice(0, 7));
-  const seg = (on: boolean) => `rounded-md px-3 py-1.5 text-[14px] font-medium ${on ? 'bg-primary text-on-primary' : 'text-muted hover:text-body'}`;
-  const dlBtn = 'inline-flex items-center gap-1.5 rounded-lg border border-border bg-canvas px-3 py-2 text-[14px] font-medium hover:bg-surface-alt';
+  const seg = (on: boolean) => `inline-flex min-h-10 items-center rounded-full px-4 text-[15px] font-semibold ${on ? 'bg-primary text-on-primary' : 'text-muted hover:text-body'}`;
+  const dlBtn = buttonVariants({ variant: 'outline', size: 'sm' });
 
   const dayBox = (d: MisDayView, opts: { inMonth?: boolean } = {}) => {
     const on = !monthView && d.date === day;
     const s = STATE[d.state];
     const p = d.target ? Math.min(100, (d.minutes / d.target) * 100) : d.minutes ? 100 : 0;
-    const off = d.state === 'weekend' || d.state === 'holiday' || d.state === 'leave';
     const late = missed(d);
     return (
       <Link
@@ -103,36 +102,30 @@ export default async function DailyLogPage({ searchParams }: { searchParams: Pro
         aria-current={on ? 'date' : undefined}
         aria-label={late ? `${fmt(d.date)}, not filled. Fill now` : undefined}
         data-testid="log-day"
-        className={`flex h-full flex-col items-center gap-1 rounded-xl border px-2 py-3 text-center transition-colors ${
-          on
-            ? 'border-primary bg-primary text-on-primary'
-            : late
-              ? 'border-error bg-error/5 hover:bg-error/10'
-              : off
-                ? 'border-border bg-surface-alt'
-                : 'border-border bg-canvas hover:border-border-strong'
+        className={`flex h-full min-h-[119px] flex-col items-center rounded-section px-3 pt-[15px] pb-3.5 text-center transition-colors ${
+          on ? 'bg-primary text-on-primary' : late ? 'bg-error-soft hover:bg-error-soft/70' : 'bg-surface hover:bg-surface-alt'
         } ${opts.inMonth === false ? 'opacity-40' : ''}`}
       >
-        <span className={`font-mono text-[11px] font-medium tracking-wide uppercase ${on ? 'opacity-80' : 'text-muted'}`}>{d.date === today ? 'Today' : wd.format(dayDate(d.date))}</span>
-        <span className="text-[15px] font-semibold">{dm.format(dayDate(d.date))}</span>
-        <Progress value={p} className={`my-1 w-4/5 ${on ? 'bg-white/25' : ''}`} barClassName={on ? 'bg-white' : d.state === 'filled' ? 'bg-success' : d.state === 'missing' || d.state === 'half' ? 'bg-error' : 'bg-primary'} />
+        <span className={`font-mono text-[12px] uppercase ${on ? 'opacity-80' : 'text-muted'}`}>{d.date === today ? 'Today' : wd.format(dayDate(d.date))}</span>
+        <span className="mt-1.5 text-[16px] font-bold tracking-[-0.01em]">{dm.format(dayDate(d.date))}</span>
+        <Progress value={p} className={`mt-2.5 mb-3 h-[5px] w-[86%] ${on ? 'bg-white/25' : late ? 'bg-error/15' : ''}`} barClassName={on ? 'bg-leaf' : d.state === 'filled' ? 'bg-success' : d.state === 'missing' || d.state === 'half' ? 'bg-error' : 'bg-primary'} />
         {late && !on ? (
-          <span className="text-[13px] font-semibold text-error underline">Fill now</span>
+          <span className="text-[14px] leading-tight font-bold text-error underline underline-offset-2">Fill now</span>
         ) : (
-          <span className={`text-[13px] tabular-nums ${on ? '' : 'text-muted'}`}>{d.minutes ? hrs(d.minutes) : s.label && d.state !== 'missing' ? s.label : '-'}</span>
+          <span className={`text-[14px] leading-tight tabular-nums ${on ? '' : 'text-muted'}`}>{d.minutes ? hrs(d.minutes) : s.label && d.state !== 'missing' ? s.label : '-'}</span>
         )}
       </Link>
     );
   };
 
   const periodNav = (
-    <div className="flex items-center rounded-lg border border-border bg-canvas text-[14px]">
+    <div className="flex min-h-[38px] items-center rounded-md bg-surface-alt px-2 text-[15.5px]">
       <Link
         aria-label={monthView ? 'Previous month' : 'Previous week'}
         href={monthView ? link({ view: 'month', month: shiftMonth(month, -1) }) : link({ week: ymd(addDays(dayDate(week), -7)) })}
-        className="px-2.5 py-2 hover:bg-surface-alt"
+        className="rounded-sm px-2.5 py-2 hover:bg-track"
       >
-        ‹
+        <Icon name="chevron" size={14} className="rotate-180" />
       </Link>
       <span className="px-2 font-medium">
         {monthView
@@ -143,28 +136,30 @@ export default async function DailyLogPage({ searchParams }: { searchParams: Pro
         <Link
           aria-label={monthView ? 'Next month' : 'Next week'}
           href={monthView ? link({ view: 'month', month: shiftMonth(month, 1) }) : link({ week: ymd(addDays(dayDate(week), 7)) })}
-          className="px-2.5 py-2 hover:bg-surface-alt"
+          className="rounded-sm px-2.5 py-2 hover:bg-track"
         >
-          ›
+          <Icon name="chevron" size={14} />
         </Link>
       ) : (
-        <span className="px-2.5 py-2 text-muted/50">›</span>
+        <span aria-hidden className="px-2.5 py-2 text-muted/60">
+            <Icon name="chevron" size={14} />
+          </span>
       )}
     </div>
   );
 
   return (
-    <div className="mx-auto max-w-6xl pb-24">
+    <div className="pb-24">
       <PageHeader title="Daily Log & MIS" description="Your Daily Log is your MIS. Add one line per piece of work with the time it took. Your manager sees it on Team MIS and in the weekly Excel file." />
 
       {monthView ? null : (
-        <Card className="mb-6 p-5">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <Card className="mb-2">
+          <div className="mb-[18px] flex flex-wrap items-center justify-between gap-3">
             <div>
-              <CardTitle>Your week</CardTitle>
-              <p className="text-[14px] text-muted">
+              <Label className="text-[16px]">Your week</Label>
+              <p className="text-[15.5px] text-muted">
                 {missedDays.length ? (
-                  <span className="font-medium text-error">
+                  <span className="text-error">
                     {missedDays.length} {missedDays.length === 1 ? 'day' : 'days'} not filled. Click a red day to fill it now.
                   </span>
                 ) : (
@@ -182,41 +177,41 @@ export default async function DailyLogPage({ searchParams }: { searchParams: Pro
         </Card>
       )}
 
-      <Card id="log-form" className="mb-8 scroll-mt-20 p-5">
-        <div className="mb-5 flex flex-wrap items-center gap-6 border-b border-border pb-5">
+      <Card id="log-form" className="mb-2 scroll-mt-20">
+        <div className="mb-4 flex flex-wrap items-center gap-6 border-b border-border pb-5">
           <ProgressRing
             value={onLeaveToday ? 0 : pct}
             label={onLeaveToday ? 'On leave today' : `${hrs(todayMin)} of ${hrs(target)} logged today`}
-            barClassName={pct >= 100 ? 'text-success' : 'text-primary'}
+            barClassName="text-success"
           >
             {onLeaveToday ? (
               <span className="text-[16px] font-semibold">On leave</span>
             ) : (
               <>
-                <span className="text-[24px] font-semibold tabular-nums">{hrs(todayMin)}</span>
-                <span className="text-[13px] text-muted">of {hrs(target)} today</span>
+                <span className="text-[23px] leading-tight font-bold tabular-nums">{hrs(todayMin)}</span>
+                <span className="text-[15px] text-muted">of {hrs(target)} today</span>
               </>
             )}
           </ProgressRing>
-          <div className="grid min-w-0 flex-1 gap-3">
+          <div className="grid min-w-0 flex-1 basis-60 gap-3.5">
             <div className="flex items-center gap-3">
-              <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary text-on-primary">
+              <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary text-on-primary">
                 <Icon name="pencil" size={20} />
               </span>
               <div>
-                <CardTitle>Log your work</CardTitle>
-                <p className="text-[14px] text-muted">Add one line for each piece of work, with the time it took.</p>
+                <Label className="text-[16px]">Log your work</Label>
+                <p className="text-[15.5px] text-muted">Add one line for each piece of work, with the time it took.</p>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {onLeaveToday ? (
-                <span className="rounded-full bg-surface-alt px-2.5 py-0.5 text-[12px] font-semibold text-muted">You are on leave today</span>
+                <Chip tone="muted">You are on leave today</Chip>
               ) : target && todayMin < target ? (
-                <span className="rounded-full bg-warning/15 px-2.5 py-0.5 text-[12px] font-semibold text-[#b45309]">
+                <Chip tone="warning">
                   {hrs(target - todayMin)} left{target === 240 ? ' · half day' : ''}
-                </span>
+                </Chip>
               ) : target ? (
-                <span className="rounded-full bg-success/15 px-2.5 py-0.5 text-[12px] font-semibold text-success">Day complete</span>
+                <Chip tone="success">Day complete</Chip>
               ) : null}
               {now ? (
                 <LeaveButtons
@@ -234,16 +229,16 @@ export default async function DailyLogPage({ searchParams }: { searchParams: Pro
         <LogWorkForm key={formDate} options={options_} defaults={{ date: formDate, minutes: Math.max(0, Math.min(480, Number(q.min) || 0)) }} today={today} />
       </Card>
 
-      <section aria-label="My MIS">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-[22px] font-semibold">
+      <section aria-label="My MIS" className="rounded-section bg-card p-[22px]">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-[24px] font-medium tracking-[-0.04em]">
             My MIS{' '}
-            <span className="text-[14px] font-normal text-muted">
+            <span className="text-subtle">
               {shown.length} {shown.length === 1 ? 'entry' : 'entries'} · {hrs(shownMinutes)}
             </span>
           </h2>
           <div className="flex flex-wrap items-center gap-2">
-            <nav aria-label="View" className="flex rounded-lg border border-border bg-canvas p-1">
+            <nav aria-label="View" className="flex">
               <Link href={link({ week, day })} aria-current={!monthView ? 'page' : undefined} className={seg(!monthView)}>
                 Week
               </Link>
@@ -252,25 +247,27 @@ export default async function DailyLogPage({ searchParams }: { searchParams: Pro
               </Link>
             </nav>
             {monthView ? periodNav : null}
-            <a className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-[14px] font-medium text-on-primary hover:opacity-90" href={exportHref(today, today)} download>
-              ↓ Today&apos;s MIS
+            <a className={buttonVariants({ size: 'sm' })} href={exportHref(today, today)} download>
+              <Icon name="down" size={15} /> Today&apos;s MIS
             </a>
             <a className={dlBtn} href={monthView ? exportHref(mondayOf(today), ymd(addDays(dayDate(mondayOf(today)), 6))) : exportHref(week, end)} download>
-              ↓ Whole week
+              <Icon name="down" size={15} /> Whole week
             </a>
             <a className={dlBtn} href={monthView ? exportHref(first, last) : exportHref(thisMonth.first, thisMonth.last)} download>
-              ↓ Whole month
+              <Icon name="down" size={15} /> Whole month
             </a>
           </div>
         </div>
 
         {monthView ? (
           <>
-            <ol className="grid grid-cols-7 gap-2" aria-label={monthName.format(dayDate(first))}>
+            <div className="overflow-x-auto">
+            <ol className="grid min-w-[680px] grid-cols-7 gap-2" aria-label={monthName.format(dayDate(first))}>
               {days.map((d) => (
                 <li key={d.date}>{dayBox(d, { inMonth: d.date >= first && d.date <= last })}</li>
               ))}
             </ol>
+            </div>
             <p className="mt-3 text-[13px] text-muted">Click a day to see what you logged.</p>
           </>
         ) : (
@@ -286,16 +283,16 @@ export default async function DailyLogPage({ searchParams }: { searchParams: Pro
                 />
               </div>
             ) : null}
-            <p className="mb-2 text-[14px] font-medium">
+            <p className="mb-3 text-[15px] font-semibold">
               {fmt(day, long)}
-              {day === today ? <span className="ml-2 rounded-full bg-link/10 px-2 py-0.5 text-[12px] text-link">Today</span> : null}
+              {day === today ? <Chip tone="accent" className="ml-2">Today</Chip> : null}
               {sel ? <span className="ml-2 font-normal text-muted">· {hrs(sel.minutes)} logged</span> : null}
             </p>
             {dayRows.length ? (
               <ul className="grid gap-2" aria-label="Work logged">
                 {dayRows.map((e) => (
-                  <li key={e.id} className="grid grid-cols-[minmax(0,12rem)_1fr_auto] items-center gap-4 rounded-xl border border-border bg-canvas px-4 py-3" data-testid="log-entry">
-                    <p className="truncate font-medium">{e.clientName ?? 'No client'}</p>
+                  <li key={e.id} className="grid items-center gap-x-4 gap-y-1 rounded-section bg-surface px-5 py-3.5 md:grid-cols-[minmax(0,12rem)_1fr_auto]" data-testid="log-entry">
+                    <p className="truncate font-semibold">{e.clientName ?? 'No client'}</p>
                     <div className="min-w-0">
                       <p className="font-medium">
                         {e.taskId ? (
@@ -333,16 +330,15 @@ export default async function DailyLogPage({ searchParams }: { searchParams: Pro
       {target && todayMin < target ? (
         <a
           href="#log-form"
-          className="fixed right-6 bottom-6 z-40 flex items-center gap-3 rounded-2xl bg-primary px-4 py-3 text-on-primary shadow-lg hover:opacity-95"
+          className="fixed right-4 bottom-4 z-10 flex min-h-[65px] items-center gap-3 rounded-xxl bg-night py-3 pr-[22px] pl-3.5 text-on-primary shadow-panel hover:opacity-95 lg:right-6 lg:bottom-6"
           aria-label={`${hrs(todayMin)} of ${hrs(target)} today, ${hrs(target - todayMin)} left. Log more`}
         >
-          <span aria-hidden className="relative h-9 w-9 rounded-full" style={{ background: `conic-gradient(white ${pct * 3.6}deg, rgb(255 255 255 / 0.2) 0deg)` }}>
-            <span className="absolute inset-[4px] rounded-full bg-primary" />
-          </span>
-          <span className="text-[13px] leading-tight">
-            <span className="text-[17px] font-semibold">{hrs(todayMin)}</span> of {hrs(target)} today
+          <Ring value={pct} size={34} stroke={5} trackClassName="text-white/25" barClassName="text-leaf" />
+          <span className="text-[15px] leading-snug">
+            <b>{hrs(todayMin)}</b> of {hrs(target)} today
             <br />
-            <span className="opacity-80">{hrs(target - todayMin)} left · Log more</span>
+            <span className="text-white/85">{hrs(target - todayMin)} left · </span>
+            <span className="font-semibold text-leaf">Log more</span>
           </span>
         </a>
       ) : null}

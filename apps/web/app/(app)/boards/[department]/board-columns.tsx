@@ -1,5 +1,6 @@
 'use client';
-import { STATUS_LABELS, type BoardView, type ProjectView, type StatusType } from '@opshub/shared';
+import type { BoardView, ProjectView } from '@opshub/shared';
+import { DotNumber, Ticks } from '@opshub/ui';
 import Link from 'next/link';
 import { useState } from 'react';
 import { HealthChip, StatusChip } from '@/components/chips';
@@ -7,15 +8,8 @@ import { useStageMove } from '@/features/projects/stage-move';
 import { siteLabel } from '@/lib/format';
 import { ScrollRow } from './scroll-row';
 
-/** Column dot by the stage's status type. */
-const DOT: Record<StatusType, string> = {
-  NOT_STARTED: 'bg-muted',
-  ACTIVE: 'bg-link',
-  WAITING_ON_CLIENT: 'bg-warning',
-  ON_HOLD: 'bg-warning',
-  DONE: 'bg-success',
-  STOPPED: 'bg-error',
-};
+/** Ticks under each stage's number: dark for the projects in it, light up to this many. */
+const TICKS = 24;
 
 function ProjectCard({ p, canMove, onDragStart }: { p: ProjectView; canMove: boolean; onDragStart: () => void }) {
   // PRD 1.1 Phases: cards lead with the client's website; the card opens the client's phase dashboard.
@@ -29,21 +23,21 @@ function ProjectCard({ p, canMove, onDragStart }: { p: ProjectView; canMove: boo
         onDragStart();
       }}
       data-testid="board-card"
-      className="block rounded-lg border border-border bg-canvas p-3 shadow-card hover:border-border-strong"
+      className="block rounded-xl bg-canvas p-3.5 transition-shadow hover:shadow-md"
     >
       {site ? (
         <>
-          <p className="break-all font-semibold leading-tight text-link">{site}</p>
+          <p className="font-semibold leading-tight [overflow-wrap:anywhere]">{site}</p>
           <p className="mt-0.5 text-[13px] leading-tight">{p.clientName}</p>
         </>
       ) : (
         <p className="font-semibold leading-tight">{p.clientName}</p>
       )}
-      <p className="mt-0.5 font-mono text-[12px] text-muted">{p.packageName ?? 'No package'}</p>
+      <p className="mt-0.5 text-[13.5px] text-muted">{p.packageName ?? 'No package'}</p>
       <div className="mt-2 flex flex-wrap gap-1">
         {p.statusType !== 'ACTIVE' ? <StatusChip status={p.statusType} /> : null}
         <HealthChip health={p.health} />
-        {p.overdueTaskCount ? <span className="font-mono text-[12px] text-error">{p.overdueTaskCount} overdue</span> : null}
+        {p.overdueTaskCount ? <span className="self-center text-[13.5px] font-semibold text-error">{p.overdueTaskCount} overdue</span> : null}
       </div>
       <p className="mt-2 text-[13px] text-muted">
         {p.pmName ?? ''}
@@ -63,8 +57,8 @@ export function BoardColumns({ board, canMove }: { board: BoardView; canMove: bo
     <>
       {dialogs}
       {error ? <p className="mb-3 text-[14px] text-error">{error}</p> : null}
-      <ScrollRow className="gap-3 pb-4" note="More steps to the right">
-        {board.columns.map((c) => (
+      <ScrollRow className="gap-2">
+        {board.columns.map((c, i) => (
           <section
             key={c.stageId}
             aria-label={c.stageName}
@@ -83,24 +77,34 @@ export function BoardColumns({ board, canMove }: { board: BoardView; canMove: bo
               const card = board.columns.flatMap((col) => col.projects).find((p) => p.id === id);
               if (id && card && card.stageId !== c.stageId) void move(id, { stageId: c.stageId, name: c.stageName, statusType: c.statusType });
             }}
-            className={`flex min-h-96 w-64 shrink-0 flex-col rounded-xl border p-2 ${over === c.stageId ? 'border-accent bg-pale-purple' : 'border-border bg-surface-alt'}`}
+            className={`flex min-h-[414px] w-[257px] shrink-0 flex-col rounded-section p-[18px] ${over === c.stageId ? 'bg-leaf-soft' : 'bg-surface'}`}
           >
-            <header className="mb-2 flex items-center justify-between px-1">
-              <h2 className="flex min-w-0 items-center gap-2 text-[14px] font-semibold">
-                <i aria-hidden title={STATUS_LABELS[c.statusType]} className={`h-2 w-2 shrink-0 rounded-full ${DOT[c.statusType] ?? 'bg-muted'}`} />
-                <span className="truncate">{c.stageName}</span>
-              </h2>
-              <span className="font-mono text-[12px] text-muted">{c.projects.length}</span>
-            </header>
-            {c.phase === 'CYCLE' ? <p className="mb-2 px-1 font-mono text-[11px] uppercase text-muted">Monthly cycle</p> : null}
+            <h2 className="mt-1.5 flex min-w-0 items-start gap-3 text-[15.5px] leading-snug font-semibold">
+              <span aria-hidden className="text-muted">
+                {i + 1}
+              </span>
+              <span className="min-w-0">{c.stageName}</span>
+            </h2>
+            {c.phase === 'CYCLE' ? <p className="mt-1 text-[13.5px] text-muted">Monthly cycle</p> : null}
+            <DotNumber value={c.projects.length} height={30} className="mt-6" />
+            <Ticks
+              className="mt-[18px] mb-4"
+              height={22}
+              width={2}
+              gap={5}
+              groups={[
+                { count: Math.min(c.projects.length, TICKS), className: 'bg-body' },
+                { count: Math.max(0, TICKS - c.projects.length), className: 'bg-border-strong/40' },
+              ]}
+            />
             <div className="flex flex-1 flex-col gap-2">
               {c.projects.map((p) => (
                 <ProjectCard key={p.id} p={p} canMove={canMove} onDragStart={() => setDragging(p.id)} />
               ))}
               {c.projects.length === 0 ? (
-                <div className="flex flex-1 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border px-3 py-6 text-center text-[13px] text-muted">
+                <div className="flex flex-1 flex-col items-center justify-center gap-1 px-3 pb-10 text-center text-[15.5px] text-muted">
                   No projects
-                  {c.statusType === 'STOPPED' ? <span className="text-[12px]">Turn on Show closed to see stopped clients.</span> : null}
+                  {c.statusType === 'STOPPED' ? <span className="text-[14px]">Turn on Show closed to see stopped clients.</span> : null}
                 </div>
               ) : null}
             </div>

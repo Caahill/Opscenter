@@ -45,7 +45,7 @@ function IconButton({
   href?: string;
 }) {
   const cls =
-    'inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-alt hover:text-ink';
+    'inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-alt hover:text-body';
   if (href) {
     return (
       <a href={href} title={label} aria-label={label} className={cls}>
@@ -143,10 +143,10 @@ export function ReportAttachments({ report }: { report: RankingReportView }) {
 
       <ul className="grid grid-cols-1 gap-2">
         <li
-          className={`flex items-center gap-3 rounded-md border border-border px-3 py-2 text-[14px] ${rankingOff ? 'opacity-60' : ''}`}
+          className={`flex flex-wrap items-center gap-3 rounded-xl border border-border px-3 py-2 text-[14px] sm:flex-nowrap ${rankingOff ? 'opacity-60' : ''}`}
         >
           <Icon name="file" size={16} className="shrink-0 text-accent" />
-          <span className="min-w-0 flex-1">
+          <span className="min-w-[200px] flex-1 sm:min-w-0">
             <span
               className={`block truncate ${rankingOff ? 'line-through' : ''}`}
               title={report.attachmentName}
@@ -214,10 +214,10 @@ export function ReportAttachments({ report }: { report: RankingReportView }) {
           return (
             <li
               key={f.id}
-              className="flex items-center gap-3 rounded-md border border-border px-3 py-2 text-[14px]"
+              className="flex flex-wrap items-center gap-3 rounded-xl border border-border px-3 py-2 text-[14px] sm:flex-nowrap"
             >
               <Icon name="file" size={16} className="shrink-0 text-muted" />
-              <span className="min-w-0 flex-1">
+              <span className="min-w-[200px] flex-1 sm:min-w-0">
                 <span className="block truncate" title={f.fileName}>
                   {f.fileName}
                 </span>
@@ -301,7 +301,7 @@ export function ReportAttachments({ report }: { report: RankingReportView }) {
           </label>
           {report.consolidated && info ? (
             <div
-              className={`grid gap-1.5 rounded-md p-3 text-[13px] ${info.ready ? 'bg-surface-alt' : 'bg-[#fffbeb]'}`}
+              className={`grid gap-1.5 rounded-md p-3 text-[13px] ${info.ready ? 'bg-surface-alt' : 'bg-warning-soft'}`}
             >
               {info.ready ? (
                 <p>
@@ -310,7 +310,7 @@ export function ReportAttachments({ report }: { report: RankingReportView }) {
                   {info.keywordCount} keywords.
                 </p>
               ) : (
-                <p className="text-[#b45309]">{info.error}</p>
+                <p className="text-warning-ink">{info.error}</p>
               )}
               {info.history ? (
                 <p className="text-muted">
@@ -323,7 +323,7 @@ export function ReportAttachments({ report }: { report: RankingReportView }) {
                 <p className="text-muted">New keywords, no history yet: {info.added.join(', ')}</p>
               ) : null}
               {info.dropped.length ? (
-                <p className="text-[#b45309]">
+                <p className="text-warning-ink">
                   Not in this run, so left out: {info.dropped.join(', ')}
                 </p>
               ) : null}
@@ -431,7 +431,7 @@ function FileViewer({ viewing, onClose }: { viewing: Viewed | null; onClose: () 
                       role="tab"
                       aria-selected={i === sheet}
                       onClick={() => setSheet(i)}
-                      className={`rounded px-2.5 py-1 text-[13px] ${i === sheet ? 'bg-primary text-on-primary' : 'text-muted hover:text-ink'}`}
+                      className={`rounded px-2.5 py-1 text-[13px] ${i === sheet ? 'bg-primary text-on-primary' : 'text-muted hover:text-body'}`}
                     >
                       {s.name}
                     </button>
@@ -470,7 +470,7 @@ function FileViewer({ viewing, onClose }: { viewing: Viewed | null; onClose: () 
           {viewing ? (
             <a
               href={viewing.download}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border px-3 text-[14px] font-medium hover:bg-surface-alt"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-[14px] font-medium hover:bg-surface-alt"
             >
               <Icon name="download" size={15} /> Download
             </a>

@@ -1,21 +1,12 @@
 import { CLIENT_STATUS_LABELS, MARKETS, dayDate, type ClientView, type ClientWorkView, type MeView } from '@opshub/shared';
-import { Button, Card, Chip, EmptyState, PageHeader, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
-import { hrs } from '@/features/daily-log/hrs';
+import { Avatar, Button, Card, Chip, DotNumber, EmptyState, Ticks } from '@opshub/ui';
 import Link from 'next/link';
+import { pillFilter, pillTab } from '@/components/pills';
+import { hrs } from '@/features/daily-log/hrs';
 import { api } from '@/lib/api';
 import { ClientSearch } from './client-search';
-import { NewClientForm } from './new-client-form';
-import { plural } from '@/lib/format';
+import { ClientsHeader } from './new-client-form';
 
-const DOT = ['bg-[#2563eb]', 'bg-[#7c3aed]', 'bg-[#16a34a]', 'bg-[#c2410c]', 'bg-[#0891b2]', 'bg-[#be123c]', 'bg-[#a16207]', 'bg-[#4f46e5]'];
-const hash = (s: string) => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 0);
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .map((w) => w[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
 const STATUS_TABS = [
   { value: 'ACTIVE', label: 'Active' },
   { value: 'PAUSED', label: 'On hold' },
@@ -23,6 +14,7 @@ const STATUS_TABS = [
   { value: 'LEAD', label: 'Leads' },
   { value: 'all', label: 'All' },
 ] as const;
+const COUNT_WORD: Record<(typeof STATUS_TABS)[number]['value'], string> = { ACTIVE: 'active', PAUSED: 'on hold', CHURNED: 'stopped', LEAD: 'leads', all: 'in all' };
 const MARKET_NAMES: Record<(typeof MARKETS)[number], string> = {
   IN: 'India',
   AE: 'UAE',
@@ -33,8 +25,74 @@ const MARKET_NAMES: Record<(typeof MARKETS)[number], string> = {
   US: 'United States',
   NZ: 'New Zealand',
 };
-const chip = (on: boolean) => `rounded-full border px-3 py-1 text-[13px] font-medium transition-colors ${on ? 'border-body bg-primary text-on-primary' : 'border-border bg-canvas text-muted hover:text-body'}`;
+const marketName = (m: string) => MARKET_NAMES[m as (typeof MARKETS)[number]] ?? m;
 const lastFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+function ClientCard({ c, w }: { c: ClientView; w: ClientWorkView | undefined }) {
+  const open = w?.open ?? 0;
+  const overdue = w?.overdue ?? 0;
+  const people = w?.people ?? [];
+  const facts = [
+    [String(w?.doneThisMonth ?? 0), 'done this month'],
+    [hrs(w?.myMinutes ?? 0), 'your hours'],
+    [w?.lastWorkedOn ? lastFmt.format(dayDate(w.lastWorkedOn)) : '-', 'last worked on'],
+  ];
+  return (
+    <li data-testid="client-row" className="relative flex min-w-0 flex-col rounded-section bg-card px-[22px] pt-7 pb-7 transition-colors hover:bg-canvas sm:px-[26px]">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          {/* The link covers the whole card. */}
+          <Link href={`/clients/${c.id}`} className="block text-[20px] leading-[1.25] font-semibold tracking-[-0.035em] [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-section">
+            {c.companyName}
+          </Link>
+          <p className="mt-0.5 flex min-h-[26px] flex-wrap items-center gap-2 text-[15.5px] text-muted">
+            {c.market ? marketName(c.market) : null}
+            {c.status && c.status !== 'ACTIVE' ? <Chip tone="warning">{CLIENT_STATUS_LABELS[c.status]}</Chip> : null}
+          </p>
+        </div>
+        {people.length ? (
+          <span role="img" className="relative z-[1] mt-1 flex shrink-0 -space-x-2" aria-label={`Working on it: ${people.map((p) => p.name).join(', ')}`}>
+            {people.map((p) => (
+              <span key={p.id} title={p.name} className="rounded-full ring-2 ring-card">
+                <Avatar name={p.name} size={38} />
+              </span>
+            ))}
+          </span>
+        ) : null}
+      </div>
+      <div className="mt-7 flex items-center gap-5">
+        <DotNumber value={open} height={62} />
+        <div>
+          <p className="text-[16.5px] font-semibold tracking-[-0.02em]">open {open === 1 ? 'task' : 'tasks'}</p>
+          {overdue ? (
+            <Chip tone="danger" className="mt-1">
+              {overdue} overdue
+            </Chip>
+          ) : (
+            <p className="mt-0.5 text-[15.5px] text-muted">None overdue</p>
+          )}
+        </div>
+      </div>
+      <Ticks
+        className="mt-[30px]"
+        height={64}
+        spread={open > 30}
+        groups={[
+          { count: overdue, className: 'bg-error-solid' },
+          { count: Math.max(0, open - overdue), className: 'bg-primary' },
+        ]}
+      />
+      <dl className="mt-[22px] grid grid-cols-3 gap-2 border-t border-border pt-5">
+        {facts.map(([value, label]) => (
+          <div key={label} className="flex min-w-0 flex-col-reverse justify-end">
+            <dt className="text-[14.5px] leading-snug text-muted">{label}</dt>
+            <dd className="text-[24px] leading-[1.3] font-medium tracking-[-0.04em]">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </li>
+  );
+}
 
 export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ search?: string; market?: string; status?: string; show?: string }> }) {
   const q = await searchParams;
@@ -42,13 +100,14 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   if (q.search) qs.set('search', q.search);
   if (q.market) qs.set('market', q.market);
   // Opens on Active clients; "all" shows every status, including old ClickUp prospects.
-  const status = q.status && ['ACTIVE', 'PAUSED', 'CHURNED', 'LEAD', 'all'].includes(q.status) ? q.status : 'ACTIVE';
+  const status = STATUS_TABS.find((t) => t.value === q.status)?.value ?? 'ACTIVE';
   if (status !== 'all') qs.set('status', status);
   const [me, all, work] = await Promise.all([api<MeView>('/me'), api<ClientView[]>(`/clients?${qs}`), api<ClientWorkView[]>(`/clients/work?${qs}`).catch(() => [] as ClientWorkView[])]);
   const canCreate = me.permissions.includes('client.manage');
   const byId = new Map(work.map((w) => [w.clientId, w]));
   const activeOnly = q.show === 'active';
   const clients = activeOnly ? all.filter((c) => byId.get(c.id)?.activeThisMonth) : all;
+  const count = clients.length >= 500 ? '500+' : String(clients.length);
   const keep = (extra: Record<string, string>, drop: string[] = []) => {
     const p = new URLSearchParams();
     if (q.search) p.set('search', q.search);
@@ -62,105 +121,73 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader
-        title="Clients"
-        description="Open work, this month's progress and time spent for each client. Click a client to see everything about it."
-        actions={
-          <nav aria-label="Which clients" className="flex rounded-lg border border-border bg-canvas p-1 text-[14px]">
-            <Link href={keep({ show: '' })} aria-current={!activeOnly ? 'page' : undefined} className={`rounded-md px-3 py-1 font-medium ${!activeOnly ? 'bg-primary text-on-primary' : 'text-muted hover:text-body'}`}>
+      <ClientsHeader
+        canCreate={canCreate}
+        count={`${count} ${COUNT_WORD[status]}`}
+        which={
+          <nav aria-label="Which clients" className="flex gap-0.5">
+            <Link href={keep({ show: '' })} aria-current={!activeOnly ? 'page' : undefined} className={pillTab(!activeOnly)}>
               All clients
             </Link>
-            <Link href={keep({ show: 'active' })} aria-current={activeOnly ? 'page' : undefined} className={`rounded-md px-3 py-1 font-medium ${activeOnly ? 'bg-primary text-on-primary' : 'text-muted hover:text-body'}`}>
+            <Link href={keep({ show: 'active' })} aria-current={activeOnly ? 'page' : undefined} className={pillTab(activeOnly)}>
               Active this month
             </Link>
           </nav>
         }
       />
-      {canCreate ? <NewClientForm /> : null}
-      <nav aria-label="Client status" className="mb-3 flex flex-wrap gap-1 border-b border-border">
-        {STATUS_TABS.map((t) => {
-          const on = status === t.value;
-          return (
-            <Link
-              key={t.value}
-              href={keep({ status: t.value === 'ACTIVE' ? '' : t.value }, ['status'])}
-              aria-current={on ? 'page' : undefined}
-              className={`-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-[14px] font-medium ${on ? 'border-body text-body' : 'border-transparent text-muted hover:text-body'}`}
-            >
-              {t.label}
-              {on ? <span className="rounded-full bg-surface-alt px-1.5 text-[12px] tabular-nums text-muted">{clients.length >= 500 ? '500+' : clients.length}</span> : null}
-            </Link>
-          );
-        })}
-      </nav>
-      <form className="mb-4 flex flex-wrap items-center gap-2" action="/clients">
-        {activeOnly ? <input type="hidden" name="show" value="active" /> : null}
-        {q.market ? <input type="hidden" name="market" value={q.market} /> : null}
-        {q.status ? <input type="hidden" name="status" value={q.status} /> : null}
-        <ClientSearch defaultValue={q.search ?? ''} keep={Object.fromEntries(Object.entries({ market: q.market ?? '', status: q.status ?? '', show: q.show ?? '' }).filter(([, v]) => v))} />
-        <div role="group" aria-label="Market" className="flex flex-wrap gap-1.5">
-          <Link href={keep({}, ['market'])} aria-current={!q.market ? 'true' : undefined} className={chip(!q.market)}>
-            Any market
+      <Card className="mb-2 grid gap-3.5 px-[18px] py-[18px]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <nav aria-label="Client status" className="flex flex-wrap gap-0.5">
+            {STATUS_TABS.map((t) => {
+              const on = status === t.value;
+              return (
+                <Link key={t.value} href={keep({ status: t.value === 'ACTIVE' ? '' : t.value }, ['status'])} aria-current={on ? 'page' : undefined} className={pillTab(on)}>
+                  {t.label}
+                  {on ? <span className="tabular-nums">{count}</span> : null}
+                </Link>
+              );
+            })}
+          </nav>
+          <form action="/clients" className="w-full sm:w-[280px]">
+            {activeOnly ? <input type="hidden" name="show" value="active" /> : null}
+            {q.market ? <input type="hidden" name="market" value={q.market} /> : null}
+            {q.status ? <input type="hidden" name="status" value={q.status} /> : null}
+            <ClientSearch defaultValue={q.search ?? ''} keep={Object.fromEntries(Object.entries({ market: q.market ?? '', status: q.status ?? '', show: q.show ?? '' }).filter(([, v]) => v))} />
+          </form>
+        </div>
+        <div role="group" aria-label="Market" className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-[15.5px] font-semibold">Market</span>
+          <Link href={keep({}, ['market'])} aria-current={!q.market ? 'true' : undefined} className={pillFilter(!q.market)}>
+            Any
           </Link>
           {MARKETS.map((m) => (
-            <Link key={m} href={keep({ market: q.market === m ? '' : m }, ['market'])} aria-current={q.market === m ? 'true' : undefined} title={m} className={chip(q.market === m)}>
+            <Link key={m} href={keep({ market: q.market === m ? '' : m }, ['market'])} aria-current={q.market === m ? 'true' : undefined} title={m} className={pillFilter(q.market === m)}>
               {MARKET_NAMES[m]}
             </Link>
           ))}
         </div>
-        <span className="text-[14px] text-muted">
-          {clients.length >= 500 ? 'First 500 clients. Search to narrow the list.' : plural(clients.length, 'client')}
-        </span>
-      </form>
-      <Card className="p-0">
-        {clients.length ? (
-          <Table aria-label="Clients">
-            <TableHeader className="bg-surface-alt">
-              <TableRow className="hover:bg-surface-alt">
-                <TableHead>Client</TableHead>
-                <TableHead className="w-20 text-right">Open</TableHead>
-                <TableHead className="w-20 text-right">Overdue</TableHead>
-                <TableHead className="w-32 text-right">Done this month</TableHead>
-                <TableHead className="w-28 text-right">Your hours</TableHead>
-                <TableHead className="w-36 text-right">Last worked on</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {clients.map((c) => {
-                const w = byId.get(c.id);
-                const dim = (n: number | undefined) => (n ? 'font-semibold' : 'text-muted');
-                return (
-                  <TableRow key={c.id} data-testid="client-row">
-                    <TableCell>
-                      <span className="flex flex-wrap items-center gap-2">
-                        <i aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${DOT[hash(c.id) % DOT.length]}`} />
-                        <Link href={`/clients/${c.id}`} className="font-medium hover:text-link">
-                          {c.companyName}
-                        </Link>
-                        {w?.people.length ? (
-                          <span className="flex -space-x-1.5" aria-label={`Working on it: ${w.people.map((p) => p.name).join(', ')}`}>
-                            {w.people.map((p) => (
-                              <span key={p.id} title={p.name} className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-canvas bg-primary text-[9px] font-semibold text-on-primary">
-                                {initials(p.name)}
-                              </span>
-                            ))}
-                          </span>
-                        ) : null}
-                        {c.status && c.status !== 'ACTIVE' ? <Chip tone="warning">{CLIENT_STATUS_LABELS[c.status]}</Chip> : null}
-                        {c.market ? <span className="text-[12px] text-muted">{c.market}</span> : null}
-                      </span>
-                    </TableCell>
-                    <TableCell className={`text-right tabular-nums ${dim(w?.open)}`}>{w?.open ?? 0}</TableCell>
-                    <TableCell className={`text-right tabular-nums ${w?.overdue ? 'font-semibold text-error' : 'text-muted'}`}>{w?.overdue ?? 0}</TableCell>
-                    <TableCell className={`text-right tabular-nums ${dim(w?.doneThisMonth)}`}>{w?.doneThisMonth ?? 0}</TableCell>
-                    <TableCell className={`text-right tabular-nums ${dim(w?.myMinutes)}`}>{hrs(w?.myMinutes ?? 0)}</TableCell>
-                    <TableCell className="text-right text-muted">{w?.lastWorkedOn ? lastFmt.format(dayDate(w.lastWorkedOn)) : '-'}</TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        ) : (
+      </Card>
+      {clients.length ? (
+        <>
+          <ul aria-label="Clients" className="grid gap-2 lg:grid-cols-2">
+            {clients.map((c) => (
+              <ClientCard key={c.id} c={c} w={byId.get(c.id)} />
+            ))}
+          </ul>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-2 text-[15.5px]">
+            <p className="text-muted">Each line is one open task.{clients.length >= 500 ? ' First 500 clients. Search to narrow the list.' : ''}</p>
+            <p className="flex items-center gap-5">
+              <span className="inline-flex items-center gap-2">
+                <span aria-hidden className="size-3.5 rounded-full bg-primary" /> Open
+              </span>
+              <span className="inline-flex items-center gap-2">
+                <span aria-hidden className="size-3.5 rounded-full bg-error-solid" /> Overdue
+              </span>
+            </p>
+          </div>
+        </>
+      ) : (
+        <Card>
           <EmptyState
             title={activeOnly ? 'No client worked on this month' : 'No clients found'}
             hint={activeOnly ? 'Nobody has logged work on a client yet this month.' : status === 'all' ? 'No client matches this name, website or market.' : 'Only active clients are shown, and none match. Clients on hold or stopped are under the other tabs.'}
@@ -170,8 +197,8 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
               </Button>
             }
           />
-        )}
-      </Card>
+        </Card>
+      )}
     </>
   );
 }

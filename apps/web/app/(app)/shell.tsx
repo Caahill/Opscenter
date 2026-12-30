@@ -98,6 +98,12 @@ const ADMIN: NavItem[] = [
   { href: '/admin/audit', label: 'Audit log', icon: 'audit', needs: 'audit.read' },
 ];
 
+/** One row of the side menu; the open page is the dark one. */
+const navRow = (active: boolean) =>
+  `flex min-h-[42px] items-center gap-3.5 rounded-md px-[15px] text-[15px] transition-colors ${
+    active ? 'bg-nav-active font-semibold tracking-[-0.03em] text-white shadow-nav' : 'font-medium text-body hover:bg-white/70'
+  }`;
+
 const initials = (name: string) =>
   name
     .split(/\s+/)
@@ -176,15 +182,13 @@ export function Shell({
         href={i.href}
         onClick={() => setOpen(false)}
         aria-current={active ? 'page' : undefined}
-        className={`flex min-h-9 items-center gap-2.5 rounded-md px-3 text-[14.5px] transition-colors ${
-          active ? 'bg-surface-alt font-semibold text-body' : 'text-muted hover:bg-surface hover:text-body'
-        }`}
+        className={navRow(active)}
       >
-        <Icon name={i.icon} className={active ? 'text-accent' : undefined} />
-        <span className="flex-1">{i.label}</span>
+        <Icon name={i.icon} />
+        <span className="min-w-0 flex-1 truncate">{i.label}</span>
         {count ? (
           <span
-            className={`rounded-full px-2 text-[12px] font-semibold ${red ? 'bg-error text-white' : 'bg-accent text-on-primary'}`}
+            className={`flex h-[19px] min-w-[21px] items-center justify-center rounded-[6px] px-1.5 text-[12px] font-bold ${red ? 'bg-error-solid text-white' : active ? 'bg-leaf text-leaf-ink' : 'bg-accent text-on-primary'}`}
             aria-label={red ? `${count} ${count === 1 ? 'day' : 'days'} not logged` : `${count} unread`}
           >
             {count}
@@ -195,7 +199,7 @@ export function Shell({
   };
 
   const you: NavItem[] = [
-    { href: '/settings/notifications', label: 'Notification settings', icon: 'settings' },
+    { href: '/settings/notifications', label: 'Notification settings', icon: 'sliders' },
     { href: '/help', label: 'Help and tips', icon: 'help' },
     ...(devAuth ? [{ href: '/preview', label: 'Privacy preview', icon: 'eye' as const }] : []),
   ];
@@ -204,22 +208,24 @@ export function Shell({
 
   const counts = new Map((boards ?? []).map((b) => [b.department, b.open]));
   const onBoards = pathname.startsWith('/boards');
-  const boardsOpen = !closed.includes('boards');
+  // Closed until opened, as in the redesign; the choice is remembered.
+  const boardsOpen = closed.includes('boards:open');
   const rowClass = (active: boolean) =>
-    `flex min-h-8 w-full items-center gap-2 rounded-md px-3 text-left text-[14px] transition-colors ${
-      active ? 'bg-surface-alt font-semibold text-body' : 'text-muted hover:bg-surface hover:text-body'
+    `flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-left text-[14px] transition-colors ${
+      active ? 'bg-white font-semibold text-body' : 'text-body hover:bg-white/70'
     }`;
   const boardsMenu = (
     <div key="/boards" className="flex flex-col gap-0.5">
       <button
         type="button"
-        onClick={() => toggle('boards')}
+        onClick={() => {
+          toggle('boards:open');
+          if (!onBoards && !boardsOpen) router.push('/boards');
+        }}
         aria-expanded={boardsOpen}
-        className={`flex min-h-9 w-full items-center gap-2.5 rounded-md px-3 text-left text-[14.5px] transition-colors ${
-          onBoards && !boardsOpen ? 'bg-surface-alt font-semibold text-body' : 'text-muted hover:bg-surface hover:text-body'
-        }`}
+        className={`${navRow(onBoards)} w-full text-left`}
       >
-        <Icon name="boards" className={onBoards ? 'text-accent' : undefined} />
+        <Icon name="boards" />
         <span className="flex-1">Boards</span>
         <Icon name="chevron" size={15} className={`transition-transform ${boardsOpen ? 'rotate-90' : ''}`} />
       </button>
@@ -228,7 +234,7 @@ export function Shell({
             const key = `boards:${g.title}`;
             const open = !closed.includes(key);
             return (
-              <div key={g.title} className="ml-3 flex flex-col gap-0.5 border-l border-border pl-1.5">
+              <div key={g.title} className="ml-5 flex flex-col gap-0.5 border-l border-track pl-1.5">
                 <button type="button" onClick={() => toggle(key)} aria-expanded={open} className={rowClass(false)}>
                   <Icon name="folder" size={16} />
                   <span className="flex-1 truncate">{g.title}</span>
@@ -266,15 +272,15 @@ export function Shell({
     </div>
   );
 
-  const heading = (title: string) => <p className="mt-5 mb-1 px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">{title}</p>;
+  const heading = (title: string) => <p className="mt-3.5 mb-1 px-[15px] text-[14px] font-medium text-muted">{title}</p>;
 
   const nav = (
-    <nav className="flex flex-col gap-0.5" aria-label="Main">
+    <nav className="flex flex-col" aria-label="Main">
       {GROUPS.map((g, gi) => {
         const items = g.items.filter(allowed);
         if (items.length === 0) return null;
         return (
-          <div key={g.title ?? gi} className="flex flex-col gap-0.5">
+          <div key={g.title ?? gi} className="flex flex-col">
             {g.title ? heading(g.title) : null}
             {items.map((i) => (i.href === '/boards' ? boardsMenu : link(i)))}
           </div>
@@ -292,27 +298,27 @@ export function Shell({
   );
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[248px_1fr]">
-      <aside className="hidden border-r border-border bg-canvas px-3 py-5 lg:sticky lg:top-0 lg:block lg:h-screen lg:overflow-y-auto">
-        <Link href="/" className="flex items-center gap-2.5 px-3">
-          <span aria-hidden className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary font-display text-[13px] font-bold text-on-primary">
+    <div className="mx-auto min-h-screen max-w-[1760px] lg:grid lg:grid-cols-[242px_minmax(0,1fr)]">
+      <aside className="m-3.5 mr-0 hidden rounded-xxl border border-white bg-linear-to-br from-white/95 via-white/55 to-white/30 px-2.5 py-4 shadow-[0_10px_30px_-10px_rgb(20_23_31/0.18)] backdrop-blur-2xl lg:sticky lg:top-3.5 lg:block lg:h-[calc(100vh-28px)] lg:overflow-y-auto lg:[scrollbar-width:thin]">
+        <Link href="/" className="flex items-center gap-3 px-1.5">
+          <span aria-hidden className="flex size-[39px] items-center justify-center rounded-[11px] bg-primary text-[15px] font-bold text-leaf">
             OH
           </span>
           <span>
-            <span className="block font-display text-[17px] font-[650] leading-tight tracking-[-0.03em]">Ops Hub</span>
-            <span className="block text-[11.5px] text-muted">SySpree Digital</span>
+            <span className="block font-display text-[17.5px] font-semibold leading-tight tracking-[-0.02em]">Ops Hub</span>
+            <span className="block text-[13.5px] leading-tight text-muted">SySpree Digital</span>
           </span>
         </Link>
-        <div className="mt-6">{nav}</div>
+        <div className="mt-[18px]">{nav}</div>
       </aside>
 
       <div className="min-w-0">
-        <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-border bg-canvas/95 px-4 py-3 backdrop-blur lg:px-8">
+        <header className="flex items-center justify-between gap-3 px-4 pt-[18px] pb-3 lg:pr-6 lg:pl-[21px]">
           <Button
             variant="ghost"
             size="icon"
             type="button"
-            className="rounded-full lg:hidden"
+            className="bg-canvas lg:hidden"
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
             aria-label={open ? 'Close menu' : 'Open menu'}
@@ -320,7 +326,7 @@ export function Shell({
             <Icon name="menu" size={19} />
           </Button>
           <div className="hidden min-w-0 flex-1 sm:block">
-            <QuickSearch pages={searchPages} canClients={me.permissions.includes('client.read')} canTasks={me.permissions.includes('task.read')} />
+            <QuickSearch pages={searchPages} canClients={me.permissions.includes('client.read')} canTasks={me.permissions.includes('task.read')} can={{ capacity: me.permissions.includes('capacity.read'), log: me.permissions.includes('worklog.write') }} />
           </div>
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             {devAuth ? (
@@ -333,11 +339,11 @@ export function Shell({
                 <Link
                   href="/notifications"
                   aria-label={unread ? `Alerts, ${unread} unread` : 'Alerts'}
-                  className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'relative rounded-full')}
+                  className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'relative size-[46px] bg-canvas')}
                 >
                   <Icon name="bell" size={19} />
                   {unread ? (
-                    <span className="absolute -top-0.5 -right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-error px-1 text-[10.5px] font-semibold text-white ring-2 ring-canvas">
+                    <span className="absolute -top-0.5 -right-1 flex h-3.5 min-w-[18px] items-center justify-center rounded-full bg-error-solid px-1 text-[11px] font-bold text-white">
                       {unread > 99 ? '99+' : unread}
                     </span>
                   ) : null}
@@ -350,12 +356,12 @@ export function Shell({
                     aria-label={`Your profile: ${me.name}`}
                     className="flex items-center gap-2.5 rounded-full py-0.5 pr-1 pl-0.5 outline-none hover:bg-surface-alt focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-surface-alt md:pr-3"
                   >
-                    <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-[13px] font-semibold text-on-primary">
+                    <span aria-hidden className="flex size-[46px] shrink-0 items-center justify-center rounded-full bg-primary text-[17px] font-bold text-on-primary">
                       {initials(me.name)}
                     </span>
                     <span className="hidden min-w-0 text-left md:block">
-                      <span className="block max-w-[160px] truncate text-[13.5px] font-semibold leading-tight">{me.name}</span>
-                      <span className="block max-w-[160px] truncate text-[11.5px] leading-tight text-muted">{roleLine}</span>
+                      <span className="block max-w-[170px] truncate text-[15.5px] font-semibold leading-tight">{me.name}</span>
+                      <span className="block max-w-[170px] truncate text-[13.5px] leading-tight text-muted">{roleLine}</span>
                     </span>
                   </DropdownMenuTrigger>
                 </Tooltip>
@@ -393,20 +399,20 @@ export function Shell({
               </DropdownMenu>
 
               <Tooltip label="Sign out">
-                <Button variant="ghost" size="icon" type="button" onClick={logout} aria-label="Sign out" className="rounded-full">
+                <Button variant="ghost" size="icon" type="button" onClick={logout} aria-label="Sign out" className="hidden size-[46px] bg-canvas sm:inline-flex">
                   <Icon name="logout" size={19} />
                 </Button>
               </Tooltip>
             </TooltipProvider>
           </div>
         </header>
-        {open ? <div className="border-b border-border bg-canvas px-3 py-4 lg:hidden">{nav}</div> : null}
-        <main className="mx-auto max-w-[1160px] px-4 py-8 lg:px-8">{children}</main>
+        {open ? <div className="mx-4 mb-3 rounded-xxl bg-card px-3 py-4 lg:hidden">{nav}</div> : null}
+        <main className="px-4 pt-2 pb-10 lg:pr-6 lg:pl-[18px]">{children}</main>
       </div>
       <LiveRefresh events={['notification.new', 'chat.message_new']} />
       <Reminders me={me} />
       {toast ? (
-        <div role="status" className="fixed right-4 bottom-4 z-20 w-[min(360px,calc(100vw-32px))] rounded-lg border border-border bg-canvas p-4 shadow-lg" data-testid="toast">
+        <div role="status" className="fixed right-4 bottom-4 z-20 w-[min(360px,calc(100vw-32px))] rounded-xxl bg-canvas p-5 shadow-panel" data-testid="toast">
           <Link href={toast.link ?? '/notifications'} onClick={() => setToast(null)} className="block font-semibold hover:text-link">
             {toast.title}
           </Link>

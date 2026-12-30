@@ -1,8 +1,9 @@
 'use client';
 import type { ChatChannelView, ChatKind } from '@opshub/shared';
-import { Input } from '@opshub/ui';
+import { Avatar, Input } from '@opshub/ui';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { avatarName, chatTitle, membersText } from '@/features/chat-names';
 import { formatDateTime } from '@/lib/format';
 
 const FILTERS: Array<{ id: 'ALL' | ChatKind; label: string }> = [
@@ -13,25 +14,25 @@ const FILTERS: Array<{ id: 'ALL' | ChatKind; label: string }> = [
   { id: 'TEAM', label: 'Teams' },
 ];
 
-// A coloured letter picture per chat, the same colour every time for the same name (screen review).
-// People are round; projects, groups and teams are rounded squares.
-const COLOURS = ['bg-[#6647f0]', 'bg-[#0091ff]', 'bg-[#12a594]', 'bg-[#f76808]', 'bg-[#e5484d]', 'bg-[#d6409f]', 'bg-[#30a46c]', 'bg-[#101f52]'];
-export function avatarClass(name: string, kind: ChatKind) {
-  let h = 0;
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return `${COLOURS[h % COLOURS.length]} text-white ${kind === 'DIRECT' ? 'rounded-full' : 'rounded-lg'}`;
-}
-
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter((w) => /[A-Za-z0-9]/.test(w))
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join('') || '#';
-
 /** The chat list: search, a filter per kind, unread first in each group. Used beside the open chat too. */
-export function ChatList({ channels, activeId, timezone }: { channels: ChatChannelView[]; activeId?: string; timezone: string }) {
+export function ChatList({
+  channels,
+  activeId,
+  timezone,
+  heading,
+  action,
+  footer,
+}: {
+  channels: ChatChannelView[];
+  activeId?: string;
+  timezone: string;
+  /** "Chat": the page title on the list page, plain text beside an open chat. */
+  heading: ReactNode;
+  /** Beside the title: New group. */
+  action?: ReactNode;
+  /** Under the list: Message a colleague. */
+  footer?: ReactNode;
+}) {
   const [q, setQ] = useState('');
   const [kind, setKind] = useState<'ALL' | ChatKind>('ALL');
   const shown = useMemo(() => {
@@ -43,19 +44,23 @@ export function ChatList({ channels, activeId, timezone }: { channels: ChatChann
 
   return (
     <div className="flex h-full flex-col">
-      <div className="border-b border-border p-3">
+      <div className="px-5 pt-[22px] pb-2">
+        <div className="mb-[17px] flex flex-wrap items-center justify-between gap-2">
+          {heading}
+          {action}
+        </div>
         <label htmlFor="chat-search" className="sr-only">
           Search chats
         </label>
         <Input id="chat-search" placeholder="Search chats" value={q} onChange={(e) => setQ(e.target.value)} />
-        <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label="Show">
+        <div className="mt-3.5 flex flex-wrap gap-1.5" role="group" aria-label="Show">
           {FILTERS.map((f) => (
             <button
               key={f.id}
               type="button"
               aria-pressed={kind === f.id}
               onClick={() => setKind(f.id)}
-              className={`rounded-full px-2.5 py-1 text-[12.5px] font-medium ${kind === f.id ? 'bg-primary text-on-primary' : 'bg-surface-alt text-body hover:bg-surface-alt/70'}`}
+              className={`min-h-10 rounded-full border px-[13px] text-[14.5px] font-medium ${kind === f.id ? 'border-primary bg-primary font-semibold text-on-primary' : 'border-border-strong bg-canvas text-body hover:bg-surface'}`}
             >
               {f.label}
             </button>
@@ -63,32 +68,38 @@ export function ChatList({ channels, activeId, timezone }: { channels: ChatChann
         </div>
       </div>
       {shown.length === 0 ? (
-        <p className="px-4 py-6 text-[14px] text-muted">{q ? `No chat matches "${q}".` : 'No chats here yet.'}</p>
+        <p className="flex-1 px-6 py-6 text-[15px] text-muted">{q ? `No chat matches "${q}".` : 'No chats here yet.'}</p>
       ) : (
-        <ul className="min-h-0 flex-1 divide-y divide-surface-alt overflow-y-auto" data-testid="channels">
-          {shown.map((c) => (
+        <ul className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-5 py-2" data-testid="channels">
+          {shown.map((c) => {
+            const { title, detail } = chatTitle(c);
+            return (
             <li key={c.id} data-testid="channel" data-unread={c.unread ? 'true' : undefined}>
               <Link
                 href={`/chat/${c.id}`}
                 aria-current={c.id === activeId ? 'page' : undefined}
-                className={`flex gap-3 px-3 py-2.5 hover:bg-surface ${c.id === activeId ? 'bg-surface-alt' : ''}`}
+                className={`flex min-h-[60px] items-center gap-3 rounded-section px-3 py-2 ${c.id === activeId ? 'bg-surface-alt' : 'hover:bg-surface'}`}
               >
-                <span aria-hidden className={`flex h-9 w-9 shrink-0 items-center justify-center text-[12px] font-bold ${avatarClass(c.name, c.kind)}`}>
-                  {initials(c.name)}
-                </span>
+                <Avatar name={avatarName(c.name)} size={40} className={c.id === activeId ? '' : 'bg-muted'} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
-                    <p className={`truncate text-[14.5px] ${c.unread ? 'font-bold' : 'font-medium'}`}>{c.name}</p>
-                    {c.unread ? <span className="rounded-full bg-error px-2 text-[12px] font-semibold text-white">{c.unread}</span> : null}
+                    <p className={`truncate text-[16px] leading-snug tracking-[-0.01em] ${c.unread ? 'font-bold' : 'font-semibold'}`} title={c.name}>
+                      {title}</p>
+                    {c.unread ? <span className="rounded-full bg-error-solid px-2 text-[12px] font-semibold text-white">{c.unread}</span> : null}
                   </div>
-                  <p className="truncate text-[13px] text-muted">{c.lastMessagePreview ?? `${c.memberCount} ${c.memberCount === 1 ? 'member' : 'members'}`}</p>
-                  {c.lastMessageAt ? <p className="text-[11px] text-muted">{formatDateTime(c.lastMessageAt, timezone)}</p> : null}
+                  <p className="truncate text-[14px] leading-snug text-muted">
+                    {detail ? `${detail} · ` : ''}
+                    {c.lastMessagePreview ?? membersText(c.memberCount)}
+                  </p>
+                  {c.lastMessageAt ? <p className="text-[12px] text-muted">{formatDateTime(c.lastMessageAt, timezone)}</p> : null}
                 </div>
               </Link>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
+      {footer ? <div className="px-5 pt-2 pb-[22px]">{footer}</div> : null}
     </div>
   );
 }

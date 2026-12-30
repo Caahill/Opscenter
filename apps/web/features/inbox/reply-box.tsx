@@ -53,7 +53,7 @@ export function ReplyBox({ thread, replyTo, contacts, mailboxes, templates }: { 
   }
 
   return (
-    <form onSubmit={submit} className="rounded-xl border border-border bg-canvas p-4" aria-label="Reply">
+    <form onSubmit={submit} className="rounded-section bg-card p-[22px]" aria-label="Reply">
       <div className="flex flex-wrap items-center gap-2">
         {(email ? (['REPLY', 'REPLY_ALL', 'FORWARD'] as Mode[]) : (['REPLY'] as Mode[])).map((m) => (
           <Button key={m} type="button" variant={mode === m ? 'default' : 'secondary'} size="sm" onClick={() => setMode(m)} aria-pressed={mode === m} className="rounded-full">

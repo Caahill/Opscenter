@@ -15,7 +15,7 @@ export function RunLine({ line }: { line: RankingLineView[] }) {
           <li key={r.position} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px]">
             <span className="w-10 font-medium">{r.running ? 'Now' : `#${r.position}`}</span>
             {r.runId ? (
-              <Link href={`/rankings/new/${r.runId}`} className="font-medium hover:text-accent hover:underline">
+              <Link href={`/rankings/new/${r.runId}`} className="font-medium hover:underline">
                 {r.clientName}
               </Link>
             ) : (

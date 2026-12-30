@@ -1,20 +1,41 @@
 import type { InboxSettingsView, InboxView, MeView, ThreadListView } from '@opshub/shared';
-import { Card, Chip, EmptyState, PageHeader } from '@opshub/ui';
+import { Button, buttonVariants, Card, Chip, cn } from '@opshub/ui';
 import Link from 'next/link';
 import { api, isDevAuth } from '@/lib/api';
 import { AutoRefresh } from '@/components/auto-refresh';
 import { LiveRefresh } from '@/lib/realtime';
 import { SimulatePanel } from './simulate-panel';
 import { DevTools } from '@/components/dev-tools';
-import { Icon } from '@/components/icons';
+import { Icon, type IconName } from '@/components/icons';
 import { ThreadRow } from '@/features/inbox/thread-row';
 
-const VIEWS: Array<{ key: InboxView; label: string; needs?: string }> = [
-  { key: 'all', label: 'All' },
-  { key: 'triage', label: 'Needs a decision' },
-  { key: 'unmatched', label: 'Unmatched', needs: 'inbox.link' },
-  { key: 'sent', label: 'Sent' },
+const VIEWS: Array<{ key: InboxView; label: string; icon: IconName; needs?: string }> = [
+  { key: 'all', label: 'All', icon: 'inbox' },
+  { key: 'triage', label: 'Needs a decision', icon: 'flag' },
+  { key: 'unmatched', label: 'Unmatched', icon: 'help', needs: 'inbox.link' },
+  { key: 'sent', label: 'Sent', icon: 'send' },
 ];
+const CHANNELS = [
+  { key: 'EMAIL', label: 'Email', icon: 'mail', source: 'Gmail' },
+  { key: 'WHATSAPP', label: 'WhatsApp', icon: 'chat', source: 'WhatsApp' },
+] as const;
+
+/** One folder or channel in the left panel. The chip sits beside the link, not in its name. */
+function Folder({ href, icon, label, on, chip }: { href: string; icon: IconName; label: string; on: boolean; chip?: string }) {
+  return (
+    <li className="relative">
+      <Link href={href} aria-current={on ? 'page' : undefined} className={cn('flex min-h-11 items-center gap-3.5 rounded-full px-[15px] text-[16px] font-medium tracking-[-0.015em]', on ? 'bg-surface-alt' : 'hover:bg-surface', chip && 'pr-20')}>
+        <Icon name={icon} size={17} className={on ? '' : 'text-muted'} />
+        {label}
+      </Link>
+      {chip ? (
+        <Chip tone="warning" className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2">
+          {chip}
+        </Chip>
+      ) : null}
+    </li>
+  );
+}
 
 /** PRD 2.1 to 2.3: one inbox for email and WhatsApp, matched to clients, in the viewer's scope. */
 export default async function InboxPage({ searchParams }: { searchParams: Promise<{ view?: string; channel?: string; before?: string }> }) {
@@ -29,7 +50,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
     api<ThreadListView>(`/inbox/threads?${qs}`),
     api<InboxSettingsView>('/inbox/settings').catch(() => null),
   ]);
-  const notConnected = settings ? [settings.gmailMode !== 'live' ? 'Gmail' : null, settings.whatsappMode !== 'live' ? 'WhatsApp' : null].filter(Boolean) : [];
+  const notConnected = settings ? [settings.gmailMode !== 'live' ? 'Gmail' : null, settings.whatsappMode !== 'live' ? 'WhatsApp' : null].filter((n): n is string => Boolean(n)) : [];
   const can = (p: string) => me.permissions.includes(p);
   // Undefined values are dropped here: URLSearchParams would turn them into the text "undefined".
   const href = (patch: Record<string, string | undefined>) => {
@@ -37,90 +58,111 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
     const next = new URLSearchParams(Object.entries(merged).filter((e): e is [string, string] => Boolean(e[1])));
     return `/inbox?${next}`;
   };
+  const importLink = can('inbox.import') ? (
+    <Link href="/inbox/import" className={cn(buttonVariants({ variant: 'outline' }), 'min-h-10 w-full px-3')}>
+      Import a chat export
+    </Link>
+  ) : null;
 
   return (
     <>
       {/* New messages arrive live; the slow refresh catches anything missed while offline. */}
       <LiveRefresh events={['inbox.message_new']} />
       <AutoRefresh seconds={120} />
-      <PageHeader
-        title="Inbox"
-        description="Client email and WhatsApp in one place, matched to the client. Addresses and numbers are shown only to the client's PM and Admin."
-        actions={
-          <>
-            {can('inbox.import') ? (
-              <Link href="/inbox/import" className="inline-flex min-h-9 items-center rounded-md border border-border px-3 text-[14px] hover:border-border-strong">
-                Import WhatsApp chat
-              </Link>
-            ) : null}
-            {can('inbox.send') ? (
-              <Link href="/inbox/compose" className="inline-flex min-h-9 items-center rounded-md bg-primary px-3 text-[14px] font-semibold text-on-primary hover:bg-deep-panel">
-                New message
-              </Link>
-            ) : null}
-          </>
-        }
-      />
+      <div className="grid gap-2 lg:min-h-[calc(100dvh-110px)] lg:grid-cols-[264px_minmax(0,1fr)]">
+        <Card className="flex flex-col px-[18px] pt-6 pb-[22px]">
+          <h1 className="px-[5px] text-[32px] leading-[1.25] font-medium tracking-[-0.045em]">Inbox</h1>
+          {can('inbox.send') ? (
+            <Link href="/inbox/compose" className={cn(buttonVariants(), 'mt-5 w-full')}>
+              <Icon name="pencil" size={16} /> New message
+            </Link>
+          ) : null}
+          <nav aria-label="Inbox folders" className="mt-5">
+            <ul className="flex flex-wrap gap-0.5 lg:grid">
+              {VIEWS.filter((v) => !v.needs || can(v.needs)).map((v) => (
+                <Folder key={v.key} href={href({ view: v.key, before: undefined })} icon={v.icon} label={v.label} on={view === v.key} />
+              ))}
+            </ul>
+            <p className="mt-5 mb-2 px-3 text-[13px] font-medium tracking-[0.06em] text-muted uppercase">Channels</p>
+            <ul className="flex flex-wrap gap-0.5 lg:grid">
+              {CHANNELS.map((c) => (
+                <Folder
+                  key={c.key}
+                  href={href({ channel: channel === c.key ? undefined : c.key, before: undefined })}
+                  icon={c.icon}
+                  label={c.label}
+                  on={channel === c.key}
+                  chip={notConnected.includes(c.source) ? 'Off' : undefined}
+                />
+              ))}
+            </ul>
+          </nav>
+          {notConnected.length ? (
+            <div role="status" className="mt-6 rounded-section bg-warning-soft p-[18px] text-warning-ink lg:mt-auto" data-testid="inbox-not-connected">
+              <p className="flex items-center gap-2.5 text-[16px] leading-[1.35] font-semibold tracking-[-0.02em]">
+                <Icon name="alert" size={17} className="shrink-0" />
+                {notConnected.join(' and ')} {notConnected.length > 1 ? 'are' : 'is'} not connected yet
+              </p>
+              <p className="mt-2.5 mb-3 text-[14.5px] leading-[1.35]">New client messages will appear here once the Admin connects {notConnected.length > 1 ? 'them' : 'it'}.</p>
+              {importLink}
+            </div>
+          ) : importLink ? (
+            <div className="mt-6 lg:mt-auto">{importLink}</div>
+          ) : null}
+        </Card>
 
-      {notConnected.length ? (
-        <div role="status" className="mb-4 flex flex-wrap items-start gap-3 rounded-lg border border-[#fed7aa] bg-[#fff8f0] px-4 py-3" data-testid="inbox-not-connected">
-          <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#fff4e5] text-[#c2410c]">
-            <Icon name="alert" size={18} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[15px] font-semibold">{notConnected.join(' and ')} {notConnected.length > 1 ? 'are' : 'is'} not connected yet</p>
-            <p className="mt-0.5 text-[14px] text-muted">
-              New client messages will appear here once the Admin connects {notConnected.length > 1 ? 'them' : 'it'}. You can still import a WhatsApp chat export.
-            </p>
+        <Card className="flex min-w-0 flex-col p-0">
+          <div className="flex items-center gap-4 border-b border-border px-5 py-5 sm:px-7">
+            <form action="/search" role="search" aria-label="Messages" className="relative min-w-0 flex-1">
+              <Icon name="search" size={16} className="pointer-events-none absolute top-1/2 left-[18px] -translate-y-1/2" />
+              <input
+                name="q"
+                aria-label="Search messages"
+                placeholder="Search messages"
+                className="h-11 w-full rounded-full border border-border-strong bg-canvas pr-4 pl-11 text-[15px] outline-none placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              />
+              <Button type="submit" className="sr-only">
+                Find messages
+              </Button>
+            </form>
+            <Link href="/search?more=1" className="shrink-0 text-[15px] font-semibold underline underline-offset-4">
+              More filters
+            </Link>
           </div>
-          <div className="flex flex-wrap gap-1.5 self-center">
-            {notConnected.map((n) => (
-              <span key={n} className="rounded-full border border-[#fed7aa] bg-white px-2.5 py-0.5 text-[12.5px] font-medium text-[#c2410c]">
-                {n} · Off
+          {list.threads.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center px-6 py-16 text-center">
+              <span aria-hidden className="flex size-[60px] items-center justify-center rounded-2xl bg-primary text-on-primary">
+                <Icon name="inbox" size={19} />
               </span>
-            ))}
-          </div>
-        </div>
-      ) : null}
-
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        {VIEWS.filter((v) => !v.needs || can(v.needs)).map((v) => (
-          <Link key={v.key} href={href({ view: v.key, before: undefined })}>
-            <Chip tone={view === v.key ? 'accent' : 'neutral'}>{v.label}</Chip>
-          </Link>
-        ))}
-        <span className="mx-1 h-5 w-px bg-border" aria-hidden />
-        {(['EMAIL', 'WHATSAPP'] as const).map((c) => (
-          <Link key={c} href={href({ channel: channel === c ? undefined : c, before: undefined })}>
-            <Chip tone={channel === c ? 'accent' : 'muted'}>{c === 'EMAIL' ? 'Email' : 'WhatsApp'}</Chip>
-          </Link>
-        ))}
-        <Link href="/search" className="ml-auto text-[14px] text-link">
-          Search messages
-        </Link>
+              <p className="mt-4 text-[28px] leading-[1.3] font-medium tracking-[-0.05em] sm:text-[32px]">{view === 'triage' ? 'Nothing waiting for a decision' : 'No messages here'}</p>
+              <p className="mt-2 max-w-[400px] text-[15.5px] leading-[1.4] text-muted">
+                {view === 'triage' ? 'Every client message has been dealt with.' : 'Client emails and WhatsApp messages you can see will appear here, matched to the client.'}
+              </p>
+              <p className="mt-5 flex items-center gap-2.5 text-[14.5px] text-muted">
+                <Icon name="users" size={15} className="shrink-0" /> Addresses and numbers are shown only to the client&apos;s PM and Admin.
+              </p>
+            </div>
+          ) : (
+            <>
+              <ul className="divide-y divide-border">
+                {list.threads.map((t) => (
+                  <ThreadRow key={t.threadKey} t={t} timezone={me.timezone} />
+                ))}
+              </ul>
+              <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3.5 sm:px-7">
+                <p className="flex items-center gap-2.5 text-[14.5px] text-muted">
+                  <Icon name="users" size={15} className="shrink-0" /> Addresses and numbers are shown only to the client&apos;s PM and Admin.
+                </p>
+                {list.nextBefore ? (
+                  <Link href={href({ before: list.nextBefore })} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                    Older
+                  </Link>
+                ) : null}
+              </div>
+            </>
+          )}
+        </Card>
       </div>
-
-      <Card className="p-0">
-        {list.threads.length === 0 ? (
-          <EmptyState
-            title={view === 'triage' ? 'Nothing waiting for triage' : 'No messages here'}
-            hint={view === 'triage' ? 'Every client message has been dealt with.' : 'Client emails and WhatsApp messages you can see will appear here.'}
-          />
-        ) : (
-          <ul className="divide-y divide-surface-alt">
-            {list.threads.map((t) => (
-              <ThreadRow key={t.threadKey} t={t} timezone={me.timezone} />
-            ))}
-          </ul>
-        )}
-      </Card>
-      {list.nextBefore ? (
-        <p className="mt-3 text-right">
-          <Link href={href({ before: list.nextBefore })} className="text-[14px] text-link">
-            Older
-          </Link>
-        </p>
-      ) : null}
 
       {isDevAuth() ? (
         <DevTools>

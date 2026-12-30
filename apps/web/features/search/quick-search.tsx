@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Icon, type IconName } from '@/components/icons';
 import { getJson } from '@/lib/client';
+import { ask, askKind, type AskCan, type Answer } from './ask';
 
 export interface SearchPage {
   href: string;
@@ -24,7 +25,7 @@ interface Hit {
   group: 'Pages' | 'Clients' | 'Tasks';
 }
 
-export function QuickSearch({ pages, canClients, canTasks }: { pages: SearchPage[]; canClients: boolean; canTasks: boolean }) {
+export function QuickSearch({ pages, canClients, canTasks, can }: { pages: SearchPage[]; canClients: boolean; canTasks: boolean; can: AskCan }) {
   const router = useRouter();
   const listId = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -34,6 +35,7 @@ export function QuickSearch({ pages, canClients, canTasks }: { pages: SearchPage
   const [loading, setLoading] = useState(false);
   const [active, setActive] = useState(0);
   const [mac, setMac] = useState(false);
+  const [answer, setAnswer] = useState<Extract<Answer, { text: string }> | null>(null);
 
   useEffect(() => {
     setMac(/Mac|iPhone|iPad/.test(navigator.platform));
@@ -44,8 +46,18 @@ export function QuickSearch({ pages, canClients, canTasks }: { pages: SearchPage
         input.current?.select();
       }
     };
+    // Ask Ops Hub on Home hands over anything it does not know.
+    const onAsk = (e: Event) => {
+      setQ((e as CustomEvent<string>).detail);
+      setOpen(true);
+      input.current?.focus();
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('opshub:search', onAsk);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('opshub:search', onAsk);
+    };
   }, []);
 
   useEffect(() => {
@@ -102,7 +114,14 @@ export function QuickSearch({ pages, canClients, canTasks }: { pages: SearchPage
     } else if (e.key === 'Enter') {
       e.preventDefault();
       const hit = hits[active];
-      if (hit) go(hit.href);
+      if (askKind(q, can)) {
+        setLoading(true);
+        void ask(q, can).then((a) => {
+          setLoading(false);
+          if (a && 'go' in a) go(a.go);
+          else setAnswer(a);
+        });
+      } else if (hit) go(hit.href);
       else if (canTasks && q.trim()) go(`/tasks?search=${encodeURIComponent(q.trim())}`);
     } else if (e.key === 'Escape') {
       setOpen(false);
@@ -115,38 +134,49 @@ export function QuickSearch({ pages, canClients, canTasks }: { pages: SearchPage
   let lastGroup = '';
 
   return (
-    <div className="relative w-full max-w-[420px]" data-testid="quick-search">
-      <label className="flex h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-muted focus-within:border-border-strong focus-within:bg-canvas">
-        <Icon name="search" size={16} />
+    <div className="relative w-full max-w-[506px]" data-testid="quick-search">
+      <label className="flex h-12 items-center gap-3.5 rounded-full bg-canvas px-[18px] text-body focus-within:outline-2 focus-within:outline-ring">
+        <Icon name="search" size={20} />
         <input
           ref={input}
           type="search"
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
+            setAnswer(null);
             setOpen(true);
           }}
           onFocus={() => setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
           onKeyDown={onKeyDown}
-          placeholder={canClients || canTasks ? 'Search tasks, clients, pages...' : 'Search pages...'}
+          placeholder={canClients || canTasks ? can.capacity ? 'Search, or ask: who is free today?' : 'Search, or ask: is a pod free now?' : 'Search pages...'}
           aria-label="Search Ops Hub"
           role="combobox"
           aria-expanded={show}
           aria-controls={listId}
           autoComplete="off"
-          className="min-w-0 flex-1 bg-transparent text-[14px] text-body outline-none placeholder:text-muted"
+          className="min-w-0 flex-1 bg-transparent text-[16px] text-body outline-none placeholder:text-muted"
         />
-        <kbd className="hidden shrink-0 rounded border border-border bg-canvas px-1.5 text-[11px] font-medium text-muted sm:inline">{mac ? '⌘ K' : 'Ctrl K'}</kbd>
+        <kbd className="hidden shrink-0 font-sans text-[14px] font-medium text-muted sm:inline">{mac ? '⌘ K' : 'Ctrl K'}</kbd>
       </label>
       {show ? (
-        <div id={listId} role="listbox" className="absolute top-11 left-0 z-30 w-full overflow-hidden rounded-lg border border-border bg-canvas py-1 shadow-lg">
+        <div id={listId} role="listbox" className="absolute top-14 left-0 z-30 w-full overflow-hidden rounded-xxl bg-canvas p-1.5 shadow-panel">
+          {answer ? (
+            <p role="status" className="rounded-xl bg-leaf-soft px-3 py-2.5 text-[15px] text-leaf-ink">
+              {answer.text}{' '}
+              <a href={answer.href} onMouseDown={(e) => e.preventDefault()} className="font-semibold underline">
+                Open
+              </a>
+            </p>
+          ) : askKind(q, can) ? (
+            <p className="px-3 py-2 text-[14px] text-muted">Press Enter for the answer.</p>
+          ) : null}
           {hits.map((h, i) => {
             const heading = h.group !== lastGroup ? h.group : null;
             lastGroup = h.group;
             return (
               <div key={h.key}>
-                {heading ? <p className="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">{heading}</p> : null}
+                {heading ? <p className="px-3 pt-2 pb-1 text-[13px] font-medium text-muted">{heading}</p> : null}
                 <Link
                   href={h.href}
                   role="option"
@@ -157,7 +187,7 @@ export function QuickSearch({ pages, canClients, canTasks }: { pages: SearchPage
                     go(h.href);
                   }}
                   onMouseEnter={() => setActive(i)}
-                  className={`flex items-center gap-2.5 px-3 py-2 text-[14px] ${i === active ? 'bg-surface-alt' : ''}`}
+                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-[15px] ${i === active ? 'bg-surface-alt' : ''}`}
                 >
                   <Icon name={h.icon} size={16} className="shrink-0 text-muted" />
                   <span className="min-w-0 flex-1 truncate">{h.label}</span>
@@ -167,7 +197,7 @@ export function QuickSearch({ pages, canClients, canTasks }: { pages: SearchPage
             );
           })}
           {loading ? <p className="px-3 py-2 text-[13px] text-muted">Searching...</p> : null}
-          {!loading && hits.length === 0 ? (
+          {!loading && hits.length === 0 && !askKind(q, can) ? (
             <p className="px-3 py-2 text-[13px] text-muted">{term.length < 2 && (canClients || canTasks) ? 'Keep typing to search clients and tasks.' : 'Nothing found.'}</p>
           ) : null}
           {canTasks && term ? (

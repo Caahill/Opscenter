@@ -1,12 +1,11 @@
 // Rankings > Reports (PRD 6.4, like SERP Console's Reports): each run's client email. Write it from
 // the template, check it, then send it through the Ops Hub inbox with the keyword table attached.
 import type { RankingReportRowView, RankingSummaryView } from '@opshub/shared';
-import { buttonVariants, Chip, EmptyState, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
+import { buttonVariants, Card, Chip, EmptyState, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@opshub/ui';
 import Link from 'next/link';
 import { NoAccess } from '@/components/no-access';
 import { apiIfAllowed } from '@/lib/api';
 import { formatDate } from '@/lib/format';
-import { ClientPicker } from '@/features/rankings/client-picker';
 import { DownloadExcel } from '@/features/rankings/download-excel';
 import { clientOptions, rankDay, teamLabel } from '@/features/rankings/parts';
 import { WriteReportButton } from '@/features/rankings/write-report-button';
@@ -31,16 +30,18 @@ export default async function RankingReportsPage({ searchParams }: { searchParam
   const waiting = rows.filter((r) => r.status === 'NO_DRAFT' || r.status === 'DRAFT').length;
 
   return (
-    <div className="grid gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <ClientPicker clients={clients} value={client} />
-        <p className="text-[14px] text-muted">
+    <div className="grid grid-cols-1 gap-2">
+      <Card className="py-4">
+        <p className="text-[17px] font-semibold tracking-[-0.02em]">
           {waiting} {waiting === 1 ? 'report' : 'reports'} to send
         </p>
-      </div>
+      </Card>
       {rows.length === 0 ? (
-        <EmptyState title="No runs yet" hint="Each finished run gets a report here." />
+        <Card>
+          <EmptyState title="No runs yet" hint="Each finished run gets a report here." />
+        </Card>
       ) : (
+        <Card className="p-0">
         <Table aria-label="Reports">
           <TableHeader>
             <TableRow>
@@ -57,7 +58,7 @@ export default async function RankingReportsPage({ searchParams }: { searchParam
             {rows.map((r) => (
               <TableRow key={r.checkId}>
                 <TableCell className="whitespace-nowrap">
-                  <Link href={`/rankings/runs/${r.checkId}`} className="hover:text-accent hover:underline">
+                  <Link href={`/rankings/runs/${r.checkId}`} className="hover:underline">
                     {rankDay(r.checkedOn)}
                   </Link>
                 </TableCell>
@@ -82,6 +83,7 @@ export default async function RankingReportsPage({ searchParams }: { searchParam
             ))}
           </TableBody>
         </Table>
+        </Card>
       )}
     </div>
   );

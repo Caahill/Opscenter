@@ -78,7 +78,7 @@ export function GettingStarted({ tips, className = '' }: { tips: Tip[]; classNam
                 aria-checked={on}
                 aria-label={on ? `Mark not done: ${t.text}` : `Mark done: ${t.text}`}
                 onClick={() => toggle(t.text, !on)}
-                className={`mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded-full border ${on ? 'border-success bg-success/10 text-success' : 'border-border-strong hover:border-body'}`}
+                className={`mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded-full border ${on ? 'border-success bg-leaf-soft text-leaf-ink' : 'border-border-strong hover:border-body'}`}
               >
                 {on ? <Icon name="check" size={12} /> : null}
               </button>

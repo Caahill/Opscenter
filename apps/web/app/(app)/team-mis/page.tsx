@@ -89,11 +89,11 @@ export default async function TeamMisPage({ searchParams }: { searchParams: Prom
         </label>
         <label className="grid gap-1 text-[14px]">
           From
-          <input className="min-h-10 rounded-md border border-border bg-canvas px-3" type="date" name="from" defaultValue={from} max={today} />
+          <input className="min-h-11 rounded-full border border-border-strong bg-canvas px-4" type="date" name="from" defaultValue={from} max={today} />
         </label>
         <label className="grid gap-1 text-[14px]">
           To
-          <input className="min-h-10 rounded-md border border-border bg-canvas px-3" type="date" name="to" defaultValue={to} max={today} />
+          <input className="min-h-11 rounded-full border border-border-strong bg-canvas px-4" type="date" name="to" defaultValue={to} max={today} />
         </label>
         {teams.length > 1 || isAdmin ? (
           <label className="grid gap-1 text-[14px]">
@@ -119,7 +119,7 @@ export default async function TeamMisPage({ searchParams }: { searchParams: Prom
             ))}
           </NativeSelect>
         </label>
-        <button type="submit" className="min-h-10 rounded-md bg-primary px-4 text-[14px] font-medium text-on-primary">
+        <button type="submit" className="min-h-11 rounded-full bg-primary px-5 text-[15px] font-semibold text-on-primary">
           Show
         </button>
         <p className="w-full text-[13px] text-muted">Pick dates only applies when Period is "Pick dates".</p>

@@ -55,7 +55,7 @@ export function Reconcile({ data, month }: { data: ReconcileView; month: string 
             {data.toCheck ? <span className="font-semibold">{data.toCheck} still to check, {formatMoney(data.toCheckTotal, 'INR')}.</span> : <span className="font-semibold">All matched.</span>}
           </p>
           <Card className="p-0">
-            <ul className="divide-y divide-surface-alt">
+            <ul className="divide-y divide-border">
               {data.debits.map((d) => (
                 <DebitRow key={d.id} debit={d} openExpenses={data.openExpenses} />
               ))}
@@ -70,7 +70,7 @@ export function Reconcile({ data, month }: { data: ReconcileView; month: string 
         <h2 className="text-[15px] font-semibold">Expenses with no bank debit yet</h2>
         <p className="mt-1 text-[13px] text-muted">From this month and the weeks around it. Cash expenses are left out.</p>
         {data.openExpenses.length === 0 ? <p className="mt-3 text-[14px] text-muted">None.</p> : null}
-        <ul className="mt-2 divide-y divide-surface-alt text-[14px]">
+        <ul className="mt-2 divide-y divide-border text-[14px]">
           {data.openExpenses.map((e) => (
             <li key={e.id} className="py-2" data-testid="open-expense">
               <ExpenseLine expense={e} />

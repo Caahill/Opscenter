@@ -609,11 +609,14 @@ Actions added to `packages/policy/src/actions.ts`: `client.manage`, `credential.
 - `PATCH /applications/:id`, `POST /applications/:id/stage|calls|interviews`, `GET /interviews`, `PATCH /interviews/:id`, `GET` and `POST /reminders`.
 - `POST /import/preview` and `POST /import` (multipart `file` plus JSON `payload`), `POST /intakes`, `GET /mis`, `GET /mis/export`.
 
+**Added for the redesign (PRD 1.5 and 6.2, 30 Dec 2026):** `POST /mis/remind` (`mis.read`, body `date` and optional `userId`) alerts the people in the viewer's scope whose Daily Log is missing or short that day (not on leave or a holiday, never the viewer) and answers `{ reminded: [userId] }`. A person outside the scope answers 404, a future date 400. The alert is `LOG_REMINDER` with one dedupe key per day.
+
 **Added for Pods (PRD 9, 29 Dec 2026):** actions `pods.read` (every role, ALL), `pods.book` (every role ASSIGNED, so only their own bookings change; Admin ALL) and `pods.manage` (Admin). All under `/pods`:
 - `GET /spaces`; `POST /spaces` and `PATCH /spaces/:id` (`pods.manage`, audit `POD_SPACE_CHANGED`).
 - `GET /day?date=` (spaces, live bookings, holiday, `open`), `GET /now` (each active space: FREE until, BOOKED until and next free at, or CLOSED), `GET /free?date&start&minutes[&except]` (`except` is a booking or interview id, so a moved interview still sees its own pod).
 - `POST /bookings`, `PATCH /bookings/:id`, `DELETE /bookings/:id` (cancels). Someone else's booking answers 403 unless the viewer is Admin, whose change or cancel is audit logged (`POD_BOOKING_CHANGED`, `POD_BOOKING_CANCELLED`). A booking made for an interview changes time only through `PATCH /recruit/interviews/:id` (422 otherwise).
 - Rules in `packages/shared/src/pods.ts` (`podWindowProblem`): one India weekday, 09:30 to 18:30, quarter hours, end in the future; office holidays (`Holiday`, location `IN`) answer 400. A clash answers 409; a lost race hits `PodBooking_no_overlap` (SQLSTATE 23P01) and also answers 409.
+- `POST /spaces/:id/watch` and `DELETE /spaces/:id/watch` (`pods.read`, 30 Dec 2026): "Tell me when it is free", only while the space is booked now (422 when free or closed). `GET /now` rows carry `watching` for the viewer. `PodWatch` (`spaceId`, `userId`, unique together; migration `20261230180000_pod_watch`) holds the requests. `releasePodWatches` in `packages/db` deletes the row and writes one `POD_FREE` notification in one transaction, so the API (after a booking changes) and the worker (`pods.watch`, every minute) never both tell someone. `POD_FREE` is pushed whatever the person's pop-up setting, because they asked for that one alert.
 - `POST /recruit/applications/:id/interviews` and `PATCH /recruit/interviews/:id` take `durationMinutes` and `podSpaceId` (in-office only; `null` gives the pod back). The pod booking is written in the interview's transaction, so a taken pod refuses the whole change.
 
 ### 6.2 Websocket events

@@ -53,7 +53,7 @@ export function OwnerActions({ request }: { request: BillingRequestDetailView })
           Save changes
         </Button>
       </form>
-      <div className="mt-3 grid gap-2 border-t border-surface-alt pt-3">
+      <div className="mt-3 grid gap-2 border-t border-border pt-3">
         <Input aria-label="Cancel reason" placeholder="Reason" value={form.cancelReason} onChange={(e) => setForm({ ...form, cancelReason: e.target.value })} />
         <Button type="button" variant="danger" disabled={busy || !form.cancelReason} onClick={() => void run(() => send('PATCH', `/billing-requests/${request.id}`, { status: 'CANCELLED', cancelReason: form.cancelReason }))}>
           Cancel request

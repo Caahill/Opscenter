@@ -178,7 +178,7 @@ export function ImportAll() {
         </div>
         {error ? <p className="text-[14px] text-error">{error}</p> : null}
         {clickupBlocked && !job ? (
-          <p className="text-[13px] text-[#b45309]">The ClickUp file will not save from here (see below). Everything else still imports.</p>
+          <p className="text-[13px] text-warning-ink">The ClickUp file will not save from here (see below). Everything else still imports.</p>
         ) : null}
       </Card>
 
@@ -211,7 +211,7 @@ function FileCard({ f, children }: { f: ImportFileView; children?: React.ReactNo
           </p>
           <ClickUpChanges c={f.clickup.changes} />
           {f.clickup.gaps ? <p className="text-error">{n(f.clickup.gaps, 'ClickUp list and status pair')} not mapped yet. The developer adds them to mapping.yaml first.</p> : null}
-          {!f.clickup.canWrite ? <p className="text-[#b45309]">This is not the live site, so the ClickUp part only previews here.</p> : null}
+          {!f.clickup.canWrite ? <p className="text-warning-ink">This is not the live site, so the ClickUp part only previews here.</p> : null}
           {f.clickup.unmatchedAssignees.length ? (
             <p className="text-muted">No Ops Hub person yet for: {f.clickup.unmatchedAssignees.join(', ')}. Their tasks stay unassigned; importing again later assigns them.</p>
           ) : null}
@@ -227,7 +227,7 @@ function FileCard({ f, children }: { f: ImportFileView; children?: React.ReactNo
           {f.content.newClients.length ? <p className="text-muted">New clients added (name only, you as PM): {f.content.newClients.join(', ')}</p> : null}
           {f.content.unmatchedClients.length ? <p className="text-error">Clients not found (rows left out): {f.content.unmatchedClients.join(', ')}</p> : null}
           {f.content.unmatchedPeople.length ? <p className="text-muted">Names not matched (left empty): {f.content.unmatchedPeople.join(', ')}</p> : null}
-          {f.content.problems.length ? <p className="text-[#b45309]">Rows not read: {f.content.problems.join(' ')}</p> : null}
+          {f.content.problems.length ? <p className="text-warning-ink">Rows not read: {f.content.problems.join(' ')}</p> : null}
         </div>
       ) : null}
       {children}
@@ -269,7 +269,7 @@ function ClickUpChanges({ c }: { c: ClickUpImportChanges }) {
           </ul>
         </details>
       ) : null}
-      {c.stays.length ? <p className="text-[#b45309]">Stays on the SEO board: {c.stays.map((s) => `${s.client} (${s.reason})`).join(', ')}.</p> : null}
+      {c.stays.length ? <p className="text-warning-ink">Stays on the SEO board: {c.stays.map((s) => `${s.client} (${s.reason})`).join(', ')}.</p> : null}
     </div>
   );
 }

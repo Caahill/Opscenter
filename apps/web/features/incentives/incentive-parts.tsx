@@ -45,7 +45,7 @@ export function IncentiveList({ rows, canPay }: { rows: IncentiveView[]; canPay:
         </p>
       ) : null}
       <Card className="p-0">
-        <ul className="divide-y divide-surface-alt">
+        <ul className="divide-y divide-border">
           {rows.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-[14px]" data-testid="incentive-row">
               {payable.includes(r) ? (
@@ -90,7 +90,7 @@ export function IncentiveList({ rows, canPay }: { rows: IncentiveView[]; canPay:
 export function RateList({ rates }: { rates: IncentiveRateView[] }) {
   return (
     <Card className="p-0">
-      <ul className="divide-y divide-surface-alt">
+      <ul className="divide-y divide-border">
         {rates.map((r) => (
           <RateRow key={r.department} rate={r} />
         ))}

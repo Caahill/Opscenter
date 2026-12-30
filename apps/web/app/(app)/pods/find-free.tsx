@@ -2,9 +2,10 @@
 // "Find a free pod": a date, start time and length; lists the spaces free for the whole time, each with
 // a Book button. Also the date box for jumping to another day.
 import { formatPodTime, POD_CLOSE, POD_KIND_LABELS, POD_KINDS, POD_LENGTHS, POD_OPEN, POD_STEP_MIN, type PodFreeView, type PodKind } from '@opshub/shared';
-import { Button, Card, Input, NativeSelect } from '@opshub/ui';
+import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, Input, NativeSelect } from '@opshub/ui';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { Icon } from '@/components/icons';
 import { ErrorLine, Labelled } from '@/features/recruit/actions';
 import { getJson, send, useAction } from '@/lib/client';
 
@@ -55,8 +56,7 @@ export function FindFreePod({ date: initial }: { date: string }) {
   }
 
   return (
-    <Card className="p-4" data-testid="find-free-pod">
-      <h2 className="mb-3 font-semibold">Find a free pod</h2>
+    <div data-testid="find-free-pod">
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -89,7 +89,7 @@ export function FindFreePod({ date: initial }: { date: string }) {
             )}
           </Labelled>
         </div>
-        <Button type="submit" variant="tertiary" size="default" disabled={looking}>
+        <Button type="submit" disabled={looking}>
           {looking ? 'Looking...' : 'Find free pods'}
         </Button>
       </form>
@@ -118,7 +118,7 @@ export function FindFreePod({ date: initial }: { date: string }) {
               </Labelled>
               <ul className="flex flex-col gap-2" data-testid="free-pods">
                 {found.spaces.map((s) => (
-                  <li key={s.id} className="flex items-center justify-between gap-2 rounded-md bg-[#f0fdf4] px-3 py-2 text-sm text-[#15803d]">
+                  <li key={s.id} className="flex items-center justify-between gap-2 rounded-md bg-leaf-soft px-3 py-2 text-sm text-success-ink">
                     <span className="font-medium">{s.name}</span>
                     <Button size="sm" disabled={busy} onClick={() => void book(s.id, s.name)}>
                       Book
@@ -132,6 +132,27 @@ export function FindFreePod({ date: initial }: { date: string }) {
           {booked ? <p className="mt-2 text-sm text-success">{booked}</p> : null}
         </div>
       ) : null}
-    </Card>
+    </div>
+  );
+}
+
+/** "Book for later": find a room for a day, time and length, and book it. */
+export function BookForLater({ date }: { date: string }) {
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button>
+          <Icon name="plus" size={17} />
+          Book for later
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Find a free pod</DialogTitle>
+          <DialogDescription>Pick a day, a start time and a length. Times are India time.</DialogDescription>
+        </DialogHeader>
+        <FindFreePod date={date} />
+      </DialogContent>
+    </Dialog>
   );
 }

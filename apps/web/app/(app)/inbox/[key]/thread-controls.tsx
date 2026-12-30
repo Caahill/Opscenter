@@ -82,13 +82,13 @@ export function TriageCard({
     );
 
   return (
-    <section className="mt-4 rounded-lg border border-pale-purple bg-pale-purple/40 p-3" aria-label="Triage" data-testid="triage-card">
+    <section className="mt-4 rounded-xl bg-surface p-4" aria-label="Triage" data-testid="triage-card">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono text-[12px] uppercase text-accent-pressed">{s ? 'Suggested' : 'Triage'}</span>
+        <span className="text-[15px] font-semibold">{s ? 'Suggested' : 'Triage'}</span>
         {s ? (
           <>
-            <Chip tone="accent" className="px-2 py-0 text-[11px]">{TRIAGE_CATEGORY_LABELS[s.category]}</Chip>
-            <span className="font-mono text-[12px] text-muted">{Math.round(s.confidence * 100)}% sure · {message.triage?.model}</span>
+            <Chip tone="accent">{TRIAGE_CATEGORY_LABELS[s.category]}</Chip>
+            <span className="text-[13.5px] text-muted">{Math.round(s.confidence * 100)}% sure · {message.triage?.model}</span>
           </>
         ) : (
           <span className="text-[13px] text-muted">{aiOff ? 'Choose what to do with this message.' : message.triageState === 'NEW' ? 'Working on a suggestion. Refresh in a moment, or triage it yourself.' : 'No suggestion; choose below.'}</span>

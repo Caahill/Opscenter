@@ -17,6 +17,9 @@ export async function preferencesFor(prisma: PrismaClient, userIds: string[]): P
   return out;
 }
 
+/** The settings page's test, and "Tell me when it is free": the person asked for exactly this one. */
+const ASKED_FOR = new Set(['TEST', 'POD_FREE']);
+
 export interface PushJob {
   endpoint: string;
   p256dh: string;
@@ -44,8 +47,7 @@ export async function deliverPush(prisma: PrismaClient, send: SendPush, opts: { 
   for (const n of pending) {
     // Claim it first, so two runners never push the same notification twice.
     const { count } = await prisma.notification.updateMany({ where: { id: n.id, pushedAt: null }, data: { pushedAt: now } });
-    // A test from the settings page always goes out: checking push is its whole point.
-    if (!count || (n.kind !== 'TEST' && !prefs.get(n.userId)![categoryOf(n.kind)].push)) continue;
+    if (!count || (!ASKED_FOR.has(n.kind) && !prefs.get(n.userId)![categoryOf(n.kind)].push)) continue;
     for (const s of subs.filter((x) => x.userId === n.userId && !gone.has(x.id))) {
       const outcome = await send(s, { title: n.title, body: n.body, link: n.link, tag: n.dedupeKey ?? n.id });
       if (outcome === 'sent') {

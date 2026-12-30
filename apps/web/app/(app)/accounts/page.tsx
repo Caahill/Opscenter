@@ -25,7 +25,7 @@ export default async function OutstandingPage({ searchParams }: { searchParams: 
       <AccountsNav />
       <nav className="mb-3 flex flex-wrap gap-2 text-[14px]" aria-label="Region">
         {OUTSTANDING_REGIONS.map((r) => (
-          <Link key={r} href={`/accounts?region=${r}`} className={`rounded-full border px-3 py-1 ${r === region ? 'border-accent font-semibold' : 'border-border text-muted'}`}>
+          <Link key={r} href={`/accounts?region=${r}`} className={`rounded-full border px-3.5 py-1.5 ${r === region ? 'border-primary bg-primary font-semibold text-on-primary' : 'border-border-strong bg-canvas hover:bg-surface'}`}>
             {REGION_LABELS[r]}
           </Link>
         ))}
@@ -38,7 +38,7 @@ export default async function OutstandingPage({ searchParams }: { searchParams: 
             {totals.map((t) => (
               <Card key={t.currency}>
                 <p className="text-[13px] text-muted">Outstanding on {plural(t.invoices, 'invoice')}</p>
-                <p className="mt-1 font-mono text-[22px] font-semibold">{formatMoney(t.outstanding, t.currency)}</p>
+                <p className="mt-1 text-[24px] font-semibold tracking-[-0.03em] tabular-nums">{formatMoney(t.outstanding, t.currency)}</p>
                 <p className="mt-1 text-[13px] text-muted">
                   Total {formatMoney(t.total, t.currency)}, paid {formatMoney(t.paid, t.currency)}, TDS {formatMoney(t.tds, t.currency)}
                 </p>

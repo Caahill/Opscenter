@@ -38,7 +38,7 @@ export function KeywordTable({ rows }: { rows: RankingKeywordView[] }) {
             </TableCell>
             <TableCell className="max-w-[260px] truncate text-[13px] text-muted">
               {k.rankingUrl ? (
-                <a href={k.rankingUrl} target="_blank" rel="noreferrer" className="hover:text-accent hover:underline">
+                <a href={k.rankingUrl} target="_blank" rel="noreferrer" className="hover:underline">
                   {k.rankingUrl.replace(/^https?:\/\//, '')}
                 </a>
               ) : (

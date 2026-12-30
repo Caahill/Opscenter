@@ -1,14 +1,16 @@
-import { CHANNELS, DEFAULT_TIMEZONE, todayIn, type MeView, type SearchResultsView } from '@opshub/shared';
-import { Button, Card, EmptyState, Input, Label, NativeSelect, PageHeader } from '@opshub/ui';
+import { DEFAULT_TIMEZONE, todayIn, type MeView, type SearchResultsView } from '@opshub/shared';
+import { Button, Card, EmptyState, Label } from '@opshub/ui';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { PriorityChip, StatusChip } from '@/components/chips';
+import { Icon } from '@/components/icons';
 import { ThreadRow } from '@/features/inbox/thread-row';
+import { WhenFilters } from './when-filters';
 
 const EXAMPLES = ['Demo renewal', 'invoice', 'website access'];
 
 /** PRD 2.2: find any message by client and keyword; also tasks and clients. Results follow your access. */
-export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string; channel?: string; from?: string; to?: string }> }) {
+export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string; channel?: string; from?: string; to?: string; more?: string }> }) {
   const sp = await searchParams;
   const q = (sp.q ?? '').trim();
   const me = await api<MeView>('/me');
@@ -30,63 +32,51 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const total = results ? (results.communications?.length ?? 0) + (results.tasks?.length ?? 0) + (results.clients?.length ?? 0) : 0;
 
   return (
-    <>
-      <PageHeader title="Search mail" description="Client name plus one word works best. Addresses and numbers are never searchable." />
-      <form className="mb-3 grid gap-2" action="/search">
-        <div className="flex gap-2">
-          <Input name="q" defaultValue={q} aria-label="Search" placeholder="e.g. Demo renewal" autoFocus={!q} className="h-12 flex-1 rounded-lg border border-border bg-canvas px-4 text-[17px]" />
-          <Button variant="default" type="submit" className="h-12 px-6">
+    <div className="grid grid-cols-1 gap-2">
+      <section className={`bg-night flex flex-col items-center rounded-section px-4 py-10 text-center text-white ${q ? '' : 'sm:min-h-[388px] sm:pt-[76px]'}`}>
+        <h1 className="text-[42px] leading-[1.1] font-medium tracking-[-0.06em] sm:text-[60px]">Search mail</h1>
+        <p className="mt-2 text-[15.5px] text-white/85">Client name plus one word works best.</p>
+        <form id="mail-search" action="/search" className="mt-5 flex h-[60px] w-full max-w-[720px] items-center gap-3 rounded-xl bg-canvas pr-2 pl-4 text-body focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-leaf sm:h-[68px] sm:gap-3.5 sm:pl-[21px]">
+          <Icon name="search" size={20} className="shrink-0" />
+          <input name="q" defaultValue={q} aria-label="Search" placeholder="e.g. Demo renewal" autoFocus={!q} className="h-full min-w-0 flex-1 bg-transparent text-[18px] tracking-[-0.02em] outline-none placeholder:text-muted" />
+          <Button variant="leaf" type="submit" className="min-h-11 px-5 text-[16px] sm:min-h-[52px] sm:w-[119px]">
             Search
           </Button>
-        </div>
-        <details className="text-[14px]" open={Boolean(sp.channel || sp.from || sp.to)}>
-          <summary className="cursor-pointer text-muted hover:text-body">More filters</summary>
-          <div className="mt-2 grid gap-2 sm:grid-cols-[160px_160px_160px]">
-            <NativeSelect name="channel" defaultValue={sp.channel ?? ''} aria-label="Channel" className="rounded-lg border border-border bg-canvas px-3 py-2 text-[15px]">
-              <option value="">Any channel</option>
-              {CHANNELS.map((c) => (
-                <option key={c} value={c}>
-                  {c === 'EMAIL' ? 'Email' : 'WhatsApp'}
-                </option>
-              ))}
-            </NativeSelect>
-            <Input type="date" name="from" defaultValue={sp.from ?? ''} aria-label="From date" className="rounded-lg border border-border bg-canvas px-3 py-2 text-[15px]" />
-            <Input type="date" name="to" defaultValue={sp.to ?? ''} aria-label="To date" className="rounded-lg border border-border bg-canvas px-3 py-2 text-[15px]" />
-          </div>
-        </details>
-      </form>
-      <div className="mb-6 flex flex-wrap items-center gap-2 text-[13px]">
-        <span className="text-muted">When:</span>
-        {ranges.map((r) => {
-          const on = sp.from === r.from && !sp.to;
-          return (
-            <Link key={r.label} href={link({ from: on ? undefined : r.from, to: undefined })} aria-current={on ? 'true' : undefined} className={`rounded-full border px-3 py-1 font-medium ${on ? 'border-body bg-primary text-on-primary' : 'border-border bg-canvas text-muted hover:text-body'}`}>
-              {r.label}
-            </Link>
-          );
-        })}
+        </form>
         {!q ? (
-          <>
-            <span className="ml-3 text-muted">Try:</span>
+          <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2 text-[15px]">
+            <span className="text-white/80">Try</span>
             {EXAMPLES.map((ex) => (
-              <Link key={ex} href={link({ q: ex })} className="rounded-full bg-surface-alt px-3 py-1 text-body hover:bg-border">
+              <Link key={ex} href={link({ q: ex })} className="inline-flex min-h-10 items-center rounded-full bg-white/10 px-3.5 font-semibold hover:bg-white/20">
                 {ex}
               </Link>
             ))}
-          </>
+          </div>
         ) : null}
-      </div>
+      </section>
+      <WhenFilters
+        key={`${sp.channel}-${sp.from}-${sp.to}`}
+        formId="mail-search"
+        channel={sp.channel ?? ''}
+        from={sp.from ?? ''}
+        to={sp.to ?? ''}
+        startOpen={Boolean(sp.more || sp.channel || sp.to || (sp.from && !ranges.some((r) => r.from === sp.from)))}
+        ranges={ranges.map((r) => {
+          const on = sp.from === r.from && !sp.to;
+          return { label: r.label, on, href: link({ from: on ? undefined : r.from, to: undefined }) };
+        })}
+      />
 
       {results ? (
         <>
-          <p className="mb-3 font-mono text-[12px] text-muted" data-testid="search-summary">
+          <p className="px-2 pt-1 text-[14.5px] text-muted" data-testid="search-summary">
             {total} results in {results.tookMs} ms
           </p>
-          <div className="grid gap-4">
+          <div className="grid grid-cols-1 gap-2">
             {results.communications?.length ? (
-              <Card className="p-0">
-                <Label className="px-4 pt-4">Messages</Label>
-                <ul className="mt-2 divide-y divide-surface-alt">
+              <Card className="p-0 pt-5">
+                <Label className="px-5 sm:px-7">Messages</Label>
+                <ul className="mt-3 divide-y border-t border-border divide-border">
                   {results.communications.map((t) => (
                     <ThreadRow key={t.threadKey} t={t} timezone={me.timezone} />
                   ))}
@@ -124,10 +114,22 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                 </ul>
               </Card>
             ) : null}
-            {total === 0 ? <EmptyState title="Nothing found" hint="Try the client name plus one word, or pick a wider date range." /> : null}
+            {total === 0 ? (
+              <Card>
+                <EmptyState title="Nothing found" hint="Try the client name plus one word, or pick a wider date range." />
+              </Card>
+            ) : null}
           </div>
         </>
-      ) : null}
-    </>
+      ) : (
+        <Card className="flex min-h-[264px] flex-col items-center justify-center text-center">
+          <span aria-hidden className="flex size-[60px] items-center justify-center rounded-2xl bg-track">
+            <Icon name="mail" size={19} />
+          </span>
+          <p className="mt-2.5 text-[16.5px] font-semibold tracking-[-0.02em]">{q ? 'Type at least 2 letters' : 'Results show here'}</p>
+          <p className="mt-1.5 text-[15.5px] text-muted">Addresses and numbers are never searchable.</p>
+        </Card>
+      )}
+    </div>
   );
 }

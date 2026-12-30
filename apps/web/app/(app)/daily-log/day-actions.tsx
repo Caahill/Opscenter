@@ -142,18 +142,18 @@ export function LeaveButtons({
     <div className="flex flex-wrap items-center gap-2">
       {canMark && state === 'missing' ? (
         <>
-          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => run(() => send('POST', '/me/mis/leave', { date }))}>
+          <Button type="button" size="sm" variant="outline" className="min-h-10 px-3.5" disabled={busy} onClick={() => run(() => send('POST', '/me/mis/leave', { date }))}>
             {today ? <Icon name="calendar" size={16} /> : null}
             {leaveText}
           </Button>
-          <Button type="button" size="sm" variant={today ? 'outline' : 'ghost'} disabled={busy} onClick={half}>
+          <Button type="button" size="sm" variant={today ? 'outline' : 'ghost'} className="min-h-10 px-3.5" disabled={busy} onClick={half}>
             {today ? <Icon name="clock" size={16} /> : null}
             {halfText}
           </Button>
         </>
       ) : null}
       {canMark && state === 'short' ? (
-        <Button type="button" size="sm" variant={today ? 'outline' : 'ghost'} disabled={busy} onClick={half}>
+        <Button type="button" size="sm" variant={today ? 'outline' : 'ghost'} className="min-h-10 px-3.5" disabled={busy} onClick={half}>
           {today ? <Icon name="clock" size={16} /> : null}
           {halfText}
         </Button>

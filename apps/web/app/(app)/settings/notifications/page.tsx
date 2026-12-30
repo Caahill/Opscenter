@@ -8,16 +8,15 @@ export default async function NotificationSettingsPage() {
   const settings = await api<NotificationSettingsView>('/notifications/settings');
   return (
     <>
-      <PageHeader title="Notification settings" description={`Alerts always appear in Ops Hub. Choose what also reaches you by email (one digest a day at ${settings.digestTime}) and as pop-ups on your phone or computer.`} />
-      <div className="grid gap-4">
-        <NotificationPreferences initial={settings.preferences} />
+      <PageHeader title="Notification settings" description="Alerts always appear in Ops Hub. Choose what else reaches you." />
+      <NotificationPreferences initial={settings.preferences} digestTime={settings.digestTime}>
         <PushDevice publicKey={settings.pushPublicKey} devices={settings.pushDevices} />
-        {isDevAuth() ? (
-          <DevTools className="">
-            <DevOutbox />
-          </DevTools>
-        ) : null}
-      </div>
+      </NotificationPreferences>
+      {isDevAuth() ? (
+        <DevTools className="mt-2">
+          <DevOutbox />
+        </DevTools>
+      ) : null}
     </>
   );
 }

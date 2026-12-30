@@ -1,6 +1,6 @@
 // Ranking dashboard pieces shared by the list and the client page (PRD 6.4).
 import { DEPARTMENT_LABELS, type RankingDepartment, type RankingSummaryView } from '@opshub/shared';
-import { Card, Chip, Label } from '@opshub/ui';
+import { Card, Chip, DotNumber } from '@opshub/ui';
 import type { ReactNode } from 'react';
 import { formatDate } from '@/lib/format';
 
@@ -10,11 +10,14 @@ export const rankDay = (d: string) => formatDate(`${d.slice(0, 10)}T00:00:00.000
 export const teamLabel = (d: RankingDepartment) => DEPARTMENT_LABELS[d];
 
 export function Stat({ label, value, tone, hint }: { label: string; value: ReactNode; tone?: 'success' | 'error'; hint?: string }) {
+  const colour = tone === 'success' ? 'text-success' : tone === 'error' ? 'text-error' : '';
   return (
     <Card className="h-full">
-      <Label>{label}</Label>
-      <p className={`mt-2 font-display text-[28px] font-[650] leading-none tracking-[-0.03em] ${tone === 'success' ? 'text-success' : tone === 'error' ? 'text-error' : ''}`}>{value}</p>
-      {hint ? <p className="mt-1.5 text-[12px] text-muted">{hint}</p> : null}
+      <p className={`flex h-[30px] items-center ${colour}`}>
+        {typeof value === 'number' || typeof value === 'string' ? <DotNumber value={value} height={30} /> : <span className="text-[26px] leading-none font-medium">{value}</span>}
+      </p>
+      <p className="mt-4 text-[16px] font-semibold tracking-[-0.02em]">{label}</p>
+      {hint ? <p className="mt-0.5 text-[14.5px] text-muted">{hint}</p> : null}
     </Card>
   );
 }
@@ -29,7 +32,7 @@ export function Change({ now, before, fresh = 'new' }: { now: number | null; bef
   const moved = before - now;
   if (moved === 0) return <span className="text-muted">No change</span>;
   return moved > 0 ? (
-    <span className="font-medium text-success" aria-label={`Up ${moved}`}>
+    <span className="font-semibold text-success" aria-label={`Up ${moved}`}>
       ▲ {moved}
     </span>
   ) : (

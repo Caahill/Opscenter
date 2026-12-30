@@ -31,7 +31,7 @@ export function UploadButton({ path, fields, label = 'Upload a file' }: { path: 
   const { run, error, busy } = useAction();
   return (
     <div className="mt-3">
-      <label className="inline-flex min-h-9 cursor-pointer items-center rounded-md border border-border px-3 text-[14px] hover:border-border-strong">
+      <label className="inline-flex min-h-9 cursor-pointer items-center rounded-full border border-border-strong bg-canvas px-3.5 text-[14px] font-medium hover:bg-surface">
         {busy ? 'Uploading...' : label}
         <input
           type="file"

@@ -47,6 +47,7 @@ export {
 } from './menu';
 export { SearchSelect, type SearchSelectOption } from './search-select';
 export { Progress } from './progress';
+export { Avatar, DotNumber, Ring, Ticks, type TickGroup } from './figures';
 export { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from './dialog';
 
 // ---- Button (shadcn button) --------------------------------------------------------------
@@ -68,9 +69,9 @@ export function Button({
 
 // ---- Card (shadcn card) ------------------------------------------------------------------
 
-/** shadcn card: white, thin border, small shadow. Padding is on the card; pass p-0 for flush lists. */
+/** Large rounded panel, no border or shadow. Padding is on the card; pass p-0 for flush lists. */
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('rounded-xl border border-border bg-canvas p-5 text-body shadow-card', className)} {...props} />;
+  return <div className={cn('rounded-section bg-card p-[22px] text-body', className)} {...props} />;
 }
 
 export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
@@ -86,25 +87,42 @@ export function CardDescription({ className, ...props }: HTMLAttributes<HTMLPara
 export type ChipTone = 'neutral' | 'accent' | 'success' | 'warning' | 'muted' | 'danger';
 
 export const badgeVariants = cva(
-  'inline-flex w-fit shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium transition-colors [&_svg]:size-3',
+  'inline-flex min-h-[26px] w-fit shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[13.5px] font-semibold tracking-[-0.01em] transition-colors [&_svg]:size-3.5 [&_svg]:shrink-0',
   {
     variants: {
       tone: {
         neutral: 'border-border bg-canvas text-body',
         accent: 'border-transparent bg-primary text-on-primary',
-        success: 'border-transparent bg-[#f0fdf4] text-[#15803d]',
-        warning: 'border-transparent bg-[#fffbeb] text-[#b45309]',
-        muted: 'border-transparent bg-surface-alt text-muted',
-        danger: 'border-transparent bg-[#fef2f2] text-[#b91c1c]',
+        success: 'border-transparent bg-leaf text-leaf-ink',
+        warning: 'border-transparent bg-warning-soft text-warning-ink',
+        muted: 'border-transparent bg-surface text-body',
+        danger: 'border-transparent bg-primary text-on-primary',
       },
     },
     defaultVariants: { tone: 'neutral' },
   },
 );
 
-/** Short label for statuses, roles, departments and tags (shadcn Badge). */
-export function Chip({ tone = 'neutral', className, ...props }: HTMLAttributes<HTMLSpanElement> & { tone?: ChipTone }) {
-  return <span className={cn(badgeVariants({ tone }), className)} {...props} />;
+// A sign in front of the words, so the meaning never rests on colour alone.
+const CHIP_SIGN: Partial<Record<ChipTone, ReactNode>> = {
+  danger: <path d="M12 4 3.5 19.5h17L12 4ZM12 10v4.5M12 17v.3" />,
+  warning: <path d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17ZM12 7.5V12l3 2" />,
+  success: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+};
+
+/** Short label for statuses, roles, departments and tags. `sign={false}` leaves the small icon out. */
+export function Chip({ tone = 'neutral', sign = true, className, children, ...props }: HTMLAttributes<HTMLSpanElement> & { tone?: ChipTone; sign?: boolean }) {
+  const mark = sign ? CHIP_SIGN[tone] : null;
+  return (
+    <span className={cn(badgeVariants({ tone }), className)} {...props}>
+      {mark ? (
+        <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          {mark}
+        </svg>
+      ) : null}
+      {children}
+    </span>
+  );
 }
 export const Badge = Chip;
 
@@ -112,17 +130,21 @@ export const Badge = Chip;
 
 /** Card / section title. */
 export function Label({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn('text-sm font-semibold tracking-tight text-body', className)} {...props} />;
+  return <p className={cn('text-[17px] font-semibold tracking-[-0.02em] text-body', className)} {...props} />;
 }
 
-export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
+/** Page title. `count` is the grey half after it, like "Tasks 16 open". */
+export function PageHeader({ title, count, description, actions }: { title: string; count?: ReactNode; description?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-body">{title}</h1>
-        {description ? <p className="mt-1 max-w-2xl text-sm text-muted">{description}</p> : null}
+    <header className="mt-1 mb-[22px] flex flex-wrap items-end justify-between gap-4 px-1">
+      <div className="min-w-0">
+        <h1 className="text-[34px] leading-[1.15] font-medium tracking-[-0.055em] text-body [overflow-wrap:anywhere] sm:text-[46px]">
+          {title}
+          {count !== undefined && count !== null ? <span className="text-subtle"> {count}</span> : null}
+        </h1>
+        {description ? <div className="mt-1.5 max-w-[640px] text-[15.5px] leading-[1.4] text-muted">{description}</div> : null}
       </div>
-      {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
+      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
   );
 }
@@ -175,7 +197,7 @@ export function Input({ className, ...props }: ComponentProps<'input'>) {
 }
 
 export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
-  return <textarea className={cn(inputClass, 'min-h-20', className)} {...props} />;
+  return <textarea className={cn(inputClass, 'min-h-20 py-3', className)} {...props} />;
 }
 
 /**
@@ -185,7 +207,7 @@ export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
 export function NativeSelect({ className, wrapperClassName, ...props }: ComponentProps<'select'> & { wrapperClassName?: string }) {
   return (
     <div className={cn('relative w-full min-w-0', wrapperClassName)}>
-      <select className={cn(inputClass, 'appearance-none pr-8', className)} {...props} />
+      <select className={cn(inputClass, 'cursor-pointer appearance-none pr-10 font-medium', className)} {...props} />
       <svg
         aria-hidden
         width="16"
@@ -196,7 +218,7 @@ export function NativeSelect({ className, wrapperClassName, ...props }: Componen
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
-        className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-muted"
+        className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-body"
       >
         <path d="m6 9 6 6 6-6" />
       </svg>
@@ -208,8 +230,8 @@ export function NativeSelect({ className, wrapperClassName, ...props }: Componen
 
 export function Table({ className, ...props }: TableHTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="relative w-full overflow-x-auto">
-      <table className={cn('w-full caption-bottom text-sm', className)} {...props} />
+    <div className="relative w-full overflow-x-auto first:rounded-t-section last:rounded-b-section">
+      <table className={cn('w-full caption-bottom text-[15px]', className)} {...props} />
     </div>
   );
 }
@@ -220,18 +242,18 @@ export function TableBody({ className, ...props }: HTMLAttributes<HTMLTableSecti
   return <tbody className={cn('[&_tr:last-child]:border-0', className)} {...props} />;
 }
 export function TableRow({ className, ...props }: HTMLAttributes<HTMLTableRowElement>) {
-  return <tr className={cn('border-b border-border transition-colors hover:bg-surface/60', className)} {...props} />;
+  return <tr className={cn('border-b border-border transition-colors hover:bg-surface/50', className)} {...props} />;
 }
 export function TableHead({ className, ...props }: ThHTMLAttributes<HTMLTableCellElement>) {
-  return <th className={cn('h-10 px-3 text-left align-middle text-xs font-medium whitespace-nowrap text-muted', className)} {...props} />;
+  return <th className={cn('h-[37px] bg-canvas px-4 text-left align-middle text-[13px] font-medium whitespace-nowrap text-muted first:pl-[22px] last:pr-[22px]', className)} {...props} />;
 }
 export function TableCell({ className, ...props }: TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn('p-3 align-middle', className)} {...props} />;
+  return <td className={cn('px-4 py-3 align-middle first:pl-[22px] last:pr-[22px]', className)} {...props} />;
 }
 
 /** Visible form label (shadcn label). */
 export function FieldLabel({ className, ...props }: HTMLAttributes<HTMLLabelElement> & { htmlFor?: string }) {
-  return <label className={cn('text-sm leading-none font-medium text-body', className)} {...props} />;
+  return <label className={cn('text-[14px] leading-none font-semibold text-body', className)} {...props} />;
 }
 
 // ---- Empty state -------------------------------------------------------------------------
@@ -243,14 +265,14 @@ export function FieldLabel({ className, ...props }: HTMLAttributes<HTMLLabelElem
 export function EmptyState({ title, hint, action, className }: { title: string; hint?: ReactNode; action?: ReactNode; className?: string }) {
   return (
     <div className={cn('flex flex-col items-center px-6 py-10 text-center', className)}>
-      <span aria-hidden className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-canvas text-muted shadow-card">
+      <span aria-hidden className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-track text-body">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M4 13h4l2 3h4l2-3h4" />
           <path d="M5.5 6.5 4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5l-1.5-6.5A2 2 0 0 0 16.6 5H7.4a2 2 0 0 0-1.9 1.5Z" />
         </svg>
       </span>
-      <p className="font-medium text-body">{title}</p>
-      {hint ? <p className="mt-1 max-w-md text-sm text-muted">{hint}</p> : null}
+      <p className="text-[16px] font-semibold text-body">{title}</p>
+      {hint ? <p className="mt-1 max-w-md text-[15px] text-muted">{hint}</p> : null}
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );

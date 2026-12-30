@@ -3,6 +3,7 @@
 // Access is membership only (chat.service); this file is just the shadcn UI around those calls.
 import type { ChatChannelView } from '@opshub/shared';
 import {
+  Avatar,
   Button,
   buttonVariants,
   Checkbox,
@@ -19,28 +20,13 @@ import {
 } from '@opshub/ui';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, type FormEvent } from 'react';
+import { Icon } from '@/components/icons';
 import { send, useAction } from '@/lib/client';
 
 export interface Colleague {
   id: string;
   name: string;
   hint?: string;
-}
-
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase())
-    .join('');
-
-function Avatar({ name }: { name: string }) {
-  return (
-    <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-alt text-[11px] font-semibold">
-      {initials(name)}
-    </span>
-  );
 }
 
 /** A searchable list of colleagues with checkboxes. */
@@ -50,12 +36,12 @@ function PeoplePicker({ people, chosen, onToggle }: { people: Colleague[]; chose
   return (
     <div className="grid gap-2">
       <Input placeholder="Search people" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search people" />
-      <ul className="max-h-60 overflow-y-auto rounded-md border border-border" aria-label="People">
+      <ul className="max-h-60 overflow-y-auto rounded-xl bg-surface" aria-label="People">
         {shown.map((p) => (
           <li key={p.id}>
-            <label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-surface">
+            <label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-track">
               <Checkbox checked={chosen.includes(p.id)} onCheckedChange={(v) => onToggle(p.id, v === true)} aria-label={p.name} />
-              <Avatar name={p.name} />
+              <Avatar name={p.name} size={30} />
               <span className="min-w-0 flex-1 truncate text-sm">{p.name}</span>
               {p.hint ? <span className="text-xs text-muted">{p.hint}</span> : null}
             </label>
@@ -96,10 +82,8 @@ export function NewGroupDialog({ colleagues }: { colleagues: Colleague[] }) {
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="outline">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-            <path d="M12 5v14M5 12h14" />
-          </svg>
+        <Button variant="secondary" className="min-h-10 gap-2 px-[13px]">
+          <Icon name="plus" size={16} />
           New group
         </Button>
       </DialogTrigger>
@@ -194,10 +178,10 @@ export function GroupSettings({ channel, colleagues, meId }: { channel: ChatChan
 
         <div className="grid gap-2">
           <FieldLabel>Members · {memberIds.length}</FieldLabel>
-          <ul className="max-h-44 overflow-y-auto rounded-md border border-border">
+          <ul className="max-h-44 overflow-y-auto rounded-xl bg-surface">
             {members.map((m) => (
               <li key={m.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-                <Avatar name={m.name === 'You' ? (byId.get(meId) ?? 'You') : m.name} />
+                <Avatar name={m.name === 'You' ? (byId.get(meId) ?? 'You') : m.name} size={30} />
                 <span className="flex-1">{m.name}</span>
               </li>
             ))}

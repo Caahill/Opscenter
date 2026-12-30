@@ -20,7 +20,7 @@ export default async function TeamPlannerPage({ params, searchParams }: { params
     .map((p) => ({ id: p.id, label: `${p.clientName ?? 'Client'} · ${p.packageName ?? p.stageName ?? 'Project'}` }))
     .sort((a, b) => a.label.localeCompare(b.label));
   const nav = (w: string, label: string) => (
-    <Link href={`/planner/${teamId}?week=${w}`} className="inline-flex min-h-9 items-center rounded-md border border-border px-3 text-[14px] hover:border-border-strong">
+    <Link href={`/planner/${teamId}?week=${w}`} className="inline-flex min-h-9 items-center rounded-full border border-border-strong bg-canvas px-3.5 text-[14px] font-medium hover:bg-surface">
       {label}
     </Link>
   );
@@ -41,7 +41,7 @@ export default async function TeamPlannerPage({ params, searchParams }: { params
               <AddTaskDialog teamId={teamId} projects={projects} members={planner.members.map((m) => ({ userId: m.userId, name: m.name }))} days={planner.days} />
             ) : null}
             {nav(planner.prevWeek, 'Previous')}
-            <Link href={`/planner/${teamId}`} className="inline-flex min-h-9 items-center rounded-md border border-border px-3 text-[14px] hover:border-border-strong">
+            <Link href={`/planner/${teamId}`} className="inline-flex min-h-9 items-center rounded-full border border-border-strong bg-canvas px-3.5 text-[14px] font-medium hover:bg-surface">
               This week
             </Link>
             {nav(planner.nextWeek, 'Next')}

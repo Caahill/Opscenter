@@ -112,10 +112,10 @@ export function LoopImport() {
                     <p className="text-muted">{added.join(', ')}</p>
                   </div>
                 ) : null}
-                {people.length ? <p className="font-semibold text-[#b45309]">Names not matched to a person (left empty): {people.join(', ')}</p> : null}
+                {people.length ? <p className="font-semibold text-warning-ink">Names not matched to a person (left empty): {people.join(', ')}</p> : null}
                 {ok.some((r) => r.problems.length) ? (
                   <div>
-                    <p className="font-semibold text-[#b45309]">Rows that could not be read:</p>
+                    <p className="font-semibold text-warning-ink">Rows that could not be read:</p>
                     <ul className="text-muted">
                       {ok.flatMap((r) => r.problems.map((p) => <li key={`${r.month}-${p}`}>{`${monthName(r.month)}: ${p}`}</li>))}
                     </ul>

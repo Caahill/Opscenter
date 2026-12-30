@@ -54,7 +54,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       {tab === 'renewals' ? (
         <Card className="p-0">
           {renewals.length === 0 ? <EmptyState title="No renewals due soon" hint="Retainers and AMCs ending in the next 30 days will be listed here." /> : null}
-          <ul className="divide-y divide-surface-alt">
+          <ul className="divide-y divide-border">
             {renewals.map((r) => (
               <li key={r.projectId} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3" data-testid="renewal-row">
                 <div className="min-w-0">
@@ -84,7 +84,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       ) : (
         <Card className="p-0">
           {requests.length === 0 ? <p className="px-5 py-8 text-center text-muted">Nothing {BILLING_STATUS_LABELS[tab as BillingStatus].toLowerCase()}.</p> : null}
-          <ul className="divide-y divide-surface-alt">
+          <ul className="divide-y divide-border">
             {requests.map((r) => (
               <li key={r.id} data-testid="billing-row">
                 <Link href={`/billing/${r.id}`} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 hover:bg-surface">

@@ -357,6 +357,11 @@ export interface MisPersonView {
   shortDays: string[];
 }
 
+/** Who was reminded to fill their Daily Log. */
+export interface MisRemindView {
+  reminded: string[];
+}
+
 /** One priority on a Weekly Plan. */
 export interface PlanItemView {
   id: string;

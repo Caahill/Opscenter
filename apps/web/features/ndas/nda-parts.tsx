@@ -29,7 +29,7 @@ export function ClientNdas({ clientId, ndas, contacts, canRequest }: { clientId:
           </Button>
         ) : null}
       </div>
-      <ul className="mt-3 divide-y divide-surface-alt text-[14px]">
+      <ul className="mt-3 divide-y divide-border text-[14px]">
         {ndas.map((n) => (
           <li key={n.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
             <Link href={`/ndas/${n.id}`} className="text-link">

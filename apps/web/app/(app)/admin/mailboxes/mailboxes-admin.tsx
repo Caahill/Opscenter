@@ -24,8 +24,8 @@ export function MailboxesAdmin({ mailboxes, pms, settings, notice }: { mailboxes
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
       <Card className="p-0">
-        {notice ? <p role="status" className="border-b border-surface-alt px-5 py-3 text-[14px]">{notice}</p> : null}
-        <ul className="divide-y divide-surface-alt">
+        {notice ? <p role="status" className="border-b border-border px-5 py-3 text-[14px]">{notice}</p> : null}
+        <ul className="divide-y divide-border">
           {mailboxes.map((m) => (
             <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3" data-testid="mailbox-row">
               <div className="min-w-0">

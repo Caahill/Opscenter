@@ -16,7 +16,7 @@ import {
   type TeamView,
   type UserView,
 } from '@opshub/shared';
-import { Card, CardTitle, Chip, EmptyState, PageHeader } from '@opshub/ui';
+import { Avatar, buttonVariants, Card, Chip, EmptyState, Label, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { Icon } from '@/components/icons';
 import { api } from '@/lib/api';
@@ -33,7 +33,7 @@ function Counts({ items }: { items: PlanItemView[] }) {
   const seg = (k: number, cls: string) => (k ? <i className={`block h-full ${cls}`} style={{ width: `${(k / total) * 100}%` }} /> : null);
   return (
     <span className="flex min-w-48 flex-col gap-1">
-      <span className="flex h-2 overflow-hidden rounded-full bg-surface-alt" aria-hidden>
+      <span className="flex h-2 overflow-hidden rounded-full bg-track" aria-hidden>
         {seg(n('done'), 'bg-success')}
         {seg(n('wip'), 'bg-warning')}
         {seg(n('missed'), 'bg-error')}
@@ -59,6 +59,9 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
   const prev = ymd(addDays(dayDate(week), -7));
   const next = ymd(addDays(dayDate(week), 7));
 
+  const pill = (on: boolean) => `inline-flex min-h-10 items-center rounded-full px-[13px] text-[15px] font-semibold ${on ? 'bg-primary text-on-primary' : 'text-muted hover:text-body'}`;
+  const arrow = 'text-[15.5px] hover:underline';
+
   const head = (
     <PageHeader
       title="Weekly Plan"
@@ -66,21 +69,21 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
       actions={
         <div className="flex flex-wrap items-center gap-2">
           {view !== 'team' ? (
-            <nav aria-label="Plan view" className="flex rounded-lg border border-border bg-canvas p-1 text-[14px]">
-              <Link href={`/weekly-plan?week=${week}`} aria-current={view === 'mine' ? 'page' : undefined} className={`rounded-md px-3 py-1 font-medium ${view === 'mine' ? 'bg-primary text-on-primary' : 'text-muted hover:text-body'}`}>
+            <nav aria-label="Plan view" className="flex">
+              <Link href={`/weekly-plan?week=${week}`} aria-current={view === 'mine' ? 'page' : undefined} className={pill(view === 'mine')}>
                 Week
               </Link>
-              <Link href={`/weekly-plan?view=month&month=${week.slice(0, 7)}`} aria-current={view === 'month' ? 'page' : undefined} className={`rounded-md px-3 py-1 font-medium ${view === 'month' ? 'bg-primary text-on-primary' : 'text-muted hover:text-body'}`}>
+              <Link href={`/weekly-plan?view=month&month=${week.slice(0, 7)}`} aria-current={view === 'month' ? 'page' : undefined} className={pill(view === 'month')}>
                 Month
               </Link>
             </nav>
           ) : null}
         {canTeam ? (
-          <div className="flex rounded-md border border-border text-[14px]" role="group" aria-label="Whose plan">
-            <Link href={`/weekly-plan?week=${week}`} className={`px-3 py-1.5 ${view === 'mine' ? 'bg-primary text-on-primary' : ''}`} aria-current={view === 'mine' ? 'page' : undefined}>
+          <div className="flex rounded-full bg-card" role="group" aria-label="Whose plan">
+            <Link href={`/weekly-plan?week=${week}`} className={pill(view === 'mine')} aria-current={view === 'mine' ? 'page' : undefined}>
               My plan
             </Link>
-            <Link href={`/weekly-plan?week=${week}&view=team`} className={`px-3 py-1.5 ${view === 'team' ? 'bg-primary text-on-primary' : ''}`} aria-current={view === 'team' ? 'page' : undefined}>
+            <Link href={`/weekly-plan?week=${week}&view=team`} className={pill(view === 'team')} aria-current={view === 'team' ? 'page' : undefined}>
               Team
             </Link>
           </div>
@@ -91,22 +94,22 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
   );
   const weekBar = (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <h2 className="text-[18px] font-semibold">
+      <h2 className="px-1 text-[24px] font-medium tracking-[-0.04em]">
         {week === thisWeek ? 'This week' : week === ymd(addDays(dayDate(thisWeek), 7)) ? 'Next week' : `Week of ${fmtDay(week)}`}
-        <span className="ml-2 text-[14px] font-normal text-muted">
+        <span className="ml-2 text-subtle">
           {fmtDay(week)} to {fmtDay(lastWorkingDay(week))}
         </span>
       </h2>
-      <div className="flex gap-3 text-[14px]">
-        <Link className="text-link hover:underline" href={link({ week: prev })}>
+      <div className="flex flex-wrap gap-4">
+        <Link className={arrow} href={link({ week: prev })}>
           ← Previous week
         </Link>
         {week !== thisWeek ? (
-          <Link className="text-link hover:underline" href={link({ week: thisWeek })}>
+          <Link className={arrow} href={link({ week: thisWeek })}>
             This week
           </Link>
         ) : null}
-        <Link className="text-link hover:underline" href={link({ week: next })}>
+        <Link className={arrow} href={link({ week: next })}>
           Next week →
         </Link>
       </div>
@@ -123,20 +126,20 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
     const planned = people.filter((p) => p.items.length).length;
     const over = today > lastWorkingDay(week);
     return (
-      <div className="mx-auto max-w-6xl">
+      <>
         {head}
         {weekBar}
-        <div className="mb-4 flex flex-wrap items-center gap-2 text-[14px]">
-          <span className="text-muted">
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <span className="px-1 text-[15.5px] text-muted">
             {planned} of {people.length} have a plan.
           </span>
           {teams.length > 1 ? (
             <>
-              <Link href={link({ team: '' })} className={`rounded-full border px-3 py-1 ${teamId ? 'border-border' : 'border-primary bg-primary text-on-primary'}`}>
+              <Link href={link({ team: '' })} className={buttonVariants({ variant: teamId ? 'outline' : 'default', size: 'sm' })}>
                 All teams
               </Link>
               {teams.map((t) => (
-                <Link key={t.id} href={link({ team: t.id })} className={`rounded-full border px-3 py-1 ${teamId === t.id ? 'border-primary bg-primary text-on-primary' : 'border-border'}`}>
+                <Link key={t.id} href={link({ team: t.id })} className={buttonVariants({ variant: teamId === t.id ? 'default' : 'outline', size: 'sm' })}>
                   {t.name}
                 </Link>
               ))}
@@ -146,25 +149,28 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
         {groups.map((g) => {
           const inTeam = people.filter((p) => (p.teamName ?? 'No team') === g);
           return (
-            <Card key={g} className="mb-4 p-4">
-              <CardTitle className="mb-2">
-                {g} <span className="text-[14px] font-normal text-muted">· {inTeam.filter((p) => p.items.length).length} of {inTeam.length} planned</span>
-              </CardTitle>
-              <ul className="divide-y divide-surface-alt">
+            <Card key={g} className="mb-2">
+              <Label className="mb-2">
+                {g} <span className="font-normal text-subtle">· {inTeam.filter((p) => p.items.length).length} of {inTeam.length} planned</span>
+              </Label>
+              <ul className="divide-y divide-border">
                 {inTeam.map((p) => (
                   <li key={p.userId} data-testid="plan-person">
                     <details>
                       <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-3 py-3">
-                        <span className="font-medium">
-                          {p.name}
-                          {p.userId === me.id ? <span className="text-muted"> (you)</span> : null}
+                        <span className="flex items-center gap-3 font-semibold">
+                          <Avatar name={p.name} />
+                          <span>
+                            {p.name}
+                            {p.userId === me.id ? <span className="font-normal text-muted"> (you)</span> : null}
+                          </span>
                         </span>
                         <Counts items={p.items} />
                       </summary>
                       {p.items.length ? (
                         <ul className="grid gap-2 pb-4 sm:grid-cols-2 lg:grid-cols-3">
                           {p.items.map((it) => (
-                            <li key={it.id} className="rounded-lg border border-border p-3 text-[14px]">
+                            <li key={it.id} className="rounded-xl bg-surface p-4 text-[15px]">
                               <p className="font-mono text-[11px] uppercase tracking-wide text-muted">
                                 {it.day ? fmtDay(it.day) : 'Any day'} · {it.clientName ?? 'No client'}
                               </p>
@@ -188,7 +194,7 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
           );
         })}
         {!people.length ? <EmptyState title="Nobody here" hint="Pick another team." /> : null}
-      </div>
+      </>
     );
   }
 
@@ -212,35 +218,35 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
     const kind = (it: PlanItemView, over: boolean) =>
       it.state === 'done' ? 'done' : it.state === 'missed' ? 'missed' : it.state === 'wip' ? (over ? 'unfinished' : 'wip') : 'planned';
     const LOOK: Record<string, { label: string; dot: string; card: string }> = {
-      missed: { label: 'Not worked on', dot: 'bg-error', card: 'border-error/40 bg-error/5' },
-      unfinished: { label: 'Not finished', dot: 'bg-warning', card: 'border-warning/40 bg-warning/5' },
-      wip: { label: 'In progress', dot: 'bg-link', card: 'border-link/40 bg-link/5' },
-      planned: { label: 'Planned', dot: 'bg-muted', card: 'border-border bg-canvas' },
-      done: { label: 'Done', dot: 'bg-success', card: 'border-success/40 bg-success/5' },
+      missed: { label: 'Not worked on', dot: 'bg-error-solid', card: 'bg-error-soft' },
+      unfinished: { label: 'Not finished', dot: 'bg-warning', card: 'bg-warning-soft' },
+      wip: { label: 'In progress', dot: 'bg-primary', card: 'bg-surface-alt' },
+      planned: { label: 'Planned', dot: 'bg-border-strong', card: 'bg-canvas' },
+      done: { label: 'Done', dot: 'bg-success', card: 'bg-leaf-soft' },
     };
     const order = ['missed', 'unfinished', 'wip', 'planned', 'done'];
     const short = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' });
     return (
-      <div className="mx-auto max-w-[90rem]">
+      <>
         {head}
         <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
-          <div className="flex items-center rounded-lg border border-border bg-canvas text-[14px]">
-            <Link aria-label="Previous month" href={`/weekly-plan?view=month&month=${shift(-1)}`} className="px-2.5 py-2 hover:bg-surface-alt">
-              ‹
+          <div className="flex min-h-[41px] items-center rounded-xl bg-canvas px-2 text-[15.5px]">
+            <Link aria-label="Previous month" href={`/weekly-plan?view=month&month=${shift(-1)}`} className="rounded-sm px-2.5 py-2 hover:bg-surface-alt">
+              <Icon name="chevron" size={14} className="rotate-180" />
             </Link>
             <span className="px-2 font-medium">
               {month === today.slice(0, 7) ? 'This month · ' : ''}
               {monthLabel}
             </span>
-            <Link aria-label="Next month" href={`/weekly-plan?view=month&month=${shift(1)}`} className="px-2.5 py-2 hover:bg-surface-alt">
-              ›
+            <Link aria-label="Next month" href={`/weekly-plan?view=month&month=${shift(1)}`} className="rounded-sm px-2.5 py-2 hover:bg-surface-alt">
+              <Icon name="chevron" size={14} />
             </Link>
           </div>
         </div>
-        <Card className="p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-4">
+        <Card>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
             <div>
-              <p className="text-[17px] font-semibold">
+              <p className="text-[17px] font-semibold tracking-[-0.02em]">
                 {me.name} <span className="font-normal text-muted">(you)</span>
               </p>
               <p className="text-[13px] text-muted">
@@ -255,7 +261,7 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
                 [clients, 'clients', ''],
                 [`${pctAll}%`, 'done', ''],
               ].map(([v, l, c], i) => (
-                <span key={i} className="min-w-20 rounded-lg border border-border bg-surface px-3 py-1.5 text-center">
+                <span key={i} className="min-w-20 rounded-lg bg-surface px-4 py-2 text-center">
                   <span className={`block text-[18px] font-semibold tabular-nums ${c}`}>{v}</span>
                   <span className="block text-[12px] text-muted">{l}</span>
                 </span>
@@ -266,14 +272,14 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
             <span className="flex flex-wrap gap-3">
               {order.map((k) => (
                 <span key={k} className="inline-flex items-center gap-1.5">
-                  <i aria-hidden className={`h-2 w-2 rounded-sm ${LOOK[k]!.dot}`} />
+                  <i aria-hidden className={`size-2.5 rounded-full ${LOOK[k]!.dot}`} />
                   {LOOK[k]!.label}
                 </span>
               ))}
             </span>
             <span>Not done items are shown first in each week.</span>
           </div>
-          <div className="grid gap-4">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
             {plans.map((p, wi) => {
               const items = p.items.filter((it) => inMonth(it, p));
               const over = p.lastDay < today;
@@ -282,8 +288,8 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
               const inDays = p.days.filter((d) => d >= first && d <= last);
               const anyDay = items.filter((i) => !i.day);
               return (
-                <section key={p.weekOf} aria-label={`Week ${wi + 1}`} className="rounded-xl border border-border">
-                  <div className="flex flex-wrap items-center gap-4 border-b border-border px-4 py-2.5">
+                <section key={p.weekOf} aria-label={`Week ${wi + 1}`} className="min-w-0 rounded-section bg-surface">
+                  <div className="flex flex-wrap items-center gap-4 border-b border-track px-5 py-3">
                     <p className="min-w-28">
                       <span className="block text-[14px] font-semibold">Week {wi + 1}</span>
                       <span className="text-[12px] text-muted">
@@ -292,7 +298,7 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
                     </p>
                     {items.length ? (
                       <span className="flex items-center gap-2 text-[13px] text-muted">
-                        <span className="h-1.5 w-40 overflow-hidden rounded-full bg-surface-alt">
+                        <span className="h-1.5 w-40 overflow-hidden rounded-full bg-track">
                           <span className="block h-full bg-success" style={{ width: `${(done / items.length) * 100}%` }} />
                         </span>
                         {done} of {items.length} done
@@ -300,11 +306,12 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
                     ) : (
                       <span className="text-[13px] text-muted">Not planned</span>
                     )}
-                    <Link href={`/weekly-plan?week=${p.weekOf}`} className="ml-auto rounded-lg border border-border px-3 py-1 text-[13px] font-medium hover:bg-surface-alt">
-                      Open week ›
+                    <Link href={`/weekly-plan?week=${p.weekOf}`} className={`${buttonVariants({ variant: 'outline', size: 'sm' })} ml-auto`}>
+                      Open week
                     </Link>
                   </div>
-                  <div className="grid gap-2 p-3" style={{ gridTemplateColumns: `repeat(${p.days.length}, minmax(0, 1fr))` }}>
+                  <div className="overflow-x-auto">
+                  <div className="grid min-w-[640px] gap-3 px-5 py-4" style={{ gridTemplateColumns: `repeat(${p.days.length}, minmax(0, 1fr))` }}>
                     {p.days.map((d) => {
                       const out = d < first || d > last;
                       const list = sorted(items.filter((i) => i.day === d));
@@ -316,10 +323,10 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
                           {list.length ? (
                             <ul className="grid gap-1.5">
                               {list.map((it) => (
-                                <li key={it.id} className={`rounded-lg border px-2 py-1.5 ${LOOK[kind(it, over)]!.card}`}>
-                                  <p className="truncate text-[11px] text-muted italic">{it.clientName ?? 'No client'}</p>
+                                <li key={it.id} className={`rounded-md px-3 py-2 ${LOOK[kind(it, over)]!.card}`}>
+                                  <p className="truncate text-[12px] text-muted">{it.clientName ?? 'No client'}</p>
                                   <p className="text-[13px] leading-snug">{it.title}</p>
-                                  {it.state === 'done' ? <p className="mt-0.5 text-[10px] font-bold tracking-wide text-success uppercase">✓ Done</p> : null}
+                                  {it.state === 'done' ? <p className="mt-0.5 text-[12px] font-bold text-leaf-ink">✓ Done</p> : null}
                                 </li>
                               ))}
                             </ul>
@@ -330,8 +337,9 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
                       );
                     })}
                   </div>
+                  </div>
                   {anyDay.length ? (
-                    <p className="border-t border-border px-4 py-2 text-[13px] text-muted">
+                    <p className="border-t border-track px-5 py-2.5 text-[14px] text-muted">
                       Any day: {sorted(anyDay).map((i) => `${i.title}${i.state === 'done' ? ' ✓' : ''}`).join(' · ')}
                     </p>
                   ) : null}
@@ -340,7 +348,7 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
             })}
           </div>
         </Card>
-      </div>
+      </>
     );
   }
 
@@ -366,66 +374,58 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
   const range = (p: MyPlanView) => `${fmtShort(p.weekOf)} - ${fmtShort(p.days[p.days.length - 1] ?? p.lastDay)}`;
   const nowP = week === thisWeek ? plan : nowPlan;
   const nextP = week === nextWeek ? plan : nextPlan;
-  const initials = me.name
-    .split(/\s+/)
-    .map((w) => w[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
 
   const tab = (href: string, on: boolean, kicker: string, p: MyPlanView | null) => (
     <Link
       href={href}
       aria-current={on ? 'page' : undefined}
-      className={`min-w-48 rounded-xl border px-4 py-2.5 ${on ? 'border-primary bg-primary text-on-primary' : 'border-border bg-canvas hover:bg-surface-alt'}`}
+      className={`min-h-[90px] w-full rounded-section px-5 py-[15px] sm:w-[206px] ${on ? 'bg-night text-on-primary' : 'bg-card hover:bg-canvas'}`}
     >
-      <span className={`block font-mono text-[11px] font-medium tracking-wide uppercase ${on ? 'opacity-80' : 'text-muted'}`}>{kicker}</span>
+      <span className={`block font-mono text-[12px] uppercase ${on ? 'font-bold text-leaf' : 'text-muted'}`}>{kicker}</span>
       {p ? (
         <>
-          <span className="block text-[16px] font-semibold">{range(p)}</span>
-          <span className={`block text-[12px] ${on ? 'opacity-80' : 'text-muted'}`}>{planned(p) ? `${planned(p)} of ${p.days.length} days planned` : 'Not planned yet'}</span>
+          <span className="mt-0.5 block text-[16.5px] font-bold tracking-[-0.01em]">{range(p)}</span>
+          <span className={`block text-[15px] ${on ? 'text-white/85' : 'text-muted'}`}>{planned(p) ? `${planned(p)} of ${p.days.length} days planned` : 'Not planned yet'}</span>
         </>
       ) : null}
     </Link>
   );
 
   return (
-    <div className="mx-auto max-w-[90rem]">
+    <>
       {head}
-      <div className="mb-4 flex flex-wrap items-center gap-3">
+      <div className="mb-2 flex flex-wrap items-center gap-x-3.5 gap-y-2">
         {tab(link({ week: thisWeek }), week === thisWeek, 'Now · this week', nowP)}
         {tab(link({ week: nextWeek }), week === nextWeek, 'Plan ahead · next week', nextP)}
         {week !== thisWeek && week !== nextWeek ? (
-          <span className="rounded-xl border border-primary bg-primary px-4 py-2.5 text-on-primary">
-            <span className="block font-mono text-[11px] font-medium tracking-wide uppercase opacity-80">Week of</span>
-            <span className="block text-[16px] font-semibold">{range(plan)}</span>
+          <span className="min-h-[90px] w-full rounded-section bg-night px-5 py-[15px] text-on-primary sm:w-[206px]">
+            <span className="block font-mono text-[12px] font-bold text-leaf uppercase">Week of</span>
+            <span className="mt-0.5 block text-[16.5px] font-bold tracking-[-0.01em]">{range(plan)}</span>
           </span>
         ) : null}
-        <form action="/weekly-plan" className="flex items-center gap-2 rounded-full border border-border bg-canvas px-3 py-1.5 text-[14px]">
+        <form action="/weekly-plan" className="flex items-center min-h-[41px] gap-2.5 rounded-lg bg-canvas px-4 text-[15.5px]">
           <label htmlFor="pick-week" className="text-muted">
             Pick a week
           </label>
-          <input id="pick-week" name="week" type="date" defaultValue={week} className="bg-transparent text-[14px]" />
+          <input id="pick-week" name="week" type="date" defaultValue={week} className="min-w-0 bg-transparent text-[15.5px]" />
           <button type="submit" className="font-medium hover:underline">
             Go
           </button>
         </form>
-        <Link className="ml-auto text-[14px] text-link hover:underline" href={link({ week: prev })}>
+        <Link className={`ml-auto ${arrow}`} href={link({ week: prev })}>
           ← Previous week
         </Link>
       </div>
 
-      <Card className="p-4">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <span aria-hidden className="flex h-11 w-11 items-center justify-center rounded-full bg-primary text-[15px] font-semibold text-on-primary">
-              {initials}
-            </span>
+            <Avatar name={me.name} size={44} />
             <div>
-              <p className="text-[17px] font-semibold">
+              <p className="text-[17px] font-semibold tracking-[-0.02em]">
                 {me.name} <span className="font-normal text-muted">(you)</span>
               </p>
-              <p className="text-[13px] text-muted">
+              <p className="text-[15.5px] text-muted">
                 {plan.items.length ? `${plan.items.length} ${plan.items.length === 1 ? 'priority' : 'priorities'} this week` : 'No plan yet for this week'}
                 {plan.dueNotPlanned ? (
                   <>
@@ -438,39 +438,40 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-4">
-            <ProgressRing value={pct} size={72} stroke={8} barClassName="text-success" label={`${done} of ${plan.items.length} priorities done`}>
+          <div className="flex min-w-0 items-center gap-3">
+            <ProgressRing value={pct} size={72} stroke={7} barClassName="text-success" label={`${done} of ${plan.items.length} priorities done`}>
               <span className="text-[16px] font-semibold tabular-nums">{pct}%</span>
             </ProgressRing>
             <div>
-              <p className="text-[16px] font-semibold">
+              <p className="text-[15.5px] font-semibold tracking-[-0.01em]">
                 {plan.items.length
                   ? `${done} of ${plan.items.length} ${plan.items.length === 1 ? 'priority' : 'priorities'} done`
                   : past
                     ? 'Nothing was planned this week.'
                     : 'Your week is empty. Add your first priority.'}
               </p>
-              <p className="text-[13px] text-muted">
+              <p className="text-[15px] text-muted">
                 {plan.items.length ? 'Tick a priority when it is done.' : 'Add 3 to 5 priorities. A priority with a client also goes to your To do list.'}
               </p>
             </div>
           </div>
-          {/* Small counts with coloured icons (screen review). */}
-          <div className="flex flex-wrap gap-5" role="group" aria-label="This week in numbers">
+        </div>
+        <div className="mt-[17px] mb-[18px] border-b border-border pb-[18px]">
+          <div className="flex flex-wrap gap-x-[22px] gap-y-3" role="group" aria-label="This week in numbers">
             {(
               [
-                ['target', plan.items.length, plan.items.length === 1 ? 'priority' : 'priorities', 'bg-[#f1edfd] text-[#6647f0]'],
-                ['clients', clients, clients === 1 ? 'client' : 'clients', 'bg-[#e8f3ff] text-link'],
-                ['calendar', `${planned(plan)}/${plan.days.length}`, 'days planned', 'bg-[#fff4e5] text-[#c2410c]'],
+                ['target', plan.items.length, plan.items.length === 1 ? 'priority' : 'priorities', 'bg-primary text-on-primary'],
+                ['clients', clients, clients === 1 ? 'client' : 'clients', 'bg-primary text-on-primary'],
+                ['calendar', `${planned(plan)}/${plan.days.length}`, 'days planned', 'bg-warning-soft text-warning-ink'],
               ] as const
             ).map(([icon, value, label, tint]) => (
               <div key={label} className="flex items-center gap-2.5">
-                <span aria-hidden className={`flex size-9 items-center justify-center rounded-lg ${tint}`}>
+                <span aria-hidden className={`flex size-9 items-center justify-center rounded-md ${tint}`}>
                   <Icon name={icon === 'target' ? 'progress' : icon} size={17} />
                 </span>
                 <span>
-                  <span className="block text-[17px] font-semibold leading-none tabular-nums">{value}</span>
-                  <span className="mt-0.5 block text-[12px] text-muted">{label}</span>
+                  <span className="block text-[17px] leading-tight font-bold tabular-nums">{value}</span>
+                  <span className="block text-[14.5px] leading-tight text-muted">{label}</span>
                 </span>
               </div>
             ))}
@@ -478,7 +479,7 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
         </div>
 
         {plan.leftLastWeek && !past ? (
-          <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface-alt px-4 py-2.5 text-[14px]">
+          <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-warning-soft px-4 py-2.5 text-[15px] text-warning-ink">
             <span>
               {plan.leftLastWeek} {plan.leftLastWeek === 1 ? 'priority' : 'priorities'} from last week not done.
             </span>
@@ -486,12 +487,12 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
           </div>
         ) : null}
 
-        <p className="mb-3 text-[13px] text-muted">
+        <p className="mb-[17px] text-[15.5px] text-muted">
           {past ? (
             'This week is over. You can look at it, but not change it.'
           ) : (
             <>
-              Use <b className="text-body">Add priority</b>, or <b className="text-body">Add here</b> under a day. <b className="text-body">Drag</b> a card to move it to another day, or click it to change it.
+              Use <b>Add priority</b>, or <b>Add here</b> under a day. <b>Drag</b> a card to move it to another day, or click it to change it.
             </>
           )}
         </p>
@@ -511,6 +512,6 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
           canAssign={canAssign}
         />
       </Card>
-    </div>
+    </>
   );
 }

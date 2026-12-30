@@ -42,7 +42,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
         <EmptyState title="No quotations" hint={canCreate ? 'Press New quotation to make one for a lead or a client.' : undefined} />
       ) : (
         <Card className="p-0">
-          <ul className="divide-y divide-surface-alt">
+          <ul className="divide-y divide-border">
             {rows.map((q) => (
               <li key={q.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[14px]" data-testid="quote-row">
                 <div className="min-w-0">

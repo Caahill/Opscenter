@@ -180,7 +180,7 @@ ngrok http 4000
 
 **WhatsApp (live):** set `WHATSAPP_MODE=live` with the Meta test number credentials. Set the webhook URL to `https://<tunnel>/api/v1/webhooks/whatsapp` and the verify token to `WHATSAPP_VERIFY_TOKEN`. Message the test number from your own phone.
 
-**WhatsApp Route B import:** no live setup needed. Upload a chat export from Inbox → Import WhatsApp chat, for example `fixtures/whatsapp/sample-export.txt`. Approved templates for replies after 24 hours go in `WHATSAPP_TEMPLATES` (`name:language,...`).
+**WhatsApp Route B import:** no live setup needed. Upload a chat export from Inbox → Import a chat export, for example `fixtures/whatsapp/sample-export.txt`. Approved templates for replies after 24 hours go in `WHATSAPP_TEMPLATES` (`name:language,...`).
 
 **AI triage (live):** set `AI_MODE=live` and `ANTHROPIC_API_KEY` (staging key). Only seeded, fake messages should be sent from local.
 

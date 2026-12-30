@@ -34,3 +34,4 @@ export * from './sales-team';
 export * from './recruit';
 export * from './add-ons';
 export * from './pods';
+export * from './home';

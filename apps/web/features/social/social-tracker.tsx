@@ -17,11 +17,12 @@ import {
   type SocialPostView,
   type SocialStep,
 } from '@opshub/shared';
-import { Button, Chip, cn, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, NativeSelect, Textarea } from '@opshub/ui';
-import Link from 'next/link';
+import { Button, Card, Chip, cn, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, NativeSelect, Textarea } from '@opshub/ui';
 import { useEffect, useState } from 'react';
 import { Icon } from '@/components/icons';
-import { dayMonth, monthName, shiftMonth } from '@/features/content/content-parts';
+import { pillTab } from '@/components/pills';
+import { dayMonth, monthName } from '@/features/content/content-parts';
+import { MonthNav } from '@/features/content/month-nav';
 import { send, upload, useAction } from '@/lib/client';
 import { SocialForm } from './social-form';
 
@@ -163,11 +164,11 @@ export function PostCard({
   const late = f.late;
   const [showHistory, setShowHistory] = useState(false);
   return (
-    <article data-testid="social-card" className="grid gap-1.5 rounded-lg border border-border bg-canvas p-3 shadow-card">
+    <article data-testid="social-card" className="grid gap-2 rounded-xl bg-canvas p-3.5">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <p className="text-[12px] text-muted">{p.clientName}</p>
-          <p className="break-words font-semibold leading-tight">{p.title}</p>
+          <p className="text-[13.5px] text-muted">{p.clientName}</p>
+          <p className="break-words text-[16px] font-semibold leading-tight tracking-[-0.02em]">{p.title}</p>
         </div>
         <button type="button" onClick={onEdit} aria-label={`Change ${p.title}`} className="rounded p-1 text-muted hover:text-body">
           <Icon name="pencil" size={15} />
@@ -199,7 +200,7 @@ export function PostCard({
         </p>
       ) : null}
       {back ? (
-        <p className="rounded-md bg-[#fef2f2] px-2 py-1 text-[13px] text-[#b91c1c]">
+        <p className="rounded-md bg-error-soft px-2 py-1 text-[13px] text-error">
           {back.from === 'CREATIVE_APPROVAL'
             ? `Client asked${back.byName ? ` (logged by ${back.byName})` : ''}`
             : `${back.from === 'INTERNAL_REVIEW' ? 'Changes from' : 'Sent back by'} ${back.byName ?? 'the team'}`}
@@ -256,14 +257,14 @@ export function PostCard({
 
 function Columns({ steps, posts, month, today, meId, onEdit, onBack }: { steps: SocialStep[]; posts: SocialPostView[]; month: string; today: string; meId: string; onEdit: (p: SocialPostView) => void; onBack: (p: SocialPostView) => void }) {
   return (
-    <div className="flex gap-3 overflow-x-auto pb-4">
+    <div className="flex gap-2 overflow-x-auto pb-4">
       {steps.map((step) => {
         const here = posts.filter((p) => p.step === step);
         return (
-          <section key={step} aria-label={SOCIAL_STEP_LABELS[step]} data-testid="social-column" className="flex w-64 shrink-0 flex-col rounded-xl border border-border bg-surface-alt p-2">
-            <header className="mb-2 flex items-center justify-between px-1">
-              <h2 className="text-[14px] font-semibold">{SOCIAL_STEP_LABELS[step]}</h2>
-              <span className="font-mono text-[12px] text-muted">{here.length}</span>
+          <section key={step} aria-label={SOCIAL_STEP_LABELS[step]} data-testid="social-column" className="flex w-[272px] shrink-0 flex-col rounded-section bg-card p-2.5">
+            <header className="mt-1.5 mb-3 flex items-center justify-between px-2.5">
+              <h2 className="text-[16px] font-semibold tracking-[-0.02em]">{SOCIAL_STEP_LABELS[step]}</h2>
+              <span className="text-[15px] text-muted tabular-nums">{here.length}</span>
             </header>
             <div className="flex flex-col gap-2">
               {here.map((p) => (
@@ -282,15 +283,20 @@ function Reports({ view }: { view: SocialMonthView }) {
   const own = view.posts.filter((p) => p.month === view.month && !p.designRequest);
   const ids = [...new Set([...own.map((p) => p.clientId), ...view.reports.map((r) => r.clientId)])];
   const name = (id: string) => view.clients.find((c) => c.id === id)?.name ?? own.find((p) => p.clientId === id)?.clientName ?? '';
-  if (ids.length === 0) return <EmptyState title={`No posts in ${monthName(view.month)} yet`} hint="Clients show here once they have posts this month." />;
+  if (ids.length === 0)
+    return (
+      <Card>
+        <EmptyState title={`No posts in ${monthName(view.month)} yet`} hint="Clients show here once they have posts this month." />
+      </Card>
+    );
   return (
-    <div className="overflow-x-auto rounded-xl border border-border bg-canvas">
-      <table className="w-full text-[14px]">
-        <thead className="text-left text-[12px] text-muted">
+    <div className="overflow-x-auto rounded-section bg-card">
+      <table className="w-full text-[15px]">
+        <thead className="bg-canvas text-left text-[13px] text-muted">
           <tr>
-            <th className="px-3 py-2 font-medium">Client</th>
-            <th className="px-3 py-2 font-medium">Posted</th>
-            <th className="px-3 py-2 font-medium">Report sent</th>
+            <th className="px-[22px] py-2.5 font-medium">Client</th>
+            <th className="px-[22px] py-2.5 font-medium">Posted</th>
+            <th className="px-[22px] py-2.5 font-medium">Report sent</th>
           </tr>
         </thead>
         <tbody>
@@ -301,11 +307,11 @@ function Reports({ view }: { view: SocialMonthView }) {
               const sent = view.reports.find((r) => r.clientId === id);
               return (
                 <tr key={id} className="border-t border-border">
-                  <td className="px-3 py-2">{name(id)}</td>
-                  <td className="px-3 py-2 font-mono text-[13px]">
+                  <td className="px-[22px] py-3">{name(id)}</td>
+                  <td className="px-[22px] py-3 tabular-nums">
                     {posts.filter((p) => p.step === 'POSTED').length}/{posts.length}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-[22px] py-3">
                     <label className="flex items-center gap-2">
                       <input
                         type="checkbox"
@@ -416,38 +422,30 @@ export function SocialTracker({ view, meId, today }: { view: SocialMonthView; me
       (!clientId || p.clientId === clientId) &&
       (!mine || tab === 'all' || (p.step === 'DESIGN' ? p.designerId === meId : p.step === 'INTERNAL_REVIEW' ? p.reviewerId === meId : false)),
   );
-  const prev = shiftMonth(view.month, -1);
-  const next = shiftMonth(view.month, 1);
   const clients = view.clients.filter((c) => view.posts.some((p) => p.clientId === c.id));
 
   return (
-    <div className="grid gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Link href={`/social?month=${prev}`} aria-label="Previous month" className="rounded px-2 text-[18px] text-muted hover:text-body">
-          ‹
-        </Link>
-        <h2 className="min-w-32 text-center text-[16px] font-semibold">{monthName(view.month)}</h2>
-        <Link href={`/social?month=${next}`} aria-label="Next month" className="rounded px-2 text-[18px] text-muted hover:text-body">
-          ›
-        </Link>
-        <p className={cn('text-[13px]', today > win.deadline && late ? 'text-error' : 'text-muted')} data-testid="social-window">
+    <div className="grid grid-cols-1 gap-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <MonthNav path="/social" month={view.month} />
+        <p className={cn('text-[15px]', today > win.deadline && late ? 'text-error' : 'text-muted')} data-testid="social-window">
           Plan {dayMonth(win.start)} to {dayMonth(win.deadline)}: client-approved and scheduled by {dayMonth(win.deadline)}
           {late ? ` · ${late} late` : ''}
         </p>
-        <Button className="ml-auto" variant="tertiary" onClick={() => setReminders(true)}>
+        <Button className="ml-auto" variant="outline" size="default" onClick={() => setReminders(true)}>
           My reminders
         </Button>
         <Button onClick={() => setAdding(true)}>
-          Add a post
+          <Icon name="plus" size={16} /> Add a post
         </Button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex gap-1" role="tablist" aria-label="Views">
+      <Card className="flex flex-wrap items-center gap-x-4 gap-y-3 px-[18px] py-[18px]">
+        <div className="flex flex-wrap gap-0.5" role="tablist" aria-label="Views">
           {TABS.map((t) => (
-            <Button key={t.key} role="tab" aria-selected={tab === t.key} size="sm" variant={tab === t.key ? 'default' : 'outline'} className="rounded-full" onClick={() => setTab(t.key)}>
+            <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={pillTab(tab === t.key)} onClick={() => setTab(t.key)}>
               {t.label}
-            </Button>
+            </button>
           ))}
         </div>
         {tab !== 'reports' ? (
@@ -470,12 +468,14 @@ export function SocialTracker({ view, meId, today }: { view: SocialMonthView; me
             ) : null}
           </>
         ) : null}
-      </div>
+      </Card>
 
       {tab === 'reports' ? (
         <Reports view={view} />
       ) : view.posts.length === 0 ? (
-        <EmptyState title={`No posts in ${monthName(view.month)} yet`} hint="Add a post to start its content plan." action={<Button onClick={() => setAdding(true)}>Add a post</Button>} />
+        <Card>
+          <EmptyState title={`No posts in ${monthName(view.month)} yet`} hint="Add a post to start its content plan." action={<Button onClick={() => setAdding(true)}>Add a post</Button>} />
+        </Card>
       ) : (
         <Columns
           steps={tab === 'work' ? WORK_STEPS : SOCIAL_STEPS.map((s) => s.key)}

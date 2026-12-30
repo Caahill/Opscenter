@@ -21,22 +21,22 @@ export default async function ClientRankingsPage({ params, searchParams }: { par
   const most = Math.max(1, ...d.history.map((h) => h.top10));
 
   return (
-    <div className="grid gap-4">
-      <div>
-        <p className="text-[14px]">
-          <Link href="/rankings/clients" className="text-muted hover:text-accent">
-            ← Clients
+    <div className="grid grid-cols-1 gap-2">
+      <Card>
+        <p className="text-[14.5px]">
+          <Link href="/rankings/clients" className="text-muted hover:text-body">
+            ‹ Clients
           </Link>
         </p>
         <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-[20px] font-semibold">{s.clientName}</h2>
+          <h2 className="text-[26px] font-medium tracking-[-0.04em]">{s.clientName}</h2>
           <span className="flex flex-wrap items-center gap-4 text-[14px] font-medium">
             <DownloadExcel checkId={s.checkId} />
-            <Link href={`/rankings/runs?client=${s.clientId}`} className="text-accent hover:underline">
+            <Link href={`/rankings/runs?client=${s.clientId}`} className="underline underline-offset-4">
               All runs
             </Link>
             {canOpenClient ? (
-              <Link href={`/clients/${s.clientId}`} className="text-accent hover:underline">
+              <Link href={`/clients/${s.clientId}`} className="underline underline-offset-4">
                 Open client
               </Link>
             ) : null}
@@ -46,9 +46,9 @@ export default async function ClientRankingsPage({ params, searchParams }: { par
           {teamLabel(s.department)} · checked {rankDay(s.checkedOn)}
           {s.baselineOn ? ` · baseline ${rankDay(s.baselineOn)}` : ''} · <ReportChip sentAt={s.reportSentAt} />
         </p>
-      </div>
+      </Card>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
         <Stat label="Keywords" value={s.keywords} />
         <Stat label="Top 3" value={s.top3} />
         <Stat label="Top 10" value={s.top10} />
@@ -63,7 +63,7 @@ export default async function ClientRankingsPage({ params, searchParams }: { par
             {d.history.map((h) => (
               <li key={h.checkedOn} className="flex w-16 flex-col items-center gap-1 text-[12px]">
                 <span className="font-medium">{h.top10}</span>
-                <span className="w-8 rounded-t bg-[#257de0]" style={{ height: `${Math.max(4, (h.top10 / most) * 80)}px` }} aria-hidden />
+                <span className="w-1.5 rounded-full bg-primary" style={{ height: `${Math.max(4, (h.top10 / most) * 80)}px` }} aria-hidden />
                 <span className="text-muted">{rankDay(h.checkedOn).slice(0, 6)}</span>
               </li>
             ))}
@@ -71,7 +71,9 @@ export default async function ClientRankingsPage({ params, searchParams }: { par
         </Card>
       ) : null}
 
-      <KeywordTable rows={d.keywordRows} />
+      <Card className="p-0">
+        <KeywordTable rows={d.keywordRows} />
+      </Card>
     </div>
   );
 }

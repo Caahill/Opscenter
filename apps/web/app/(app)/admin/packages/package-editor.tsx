@@ -90,7 +90,7 @@ export function PackageEditor({ pkg, department, stages }: { pkg: PackageView; d
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="font-display text-[18px] font-[650]">{pkg.name}</p>
+          <p className="font-display text-[18px] font-semibold">{pkg.name}</p>
           <p className="font-mono text-[12px] text-muted">
             {department} · {plural(pkg.setupTasks.length, 'setup task')} · {plural(pkg.cycleTasks.length, 'monthly task')}
             {pkg.monthlyHours ? ` · ${pkg.monthlyHours} h a month` : ''}

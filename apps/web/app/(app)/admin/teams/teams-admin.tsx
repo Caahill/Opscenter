@@ -122,7 +122,7 @@ function TeamCard({ team, users, leaders, teams }: { team: TeamView; users: User
       ) : (
         <>
           <div className="flex items-start justify-between gap-2">
-            <p className="font-display text-[18px] font-[650] tracking-[-0.03em]">{team.name}</p>
+            <p className="font-display text-[18px] font-semibold tracking-[-0.03em]">{team.name}</p>
             <Chip tone="muted">{plural(team.memberCount, 'member')}</Chip>
           </div>
           <p className="mt-1 font-mono text-[12px] text-muted">{DEPARTMENT_LABELS[team.department]}</p>

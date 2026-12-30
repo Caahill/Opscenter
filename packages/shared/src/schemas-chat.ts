@@ -96,6 +96,7 @@ export const KIND_CATEGORY: Record<string, NotificationCategory> = {
   CONTRACT: 'ASSIGNMENT',
   ADD_ON: 'BILLING',
   RECRUIT: 'DUE',
+  LOG_REMINDER: 'DUE',
   LEAVE_IMPACT: 'TEAM',
   LEAVE_REQUEST: 'TEAM',
   LEAVE_DECISION: 'TEAM',

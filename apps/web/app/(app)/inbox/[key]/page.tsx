@@ -9,7 +9,7 @@ import type {
   ThreadView,
   UserView,
 } from '@opshub/shared';
-import { Card, Chip, Label, PageHeader } from '@opshub/ui';
+import { buttonVariants, Card, Chip, Label, PageHeader } from '@opshub/ui';
 import Link from 'next/link';
 import { api, apiIfAllowed, isDevAuth } from '@/lib/api';
 import { formatDateTime, plural } from '@/lib/format';
@@ -65,18 +65,18 @@ export default async function ThreadPage({ params }: { params: Promise<{ key: st
               <Chip tone="warning">Unmatched</Chip>
             )}
             <Chip tone="muted">{thread.channel === 'WHATSAPP' ? 'WhatsApp' : 'Email'}</Chip>
-            <span className="font-mono text-[12px] text-muted">{plural(thread.messages.length, 'message')}</span>
+            <span className="text-[14.5px] text-muted">{plural(thread.messages.length, 'message')}</span>
           </span>
         }
         actions={
-          <Link href="/inbox" className="inline-flex min-h-9 items-center rounded-md border border-border px-3 text-[14px] hover:border-border-strong">
+          <Link href="/inbox" className={buttonVariants({ variant: 'outline' })}>
             Back to inbox
           </Link>
         }
       />
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="space-y-3">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-2 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="space-y-2">
           {thread.messages.map((m) => {
             const triage = can('inbox.triage') && clientId && m.direction === 'INBOUND' && (m.triageState === 'NEW' || m.triageState === 'SUGGESTED');
             // As in Gmail: older messages fold to one line; the latest, new ones and ones waiting for triage stay open.
@@ -99,7 +99,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ key: st
           ) : null}
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-2">
           {!clientId && can('inbox.link') ? (
             <Card>
               <Label>Link to a client</Label>
@@ -109,7 +109,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ key: st
           ) : null}
           <Card>
             <Label>Thread</Label>
-            <ul className="mt-2 space-y-1 text-[14px]">
+            <ul className="mt-2 space-y-1 text-[15px]">
               <li>
                 Started {formatDateTime(first.sentAt, me.timezone)}
               </li>

@@ -4,8 +4,8 @@ import type { ReactNode } from 'react';
 export function ProgressRing({
   value,
   size = 128,
-  stroke = 12,
-  barClassName = 'text-primary',
+  stroke = 13,
+  barClassName = 'text-success',
   label,
   children,
 }: {
@@ -25,7 +25,7 @@ export function ProgressRing({
   return (
     <div role="img" aria-label={label} className="relative shrink-0" style={{ width: size, height: size }}>
       <svg aria-hidden width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} stroke="currentColor" className="text-surface-alt" />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} stroke="currentColor" className="text-track" />
         {pct > 0 ? (
           <circle
             cx={size / 2}

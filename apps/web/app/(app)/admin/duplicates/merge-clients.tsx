@@ -92,7 +92,7 @@ export function MergeClients({ groups, clients }: { groups: DuplicateGroupView[]
               </p>
             ) : null}
             {preview.warnings.map((w) => (
-              <p key={w} className="text-[#b45309]">
+              <p key={w} className="text-warning-ink">
                 {w}
               </p>
             ))}

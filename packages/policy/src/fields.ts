@@ -495,6 +495,7 @@ export const FIELD_POLICY = {
   'misPerson.shortDays': PUBLIC,
   'misTeam.people': PUBLIC,
   'misTeam.entries': PUBLIC,
+  'misRemind.reminded': PUBLIC,
   // Weekly Plan (PRD 1.5 weekly plan). The priority text is scrubbed with maskBody like a log entry;
   // the client, project, task and hand-off are directory labels (none for HR).
   'planItem.id': PUBLIC,
@@ -1445,6 +1446,7 @@ export const FIELD_POLICY = {
   'podNow.state': PUBLIC,
   'podNow.until': PUBLIC,
   'podNow.nextFreeAt': PUBLIC,
+  'podNow.watching': PUBLIC,
   'podFree.date': PUBLIC,
   'podFree.startsAt': PUBLIC,
   'podFree.endsAt': PUBLIC,

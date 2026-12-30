@@ -27,7 +27,7 @@ export function ClientSearch({ defaultValue, keep }: { defaultValue: string; kee
       defaultValue={defaultValue}
       placeholder="Search clients..."
       aria-label="Search clients"
-      className="w-72"
+      className="w-full"
       onChange={(e) => update(e.target.value)}
     />
   );

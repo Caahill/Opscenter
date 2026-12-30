@@ -17,7 +17,7 @@ export function DropdownMenuContent({ className, sideOffset = 6, ...props }: Com
       <DropdownMenuPrimitive.Content
         sideOffset={sideOffset}
         className={cn(
-          'z-50 min-w-[12rem] overflow-hidden rounded-md border border-border bg-canvas p-1 text-body shadow-panel',
+          'z-50 min-w-[12rem] overflow-hidden rounded-xl border border-border bg-canvas p-1.5 text-body shadow-panel',
           'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95',
           className,
         )}
@@ -31,8 +31,8 @@ export function DropdownMenuItem({ className, destructive, ...props }: Component
   return (
     <DropdownMenuPrimitive.Item
       className={cn(
-        'relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-surface-alt [&_svg]:shrink-0 [&_svg]:text-muted',
-        destructive ? 'text-error data-[highlighted]:bg-[#fef2f2] [&_svg]:text-error' : null,
+        'relative flex cursor-default items-center gap-2 rounded-lg px-2.5 py-2 text-[15px] outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-surface-alt [&_svg]:shrink-0 [&_svg]:text-muted',
+        destructive ? 'text-error data-[highlighted]:bg-error-soft/60 [&_svg]:text-error' : null,
         className,
       )}
       {...props}
@@ -61,7 +61,7 @@ export function Tooltip({ label, children, side = 'bottom' }: { label: ReactNode
         <TooltipPrimitive.Content
           side={side}
           sideOffset={6}
-          className="z-50 rounded-md bg-primary px-2.5 py-1 text-xs text-on-primary shadow-panel data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0"
+          className="z-50 rounded-full bg-primary px-3 py-1 text-xs text-on-primary shadow-panel data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0"
         >
           {label}
         </TooltipPrimitive.Content>

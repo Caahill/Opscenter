@@ -58,9 +58,9 @@ export function ClientsTable({ rows, canEdit, canRun }: { rows: ClientRow[]; can
   };
 
   return (
-    <div className="grid gap-3">
+    <div>
       {chosen.length ? (
-        <div role="group" aria-label="Ticked clients" className="flex flex-wrap items-center gap-2 rounded-md bg-surface-alt px-3 py-2 text-[14px]">
+        <div role="group" aria-label="Ticked clients" className="flex flex-wrap items-center gap-2 rounded-t-section bg-surface-alt px-[22px] py-3 text-[14.5px]">
           <span className="font-medium">
             {chosen.length} {chosen.length === 1 ? 'client' : 'clients'} ticked
           </span>
@@ -117,7 +117,7 @@ export function ClientsTable({ rows, canEdit, canRun }: { rows: ClientRow[]; can
                   ) : null}
                   <span>
                     {s ? (
-                      <Link href={`/rankings/${clientId}?team=${department}`} className="font-medium hover:text-accent hover:underline">
+                      <Link href={`/rankings/${clientId}?team=${department}`} className="font-medium hover:underline">
                         {clientName}
                       </Link>
                     ) : (
@@ -140,7 +140,7 @@ export function ClientsTable({ rows, canEdit, canRun }: { rows: ClientRow[]; can
               {s ? (
                 <>
                   <TableCell className="whitespace-nowrap">
-                    <Link href={`/rankings/runs/${s.checkId}`} className="hover:text-accent hover:underline">
+                    <Link href={`/rankings/runs/${s.checkId}`} className="hover:underline">
                       {rankDay(s.checkedOn)}
                     </Link>
                     <span className="mt-1 block">
@@ -157,7 +157,7 @@ export function ClientsTable({ rows, canEdit, canRun }: { rows: ClientRow[]; can
                 <TableCell colSpan={6} className="text-muted">
                   No run yet.{' '}
                   {canRun && c?.active ? (
-                    <Link href={`/rankings/new?client=${clientId}&team=${department}`} className="font-medium text-accent hover:underline">
+                    <Link href={`/rankings/new?client=${clientId}&team=${department}`} className="font-semibold underline underline-offset-4">
                       Start a run
                     </Link>
                   ) : null}
