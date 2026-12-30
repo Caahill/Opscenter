@@ -19,6 +19,7 @@ export const MASK_TOKENS = {
   email: '[email hidden]',
   phone: '[phone hidden]',
   credential: '[credential hidden]',
+  signLink: '[signing link hidden]',
 } as const;
 
 /** Socket.IO path and events (TechSpec 6.2). Payloads are serialized per recipient by the API. */

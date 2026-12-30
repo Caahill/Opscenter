@@ -49,6 +49,11 @@ const NATIONAL_FORMATS: RegExp[] = [
   /^64[2-9]\d{7,9}$/, // NZ with country code
 ];
 
+// The secret of a contract signing link (PRD 4.9): whoever has it can sign for the client. Also when
+// a mail app wrapped the line, quoted it or wrote # as %23.
+const SIGN_LINK_RE = /(?:https?:\/\/[^\s<>"]*)?(?:\b|%2F)sign(?:#|%23)[\s>]*[\w-]{20,}/gi;
+export const hideSignLinks = (text: string) => text.replace(SIGN_LINK_RE, MASK_TOKENS.signLink);
+
 function isPhone(candidate: string): boolean {
   const international = candidate.startsWith('+') || candidate.startsWith('00');
   let digits = candidate.replace(/\D/g, '');
@@ -87,12 +92,12 @@ function maskCredentialLines(text: string): string {
 }
 
 /**
- * Redacts credential URLs, email addresses, phone numbers and credential lines.
+ * Redacts signing links, credential URLs, email addresses, phone numbers and credential lines.
  * Credential URLs go first so "user:pass@host" is not half-eaten by the email pattern.
  */
 export function maskBody(text: string): string {
   if (!text) return text;
-  let out = text.replace(URL_CREDENTIALS_RE, `$1${MASK_TOKENS.credential}@`);
+  let out = hideSignLinks(text).replace(URL_CREDENTIALS_RE, `$1${MASK_TOKENS.credential}@`);
   out = out.replace(EMAIL_RE, MASK_TOKENS.email);
   out = maskPhones(out);
   out = maskCredentialLines(out);

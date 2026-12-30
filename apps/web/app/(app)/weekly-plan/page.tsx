@@ -94,7 +94,7 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
   );
   const weekBar = (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <h2 className="px-1 text-[24px] font-medium tracking-[-0.04em]">
+      <h2 className="px-1 font-display text-[24px] font-medium tracking-[-0.04em]">
         {week === thisWeek ? 'This week' : week === ymd(addDays(dayDate(thisWeek), 7)) ? 'Next week' : `Week of ${fmtDay(week)}`}
         <span className="ml-2 text-subtle">
           {fmtDay(week)} to {fmtDay(lastWorkingDay(week))}
@@ -262,7 +262,7 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
                 [`${pctAll}%`, 'done', ''],
               ].map(([v, l, c], i) => (
                 <span key={i} className="min-w-20 rounded-lg bg-surface px-4 py-2 text-center">
-                  <span className={`block text-[18px] font-semibold tabular-nums ${c}`}>{v}</span>
+                  <span className={`block font-display text-[18px] font-semibold tabular-nums ${c}`}>{v}</span>
                   <span className="block text-[12px] text-muted">{l}</span>
                 </span>
               ))}
@@ -310,7 +310,7 @@ export default async function WeeklyPlanPage({ searchParams }: { searchParams: P
                       Open week
                     </Link>
                   </div>
-                  <div className="overflow-x-auto">
+                  <div className="relative overflow-x-auto">
                   <div className="grid min-w-[640px] gap-3 px-5 py-4" style={{ gridTemplateColumns: `repeat(${p.days.length}, minmax(0, 1fr))` }}>
                     {p.days.map((d) => {
                       const out = d < first || d > last;

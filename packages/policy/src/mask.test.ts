@@ -11,6 +11,23 @@ describe('label', () => {
   });
 });
 
+describe('maskBody: contract signing links', () => {
+  const secret = 'Ab3_-x'.repeat(7) + 'Z';
+  it.each([
+    `Sign here: https://ops.example.com/sign#${secret} today`,
+    `> https://ops.example.com/sign#${secret}`,
+    `https://ops.example.com/sign#\n> ${secret}`,
+    `https://ops.example.com/sign#${secret}<https://ops.example.com/sign#${secret}>`,
+    `https://safe.example.com/?url=https%3A%2F%2Fops.example.com%2Fsign%23${secret}&data=1`,
+  ])('hides the secret in %s', (text) => {
+    expect(maskBody(text)).toContain('[signing link hidden]');
+    expect(maskBody(text)).not.toContain(secret);
+  });
+  it('leaves other words and links alone', () => {
+    for (const t of ['Please sign the contract', 'https://example.com/design#our-portfolio-of-recent-work', 'https://example.com/sign#top']) expect(maskBody(t)).toBe(t);
+  });
+});
+
 describe('maskBody: email', () => {
   it.each([
     'priya@demo.example.com',

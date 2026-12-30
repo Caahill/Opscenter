@@ -50,7 +50,7 @@ export function DialogFooter({ className, ...props }: HTMLAttributes<HTMLDivElem
 }
 
 export function DialogTitle({ className, ...props }: ComponentProps<typeof DialogPrimitive.Title>) {
-  return <DialogPrimitive.Title className={cn('text-[22px] leading-tight font-semibold tracking-[-0.03em] text-body', className)} {...props} />;
+  return <DialogPrimitive.Title className={cn('font-display text-[22px] leading-tight font-semibold tracking-[-0.03em] text-body', className)} {...props} />;
 }
 
 export function DialogDescription({ className, ...props }: ComponentProps<typeof DialogPrimitive.Description>) {

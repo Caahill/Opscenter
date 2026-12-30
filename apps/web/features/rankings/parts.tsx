@@ -1,6 +1,6 @@
 // Ranking dashboard pieces shared by the list and the client page (PRD 6.4).
 import { DEPARTMENT_LABELS, type RankingDepartment, type RankingSummaryView } from '@opshub/shared';
-import { Card, Chip, DotNumber } from '@opshub/ui';
+import { Card, Chip, BigNumber } from '@opshub/ui';
 import type { ReactNode } from 'react';
 import { formatDate } from '@/lib/format';
 
@@ -14,7 +14,7 @@ export function Stat({ label, value, tone, hint }: { label: string; value: React
   return (
     <Card className="h-full">
       <p className={`flex h-[30px] items-center ${colour}`}>
-        {typeof value === 'number' || typeof value === 'string' ? <DotNumber value={value} height={30} /> : <span className="text-[26px] leading-none font-medium">{value}</span>}
+        {typeof value === 'number' || typeof value === 'string' ? <BigNumber value={value} height={30} /> : <span className="font-display text-[26px] leading-none font-medium">{value}</span>}
       </p>
       <p className="mt-4 text-[16px] font-semibold tracking-[-0.02em]">{label}</p>
       {hint ? <p className="mt-0.5 text-[14.5px] text-muted">{hint}</p> : null}

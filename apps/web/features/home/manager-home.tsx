@@ -1,7 +1,7 @@
 // Home for a Team Leader (redesign, 30 Dec 2026): who completed their Daily Log, who has too much,
 // leave waiting for them, and clients to watch. Their team only; the API decides who that is.
 import { addDays, dayDate, isWorkingDay, ymd, type CapacityView, type ContentMonthView, type LeaveView, type MeView, type MemberCapacityView, type MisPersonView, type MyNudgesView, type RankingRunView, type TlDashboardView, type WorkLogView } from '@opshub/shared';
-import { Avatar, Button, Card, DotNumber, Ticks } from '@opshub/ui';
+import { Avatar, Button, Card, BigNumber, Ticks } from '@opshub/ui';
 import Link from 'next/link';
 import { Icon } from '@/components/icons';
 import { doneUnits, isDone, units, waitingDays } from '@/features/content/content-parts';
@@ -35,7 +35,7 @@ function TooMuch({ members, teamId }: { members: MemberCapacityView[]; teamId: s
     <section aria-labelledby="too-much" className="flex flex-col rounded-section bg-night p-[22px] text-white">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 id="too-much" className="text-[18px] font-semibold tracking-[-0.02em]">
+          <h2 id="too-much" className="font-display text-[18px] font-semibold tracking-[-0.02em]">
             Who has too much
           </h2>
           <p className="mt-1 text-[15.5px] text-white/80">Hours given this week, out of {oneDecimal(usual)}h</p>
@@ -80,7 +80,7 @@ function Watch({ value, title, detail, href }: { value: number; title: string; d
   return (
     <li className="border-b border-border last:border-b-0 md:[&:nth-last-child(2):nth-child(odd)]:border-b-0">
       <Link href={href} className="grid grid-cols-[72px_minmax(0,1fr)_20px] items-center gap-1 py-3.5 hover:opacity-80">
-        <DotNumber value={value} height={24} />
+        <BigNumber value={value} height={24} />
         <span className="min-w-0">
           <span className="block truncate text-[15.5px] font-medium">{title}</span>
           <span className="block truncate text-[14.5px] text-muted">{detail}</span>
@@ -131,16 +131,16 @@ export async function ManagerHome({ me, tl, nudges: n }: { me: MeView; tl: TlDas
       <div className="grid gap-2 xl:grid-cols-[minmax(0,660fr)_minmax(0,487fr)]">
         <div className="flex min-w-0 flex-col">
           <header className="px-1.5 pt-1.5 pb-7">
-            <h1 className="text-[19px] font-medium tracking-[-0.02em]">Daily Logs complete {when}</h1>
+            <h1 className="font-display text-[19px] font-medium tracking-[-0.02em]">Daily Logs complete {when}</h1>
             <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
-              <DotNumber value={working.length - behind.length} height={82} unit={<span className="text-[56px] tracking-[-0.05em] text-subtle">of {working.length}</span>} className="items-end gap-4" />
+              <BigNumber value={working.length - behind.length} height={82} unit={<span className="font-display text-[56px] tracking-[-0.05em] text-subtle">of {working.length}</span>} className="items-end gap-4" />
               {behind.length ? <RemindButton date={last} count={behind.length} /> : null}
             </div>
           </header>
           <Card className="flex-1 px-0">
             <div className="flex flex-wrap items-center justify-between gap-3 px-[22px]">
               <div>
-                <h2 className="text-[18px] font-semibold tracking-[-0.02em]">Team logs</h2>
+                <h2 className="font-display text-[18px] font-semibold tracking-[-0.02em]">Team logs</h2>
                 <p className="mt-0.5 text-[15.5px] text-muted">{teams.length ? some(teams) : 'Your team'}, 8h a day</p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -154,7 +154,7 @@ export async function ManagerHome({ me, tl, nudges: n }: { me: MeView; tl: TlDas
                 </Button>
               </div>
             </div>
-            <div className="mt-4 overflow-x-auto">
+            <div className="mt-4 relative overflow-x-auto">
               <table className="w-full min-w-[620px] border-collapse">
                 <thead>
                   <tr className="text-left text-[14px] text-body">
@@ -199,7 +199,7 @@ export async function ManagerHome({ me, tl, nudges: n }: { me: MeView; tl: TlDas
           {members.length ? <TooMuch members={members} teamId={tl.teams[0]?.teamId ?? null} /> : null}
           <Card className="flex-1 px-3.5">
             <div className="flex items-center justify-between px-2">
-              <h2 className="text-[18px] font-semibold tracking-[-0.02em]">Waiting for you</h2>
+              <h2 className="font-display text-[18px] font-semibold tracking-[-0.02em]">Waiting for you</h2>
               <span className="flex size-[27px] items-center justify-center rounded-full bg-primary text-[13px] font-bold text-on-primary">{asks.length}</span>
             </div>
             {asks.length ? (
@@ -220,7 +220,7 @@ export async function ManagerHome({ me, tl, nudges: n }: { me: MeView; tl: TlDas
       <Card className="mt-2">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-[18px] font-semibold tracking-[-0.02em]">Clients to watch</h2>
+            <h2 className="font-display text-[18px] font-semibold tracking-[-0.02em]">Clients to watch</h2>
             <p className="mt-0.5 text-[15px] text-muted">From Ops Hub today</p>
           </div>
           <Button asChild variant="outline">

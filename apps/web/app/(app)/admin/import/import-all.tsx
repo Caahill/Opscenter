@@ -281,7 +281,7 @@ function StaffTable({ rows, teams, onEdit }: { rows: StaffEdit[]; teams: Array<{
       <p>
         {n(adding, 'person', 'people')} to add. Emails were filled in as firstname@ where the sheet had none: check them, people sign in with that Google address.
       </p>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow>

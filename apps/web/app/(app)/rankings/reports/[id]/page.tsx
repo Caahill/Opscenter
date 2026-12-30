@@ -21,7 +21,7 @@ export default async function RankingReportPage({ params }: { params: Promise<{ 
           </Link>
         </p>
         <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-[26px] font-medium tracking-[-0.04em]">
+          <h2 className="font-display text-[26px] font-medium tracking-[-0.04em]">
             {r.clientName} · {rankDay(r.checkedOn)}
           </h2>
           <a href={`/api/v1/rankings/reports/${r.id}/attachment`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>

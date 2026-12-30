@@ -257,7 +257,7 @@ export function PostCard({
 
 function Columns({ steps, posts, month, today, meId, onEdit, onBack }: { steps: SocialStep[]; posts: SocialPostView[]; month: string; today: string; meId: string; onEdit: (p: SocialPostView) => void; onBack: (p: SocialPostView) => void }) {
   return (
-    <div className="flex gap-2 overflow-x-auto pb-4">
+    <div className="flex gap-2 relative overflow-x-auto pb-4">
       {steps.map((step) => {
         const here = posts.filter((p) => p.step === step);
         return (
@@ -290,7 +290,7 @@ function Reports({ view }: { view: SocialMonthView }) {
       </Card>
     );
   return (
-    <div className="overflow-x-auto rounded-section bg-card">
+    <div className="relative overflow-x-auto rounded-section bg-card">
       <table className="w-full text-[15px]">
         <thead className="bg-canvas text-left text-[13px] text-muted">
           <tr>

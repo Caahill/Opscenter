@@ -94,7 +94,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
           </Link>
         ))}
       </div>
-      <Card className="overflow-x-auto p-0">
+      <Card className="relative overflow-x-auto p-0">
         <Table className="w-full min-w-[640px] text-left text-[14px]">
           <TableHeader className="border-b border-border text-[12px] text-muted">
             <TableRow>

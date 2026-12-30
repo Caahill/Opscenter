@@ -1,6 +1,6 @@
 'use client';
 import type { BoardView, ProjectView } from '@opshub/shared';
-import { DotNumber, Ticks } from '@opshub/ui';
+import { BigNumber, Ticks } from '@opshub/ui';
 import Link from 'next/link';
 import { useState } from 'react';
 import { HealthChip, StatusChip } from '@/components/chips';
@@ -86,7 +86,7 @@ export function BoardColumns({ board, canMove }: { board: BoardView; canMove: bo
               <span className="min-w-0">{c.stageName}</span>
             </h2>
             {c.phase === 'CYCLE' ? <p className="mt-1 text-[13.5px] text-muted">Monthly cycle</p> : null}
-            <DotNumber value={c.projects.length} height={30} className="mt-6" />
+            <BigNumber value={c.projects.length} height={30} className="mt-6" />
             <Ticks
               className="mt-[18px] mb-4"
               height={22}

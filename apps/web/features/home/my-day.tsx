@@ -2,7 +2,7 @@
 // movement and this month's blogs for the SEO teams, Ask Ops Hub, your work and your plan. Every number
 // comes from what the API sent this person; a card whose list they may not open is left out.
 import { homeSentence, homeWeekLog, daysLate, oldestLate, type CapacityView, type ContentMonthView, type MeDashboardView, type MeView, type MisDayView, type MyNudgesView, type MyPlanView, type RankingOverviewView, type TaskView } from '@opshub/shared';
-import { Button, Card, Chip, DotNumber, Ticks } from '@opshub/ui';
+import { Button, Card, Chip, BigNumber, Ticks } from '@opshub/ui';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { MovementBars } from '@/features/rankings/movement-bars';
@@ -21,7 +21,7 @@ const oneDecimal = (n: number) => String(Math.round(n * 10) / 10);
 function Figure({ value, unit, label, chip }: { value: string; unit?: string; label: string; chip?: ReactNode }) {
   return (
     <div className="min-w-0">
-      <DotNumber value={value} unit={unit ? <span className="text-muted">{unit}</span> : undefined} height={43} />
+      <BigNumber value={value} unit={unit ? <span className="text-muted">{unit}</span> : undefined} height={43} />
       <p className="mt-2.5 flex min-h-7 flex-wrap items-center gap-2 text-[15.5px] text-muted">
         {label}
         {chip}
@@ -106,7 +106,7 @@ function DaysFilled({ filled, due }: { filled: number; due: number }) {
   return (
     <Card className="flex min-h-[306px] flex-col items-center text-center">
       <h2 className="text-[16.5px] font-semibold tracking-[-0.02em]">Days filled</h2>
-      <DotNumber value={filled} height={72} className="mt-[52px]" />
+      <BigNumber value={filled} height={72} className="mt-[52px]" />
       <p className="mt-6 w-[84px] border-t border-border-strong pt-2.5 text-[16px] whitespace-nowrap text-muted">
         <span className="-mx-6">of {due} so far</span>
       </p>
@@ -129,7 +129,7 @@ function Movement({ o }: { o: RankingOverviewView }) {
     <section aria-labelledby="home-movement" className="flex min-h-[372px] flex-col rounded-section bg-night p-[22px] text-white">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 id="home-movement" className="text-[20px] font-semibold tracking-[-0.025em]">
+          <h2 id="home-movement" className="font-display text-[20px] font-semibold tracking-[-0.025em]">
             Keyword movement
           </h2>
           <p className="mt-0.5 text-[15.5px] font-medium">Latest run against the one before</p>
@@ -166,14 +166,14 @@ function Blogs({ c }: { c: ContentMonthView }) {
     <section aria-labelledby="home-blogs" className="flex min-h-[372px] flex-col rounded-section bg-card bg-[radial-gradient(70%_60%_at_100%_0%,rgb(116_240_140/0.55)_0%,rgb(116_240_140/0)_100%)] p-[22px]">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 id="home-blogs" className="text-[20px] font-semibold tracking-[-0.025em]">
+          <h2 id="home-blogs" className="font-display text-[20px] font-semibold tracking-[-0.025em]">
             {month} SEO blogs
           </h2>
           <p className="mt-0.5 text-[15.5px]">{waiting ? `${waiting} with the client for over 5 days` : 'Each line is one blog'}</p>
         </div>
         <RoundLink href="/content" label="Open the Content Tracker" look="white" />
       </div>
-      <DotNumber value={done} height={43} unit={<span className="text-[18px] font-medium">of {blogs.length} done</span>} className="mt-6" />
+      <BigNumber value={done} height={43} unit={<span className="font-display text-[18px] font-medium">of {blogs.length} done</span>} className="mt-6" />
       <Ticks
         className="mt-auto mb-3"
         height={92}
@@ -209,7 +209,7 @@ function TaskCard({ title, hint, list, empty, href }: { title: string; hint: str
     <Card>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-[20px] font-semibold tracking-[-0.025em]">{title}</h2>
+          <h2 className="font-display text-[20px] font-semibold tracking-[-0.025em]">{title}</h2>
           <p className="mt-0.5 text-[15.5px] text-muted">{hint}</p>
         </div>
         <RoundLink href={href} label={`Open ${title}`} />
@@ -237,7 +237,7 @@ function YourWork({ n }: { n: MyNudgesView }) {
     <Card className="flex-1">
       <div className="flex items-start justify-between gap-3 pt-1">
         <div>
-          <h2 className="text-[20px] font-semibold tracking-[-0.025em]">Your work</h2>
+          <h2 className="font-display text-[20px] font-semibold tracking-[-0.025em]">Your work</h2>
           <p className="mt-0.5 text-[15.5px] text-muted">{n.openCount ? `${n.openCount} to do, most urgent first` : 'Nothing to do right now'}</p>
         </div>
         <RoundLink href="/my-tasks" label="Open My tasks" />
@@ -273,7 +273,7 @@ function ComingUp({ n, plan }: { n: MyNudgesView; plan: MyPlanView | null }) {
   return (
     <Card>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[20px] font-semibold tracking-[-0.025em]">Coming up</h2>
+        <h2 className="font-display text-[20px] font-semibold tracking-[-0.025em]">Coming up</h2>
         <RoundLink href="/weekly-plan" label="Open Weekly Plan" />
       </div>
       {n.hasPlan ? (
@@ -338,7 +338,7 @@ export async function MyDay({ me, mine, nudges: n, heading, hasWork, as = 'h1' }
     <section data-testid={hasWork ? 'dashboard-me' : 'my-day'} aria-label="Your day" className="grid grid-cols-1 gap-2 xl:grid-cols-[minmax(0,738fr)_minmax(0,407fr)]">
       <div className="flex min-w-0 flex-col gap-2">
         <header className="px-1.5 pt-1.5">
-          <Title className={as === 'h1' ? 'text-[34px] leading-[1.15] font-medium tracking-[-0.05em] sm:text-[44px]' : 'text-[30px] leading-[1.15] font-medium tracking-[-0.045em]'}>{heading}</Title>
+          <Title className={as === 'h1' ? 'font-display text-[34px] leading-[1.15] font-medium tracking-[-0.05em] sm:text-[44px]' : 'font-display text-[30px] leading-[1.15] font-medium tracking-[-0.045em]'}>{heading}</Title>
           <p className="mt-1.5 text-[16px] tracking-[-0.01em] text-muted">{homeSentence(log.open.length, mine.overdue)}</p>
         </header>
         <div className="grid grid-cols-2 gap-x-3 gap-y-6 px-1.5 pt-6 pb-4 sm:grid-cols-4">

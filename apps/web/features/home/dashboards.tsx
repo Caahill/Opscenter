@@ -30,7 +30,7 @@ import { ThreadRow } from '@/features/inbox/thread-row';
 function Section({ title, children, testId }: { title: string; children: ReactNode; testId?: string }) {
   return (
     <section className="mt-10" data-testid={testId}>
-      <h2 className="mb-4 px-1.5 text-[30px] leading-tight font-medium tracking-[-0.045em]">{title}</h2>
+      <h2 className="mb-4 px-1.5 font-display text-[30px] leading-tight font-medium tracking-[-0.045em]">{title}</h2>
       {children}
     </section>
   );
@@ -141,7 +141,7 @@ function Leave({ title, list }: { title: string; list: LeaveView[] }) {
 
 function TeamLoad({ teams }: { teams: TeamLoadView[] }) {
   return (
-    <Card className="overflow-x-auto p-0">
+    <Card className="relative overflow-x-auto p-0">
       <Table className="w-full min-w-[520px] text-[15px]">
         <TableHeader>
           <TableRow className="text-left text-[12px] text-muted">
@@ -179,7 +179,7 @@ export function AdminDashboard({ d, timezone }: { d: AdminDashboardView; timezon
         <Stat label="At risk or blocked" value={d.atRisk.length} tone={d.atRisk.length ? 'warning' : undefined} zeroGood icon="alert" color={d.atRisk.length ? 'orange' : 'green'} />
         <Stat label="Renewals in 30 days" value={d.renewalsDue} href="/billing?tab=renewals" icon="calendar" color="orange" />
       </Stats>
-      <div className="mt-2 grid gap-2 lg:grid-cols-3">
+      <div className="mt-2 grid grid-cols-1 gap-2 lg:grid-cols-3">
         {d.byDepartment.map((dep) => (
           <Card key={dep.department} className="p-0">
             <Link href={`/boards/${dep.department}`} className="flex items-center justify-between px-[22px] pt-[18px] hover:text-link">
@@ -200,9 +200,9 @@ export function AdminDashboard({ d, timezone }: { d: AdminDashboardView; timezon
       <div className="mt-2">
         <TeamLoad teams={d.teams} />
       </div>
-      <div className="mt-2 grid items-start gap-2 lg:grid-cols-2">
+      <div className="mt-2 grid grid-cols-1 items-start gap-2 lg:grid-cols-2">
         <Threads list={d.unanswered} timezone={timezone} />
-        <div className="grid gap-2">
+        <div className="grid grid-cols-1 gap-2">
           <Card>
             <Label>Billing not yet paid</Label>
             <p className="mt-2 text-[15px]" data-testid="billing-pending">
@@ -237,7 +237,7 @@ export function PmDashboard({ d, timezone }: { d: PmDashboardView; timezone: str
           </span>
         ))}
       </div>
-      <div className="mt-2 grid items-start gap-2 lg:grid-cols-2">
+      <div className="mt-2 grid grid-cols-1 items-start gap-2 lg:grid-cols-2">
         <Threads list={d.unanswered} timezone={timezone} />
         <Projects title="Waiting on the client" empty="Nothing is waiting on a client." list={d.waitingOnClient} timezone={timezone} />
         <Renewals list={d.renewals} timezone={timezone} />
@@ -268,7 +268,7 @@ export function TlDashboard({ d, timezone }: { d: TlDashboardView; timezone: str
           </Link>
         ) : null}
       </Card>
-      <div className="mt-2 grid gap-2 lg:grid-cols-2">
+      <div className="mt-2 grid grid-cols-1 gap-2 lg:grid-cols-2">
         <Tasks title="Overdue" empty="Nothing overdue." list={d.overdue} timezone={timezone} />
         <Leave title="Out this week" list={d.outThisWeek} />
       </div>
@@ -285,7 +285,7 @@ export function MeDashboard({ d, timezone }: { d: MeDashboardView; timezone: str
         <Stat label="Unread alerts" value={d.unreadAlerts} href="/notifications" icon="bell" color="blue" />
         <Stat label="Unread chat" value={d.unreadChats} href="/chat" icon="chat" color="purple" />
       </Stats>
-      <div className="mt-2 grid gap-2 lg:grid-cols-2">
+      <div className="mt-2 grid grid-cols-1 gap-2 lg:grid-cols-2">
         <Tasks title="Today" empty="Nothing due today." list={d.today} timezone={timezone} />
         <Tasks title="This week" empty="Nothing else this week." list={d.week} timezone={timezone} />
       </div>
@@ -301,7 +301,7 @@ export function AccountsDashboard({ d, timezone }: { d: AccountsDashboardView; t
           <Stat key={s.status} label={BILLING_STATUS_LABELS[s.status]} value={s.count} href={`/billing?status=${s.status}`} icon="billing" color="purple" />
         ))}
       </Stats>
-      <div className="mt-2 grid gap-2 lg:grid-cols-2">
+      <div className="mt-2 grid grid-cols-1 gap-2 lg:grid-cols-2">
         <Card>
           <Label>Amounts by status</Label>
           <ul className="mt-2 space-y-1 text-[15px]">
@@ -326,7 +326,7 @@ export function AccountsDashboard({ d, timezone }: { d: AccountsDashboardView; t
 export function HrDashboard({ d, timezone }: { d: HrDashboardView; timezone: string }) {
   return (
     <Section title="People" testId="dashboard-hr">
-      <div className="grid gap-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2 lg:grid-cols-3">
         <Leave title="Out this week" list={d.outThisWeek} />
         <Leave title="Out next week" list={d.outNextWeek} />
         <ListCard title="Holidays in the next 30 days" empty="No holidays coming up." count={d.holidays.length}>

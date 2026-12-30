@@ -1,7 +1,7 @@
 // Rankings > Overview (PRD 6.4, like SERP Console's Overall Overview): totals over each client's
 // latest run, keyword movement per run date and the most recent runs. Pick a client to narrow it.
 import type { RankingOverviewView, RankingSummaryView } from '@opshub/shared';
-import { Card, DotNumber } from '@opshub/ui';
+import { Card, BigNumber } from '@opshub/ui';
 import Link from 'next/link';
 import { Icon } from '@/components/icons';
 import { NoAccess } from '@/components/no-access';
@@ -14,7 +14,7 @@ function Total({ value, label, hint, icon, look = 'bg-card', hintClass = '' }: {
   return (
     <div className={`min-h-[163px] min-w-0 rounded-section p-6 pt-8 ${look}`}>
       <p className="flex items-center justify-between gap-2">
-        <DotNumber value={value} height={41} />
+        <BigNumber value={value} height={41} />
         {icon ? <Icon name={icon} size={28} /> : null}
       </p>
       <p className="mt-5 text-[16.5px] font-semibold tracking-[-0.02em]">{label}</p>

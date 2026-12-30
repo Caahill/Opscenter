@@ -50,16 +50,16 @@
   --color-ai-cyan: #14171f;
   --color-product-teal: #1e9e48;
 
-  --font-display: var(--font-manrope), Manrope, ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-big), var(--font-manrope), Manrope, ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-manrope), Manrope, ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
-  --radius-xxl: 24px;
-  --radius-section: 28px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --radius-xxl: 16px;
+  --radius-section: 18px;
 
   --shadow-card: 0 0 0 0 transparent;
   --shadow-panel: 0 12px 32px -8px rgb(20 23 31 / 0.22);

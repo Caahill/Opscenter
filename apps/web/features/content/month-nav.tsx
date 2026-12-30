@@ -11,7 +11,7 @@ export function MonthNav({ path, month }: { path: string; month: string }) {
       <Link href={`${path}?month=${shiftMonth(month, -1)}`} aria-label="Previous month" className={round}>
         <Icon name="chevron" size={16} className="rotate-180" />
       </Link>
-      <h2 className="text-center text-[20px] font-semibold tracking-[-0.035em] whitespace-nowrap">{monthName(month)}</h2>
+      <h2 className="text-center font-display text-[20px] font-semibold tracking-[-0.035em] whitespace-nowrap">{monthName(month)}</h2>
       <Link href={`${path}?month=${shiftMonth(month, 1)}`} aria-label="Next month" className={round}>
         <Icon name="chevron" size={16} />
       </Link>

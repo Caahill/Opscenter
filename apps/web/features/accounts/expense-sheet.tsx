@@ -114,7 +114,7 @@ export function ExpenseSheet({ data, month }: { data: ExpensesView; month: strin
       {data.rows.length === 0 ? (
         <EmptyState title="No expenses in this month" hint="Add the first one, or pick another month." />
       ) : (
-        <Card className="overflow-x-auto p-0">
+        <Card className="relative overflow-x-auto p-0">
           <Table>
             <TableHeader>
               <TableRow>

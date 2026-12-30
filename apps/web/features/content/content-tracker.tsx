@@ -13,7 +13,7 @@ import {
   type ContentStep,
   type ContentTab,
 } from '@opshub/shared';
-import { Button, Card, Chip, cn, DotNumber, EmptyState, Input, NativeSelect, PageHeader, Ticks } from '@opshub/ui';
+import { Button, Card, Chip, cn, BigNumber, EmptyState, Input, NativeSelect, PageHeader, Ticks } from '@opshub/ui';
 import { Fragment, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icons';
 import { pillTab } from '@/components/pills';
@@ -392,7 +392,7 @@ export function ContentTracker({ view, meId, today, askedByDefault, extra }: { v
                   )}
                 >
                   <span className="text-[16px] font-semibold tracking-[-0.02em]">{s.label}</span>
-                  <DotNumber value={n} height={41} className="mt-5" />
+                  <BigNumber value={n} height={41} className="mt-5" />
                   <Ticks className={cn('mt-auto w-full', !(done || waiting) && 'mb-2.5')} height={46} spread={n > 14} groups={[{ count: n, className: done ? 'bg-leaf' : waiting ? 'bg-warning' : 'bg-primary' }]} />
                   {done ? <span className="mt-2.5 text-[15px] text-white/80">of {tabTally.target}</span> : null}
                   {waiting ? (

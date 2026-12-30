@@ -13,7 +13,7 @@ export function ChatHello({ title, hint, children }: { title: string; hint: stri
       <span aria-hidden className="flex size-[60px] items-center justify-center rounded-lg bg-primary text-on-primary">
         <Icon name="chat" size={20} />
       </span>
-      <h2 className="mt-3.5 text-[28px] leading-tight font-medium tracking-[-0.05em] sm:text-[33px]">{title}</h2>
+      <h2 className="mt-3.5 font-display text-[28px] leading-tight font-medium tracking-[-0.05em] sm:text-[33px]">{title}</h2>
       <p className="mt-3 max-w-md text-[15.5px] text-muted">{hint}</p>
       <ul className="mt-4 flex flex-wrap justify-center gap-x-6 gap-y-2 text-[15.5px]">
         {SIGNS.map(([sign, what]) => (

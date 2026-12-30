@@ -34,7 +34,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   return (
     <div className="grid grid-cols-1 gap-2">
       <section className={`bg-night flex flex-col items-center rounded-section px-4 py-10 text-center text-white ${q ? '' : 'sm:min-h-[388px] sm:pt-[76px]'}`}>
-        <h1 className="text-[42px] leading-[1.1] font-medium tracking-[-0.06em] sm:text-[60px]">Search mail</h1>
+        <h1 className="font-display text-[42px] leading-[1.1] font-medium tracking-[-0.06em] sm:text-[60px]">Search mail</h1>
         <p className="mt-2 text-[15.5px] text-white/85">Client name plus one word works best.</p>
         <form id="mail-search" action="/search" className="mt-5 flex h-[60px] w-full max-w-[720px] items-center gap-3 rounded-xl bg-canvas pr-2 pl-4 text-body focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-leaf sm:h-[68px] sm:gap-3.5 sm:pl-[21px]">
           <Icon name="search" size={20} className="shrink-0" />

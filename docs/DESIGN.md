@@ -6,7 +6,7 @@ From Vedika's redesign, 30 Dec 2026. It replaces the earlier ClickUp-style guide
 ## The idea
 
 Calm grey page, large soft cards close together, near-black for what matters, one bright green for "good" and
-"go". Numbers that matter are drawn in dots. Lists of things are drawn as thin upright lines, one line per thing.
+"go". Numbers that matter are large. Lists of things are drawn as thin upright lines, one line per thing.
 
 ## Colour
 
@@ -37,7 +37,7 @@ clock for waiting, tick for good.
 
 ## Type
 
-Manrope everywhere. Letter spacing is slightly tight (-0.015em), tighter as text grows.
+Manrope for text. **Space Grotesk for big letters**: page titles, card titles and figures of 18px and up (`font-display`, asked for by Vedika, 30 Dec 2026); the font is set once in `apps/web/app/layout.tsx`. Letter spacing is slightly tight (-0.015em), tighter as text grows.
 
 | Use | Size and weight |
 | --- | --- |
@@ -54,7 +54,7 @@ Manrope everywhere. Letter spacing is slightly tight (-0.015em), tighter as text
 - Side menu: a frosted panel floating 14px from the edge. Rows 42px high, dark when open. Groups are "Work",
   "Clients", "You". Boards opens its own list. On a phone it is a menu button.
 - Top bar: search on the left, alerts, your name and sign out on the right. No line under it.
-- Cards sit 8px apart and have a 28px radius, 22px padding, no border and no shadow. Tiles inside: 12 to 16px radius.
+- Cards sit 8px apart and have an 18px radius, 22px padding, no border and no shadow. Tiles inside: 10 to 14px radius.
 - The page may be wider than the design; the content grows with it. At 375px nothing scrolls sideways except a
   table or timeline inside its own card.
 
@@ -65,7 +65,7 @@ Manrope everywhere. Letter spacing is slightly tight (-0.015em), tighter as text
 - **Tabs** are white pills with a black one for where you are; **filters** are outlined pills (`apps/web/components/pills.ts`).
 - **Inputs** are white, 44px, fully rounded, with a `border-strong` outline.
 - **Tables** have a white header row and a line between rows. No zebra stripes.
-- **DotNumber** for the few figures a page is about. It reads as a normal number to a screen reader.
+- **BigNumber**, in the big-letter font, for the few figures a page is about.
 - **Ticks**: one line per item, in groups. Done is green and tallest, in progress amber, not started grey and
   shortest. Always write the same numbers next to it.
 - **MovementBars**: up above the middle, down below it, on one scale.
@@ -81,5 +81,5 @@ its label, never a blank.
 ## Access
 
 Text meets 4.5:1 on its background. Every control works by keyboard and shows a dark focus ring. Icon buttons,
-charts and dot numbers have words for screen readers. Figures come from the API for that person; a card they may
+charts have words for screen readers. Figures come from the API for that person; a card they may
 not see is left out, never shown empty with a hint.

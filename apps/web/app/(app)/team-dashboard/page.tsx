@@ -409,7 +409,7 @@ export default async function TeamDashboardPage({ searchParams }: { searchParams
         ].map(([n, label, hint, tone]) => (
           <div key={String(label)}>
             <p className="text-[13px] text-muted">{label}</p>
-            <p className={`text-[24px] font-semibold tabular-nums ${tone}`}>{n}</p>
+            <p className={`font-display text-[24px] font-semibold tabular-nums ${tone}`}>{n}</p>
             <p className="text-[12px] text-muted">{hint}</p>
           </div>
         ))}
@@ -418,7 +418,7 @@ export default async function TeamDashboardPage({ searchParams }: { searchParams
       {d.teams.length ? (
         <section aria-label="By team" className="mb-6">
           <div className="mb-2 flex items-baseline justify-between">
-            <h2 className="text-[18px] font-semibold">By team</h2>
+            <h2 className="font-display text-[18px] font-semibold">By team</h2>
             {teamId ? (
               <Link href={link({ team: '', person: '' })} className="text-[14px] text-link hover:underline">
                 All teams
@@ -472,7 +472,7 @@ export default async function TeamDashboardPage({ searchParams }: { searchParams
       <section aria-label="Details">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-[18px] font-semibold">{view === 'people' ? 'People' : view === 'tasks' ? (person ? `${person.name}'s tasks` : 'All tasks') : 'Weekly report'}</h2>
+            <h2 className="font-display text-[18px] font-semibold">{view === 'people' ? 'People' : view === 'tasks' ? (person ? `${person.name}'s tasks` : 'All tasks') : 'Weekly report'}</h2>
             <p className="text-[13px] text-muted">
               {view === 'people'
                 ? 'Open tasks, today’s MIS and this week’s log, overdue first. Click a person to see their tasks.'

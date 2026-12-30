@@ -18,7 +18,7 @@ const TABS = [
 export function RecruitTabs() {
   const path = usePathname();
   return (
-    <nav aria-label="Recruitment" className="flex w-full min-w-0 gap-1 overflow-x-auto lg:w-auto lg:flex-1 lg:flex-wrap">
+    <nav aria-label="Recruitment" className="flex w-full min-w-0 gap-1 relative overflow-x-auto lg:w-auto lg:flex-1 lg:flex-wrap">
       {TABS.map(([href, label]) => {
         const on = href === '/hr' ? path === href : path.startsWith(href);
         return (

@@ -29,7 +29,7 @@ export default async function ClientRankingsPage({ params, searchParams }: { par
           </Link>
         </p>
         <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-[26px] font-medium tracking-[-0.04em]">{s.clientName}</h2>
+          <h2 className="font-display text-[26px] font-medium tracking-[-0.04em]">{s.clientName}</h2>
           <span className="flex flex-wrap items-center gap-4 text-[14px] font-medium">
             <DownloadExcel checkId={s.checkId} />
             <Link href={`/rankings/runs?client=${s.clientId}`} className="underline underline-offset-4">

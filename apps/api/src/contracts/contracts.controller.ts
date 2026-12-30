@@ -4,15 +4,19 @@ import type { Scope } from '@opshub/policy';
 import {
   CancelContractInput,
   ListContractsQuery,
+  SignContractInput,
+  SignLinkInput,
   SignedContractInput,
   UpdateContractInput,
   type CancelContractInput as CancelContract,
   type ListContractsQuery as ListContracts,
+  type SignContractInput as SignContract,
+  type SignLinkInput as SignLink,
   type SignedContractInput as SignedContract,
   type UpdateContractInput as UpdateContract,
 } from '@opshub/shared';
 import type { Response } from 'express';
-import { CurrentViewer, GrantedScopes, Requires } from '../auth/access.decorators';
+import { CurrentViewer, GrantedScopes, Public, Requires } from '../auth/access.decorators';
 import type { AuthedViewer } from '../common/request';
 import { ZodPipe } from '../common/zod.pipe';
 import { uploadLimits } from '../projects/projects.controller';
@@ -88,6 +92,14 @@ export class ContractsController {
     return this.contracts.signed(v, s, id, body.signedOn, file);
   }
 
+  /** Emails the contact a fresh signing link; any earlier link stops working. */
+  @Post(':id/link')
+  @Requires('quote.create')
+  @HttpCode(200)
+  link(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string) {
+    return this.contracts.sendLink(v, s, id);
+  }
+
   @Post(':id/reopen')
   @Requires('quote.create')
   @HttpCode(200)
@@ -100,5 +112,37 @@ export class ContractsController {
   @HttpCode(200)
   cancel(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string, @Body(new ZodPipe(CancelContractInput)) body: CancelContract) {
     return this.contracts.cancel(v, s, id, body.reason);
+  }
+}
+
+/**
+ * The client's signing page (PRD 4.9). The one place a client uses Ops Hub: no account, one contract, and
+ * only with the secret from the emailed link. The secret comes in the body so it is never in a logged
+ * address; a wrong, old or replaced link always gets the same "not found".
+ */
+@Controller('sign')
+export class SigningController {
+  constructor(private readonly contracts: ContractsService) {}
+
+  @Post('contract')
+  @Public()
+  @HttpCode(200)
+  open(@Body(new ZodPipe(SignLinkInput)) body: SignLink) {
+    return this.contracts.signingView(body.token);
+  }
+
+  /** The contract as sent; once signed, the signed copy. */
+  @Post('pdf')
+  @Public()
+  @HttpCode(200)
+  async pdf(@Body(new ZodPipe(SignLinkInput)) body: SignLink, @Res() res: Response) {
+    sendPdf(res, await this.contracts.signingPdf(body.token), '1');
+  }
+
+  @Post()
+  @Public()
+  @HttpCode(200)
+  sign(@Body(new ZodPipe(SignContractInput)) body: SignContract) {
+    return this.contracts.signOnline(body);
   }
 }

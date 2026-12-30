@@ -1,6 +1,6 @@
-// A number tile (redesign, Dec 2026): an icon square, the number in dots, a short label, and a tag
+// A number tile (redesign, Dec 2026): an icon square, a large number, a short label, and a tag
 // that says whether the number is good news. Used on Home, My tasks, Leave and HR.
-import { Card, Chip, DotNumber, type ChipTone } from '@opshub/ui';
+import { Card, Chip, BigNumber, type ChipTone } from '@opshub/ui';
 import Link from 'next/link';
 import { Fragment, type ReactNode } from 'react';
 import { Icon, type IconName } from './icons';
@@ -23,7 +23,7 @@ const TAG = {
   good: ['All clear', 'success'],
 } as const satisfies Record<string, readonly [string, ChipTone]>;
 
-/** Numbers in dots, with their unit in normal letters: 7, "0m", "6h 30m", "45%", "3 days". Other values as text. */
+/** Large numbers, with their unit in normal letters: 7, "0m", "6h 30m", "45%", "3 days". Other values as text. */
 function Figure({ value }: { value: number | ReactNode }) {
   const text = typeof value === 'number' ? String(value) : value;
   if (typeof text !== 'string') return <>{text}</>;
@@ -31,13 +31,13 @@ function Figure({ value }: { value: number | ReactNode }) {
     const m = /^(\d[\d.,]*)([a-z%]*)$/i.exec(w);
     return m ? { n: m[1]!, unit: m[2] } : { n: null, unit: w };
   });
-  if (parts[0]?.n === null) return <span className="text-[24px] leading-none font-medium tracking-[-0.04em]">{text}</span>;
+  if (parts[0]?.n === null) return <span className="font-display text-[24px] leading-none font-medium tracking-[-0.04em]">{text}</span>;
   return (
     <span className="flex flex-wrap items-baseline gap-x-1.5">
       {parts.map((p, i) => (
         <Fragment key={i}>
           {i ? ' ' : null}
-          {p.n ? <DotNumber value={p.n} height={24} unit={p.unit ? <span className="text-[22px]">{p.unit}</span> : undefined} className="h-6 gap-1" /> : <span className="text-[20px] leading-none">{p.unit}</span>}
+          {p.n ? <BigNumber value={p.n} height={24} unit={p.unit ? <span className="font-display text-[22px]">{p.unit}</span> : undefined} className="h-6 gap-1" /> : <span className="font-display text-[20px] leading-none">{p.unit}</span>}
         </Fragment>
       ))}
     </span>
@@ -78,7 +78,7 @@ export function StatCard({
 }) {
   const state = tone ?? ((zeroGood && value === 0) || good ? 'good' : undefined);
   const body = (
-    <Card className={`flex h-full min-h-[92px] items-center gap-3.5 px-4 py-3 transition-colors ${href ? 'group-hover:bg-canvas' : ''}`}>
+    <Card className={`flex h-full min-h-[92px] items-center gap-x-3.5 gap-y-2 px-4 py-3 transition-colors max-sm:flex-wrap ${href ? 'group-hover:bg-canvas' : ''}`}>
       <span aria-hidden className={`flex size-10 shrink-0 items-center justify-center rounded-md ${SQUARE[color]}`}>
         <Icon name={icon} size={19} />
       </span>
@@ -96,7 +96,9 @@ export function StatCard({
           {action} <Icon name="open" size={14} />
         </span>
       ) : state ? (
-        <Chip tone={TAG[state][1]}>{tag ?? TAG[state][0]}</Chip>
+        <span className="flex shrink-0 max-sm:w-full">
+          <Chip tone={TAG[state][1]}>{tag ?? TAG[state][0]}</Chip>
+        </span>
       ) : null}
     </Card>
   );

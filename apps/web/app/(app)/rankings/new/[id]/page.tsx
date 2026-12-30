@@ -32,7 +32,7 @@ export default async function RankingQueueRunPage({ params }: { params: Promise<
       </Link>
       <Card className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="flex flex-wrap items-center gap-2 text-[26px] font-medium tracking-[-0.04em]">
+          <h2 className="flex flex-wrap items-center gap-2 font-display text-[26px] font-medium tracking-[-0.04em]">
             {run.clientName} <RunStatus r={run} />
             {run.urgent ? <Chip tone="danger">Urgent</Chip> : null}
           </h2>

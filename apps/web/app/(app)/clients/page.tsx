@@ -1,5 +1,5 @@
 import { CLIENT_STATUS_LABELS, MARKETS, dayDate, type ClientView, type ClientWorkView, type MeView } from '@opshub/shared';
-import { Avatar, Button, Card, Chip, DotNumber, EmptyState, Ticks } from '@opshub/ui';
+import { Avatar, Button, Card, Chip, BigNumber, EmptyState, Ticks } from '@opshub/ui';
 import Link from 'next/link';
 import { pillFilter, pillTab } from '@/components/pills';
 import { hrs } from '@/features/daily-log/hrs';
@@ -42,7 +42,7 @@ function ClientCard({ c, w }: { c: ClientView; w: ClientWorkView | undefined }) 
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           {/* The link covers the whole card. */}
-          <Link href={`/clients/${c.id}`} className="block text-[20px] leading-[1.25] font-semibold tracking-[-0.035em] [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-section">
+          <Link href={`/clients/${c.id}`} className="block font-display text-[20px] leading-[1.25] font-semibold tracking-[-0.035em] [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-section">
             {c.companyName}
           </Link>
           <p className="mt-0.5 flex min-h-[26px] flex-wrap items-center gap-2 text-[15.5px] text-muted">
@@ -61,7 +61,7 @@ function ClientCard({ c, w }: { c: ClientView; w: ClientWorkView | undefined }) 
         ) : null}
       </div>
       <div className="mt-7 flex items-center gap-5">
-        <DotNumber value={open} height={62} />
+        <BigNumber value={open} height={62} />
         <div>
           <p className="text-[16.5px] font-semibold tracking-[-0.02em]">open {open === 1 ? 'task' : 'tasks'}</p>
           {overdue ? (
@@ -86,7 +86,7 @@ function ClientCard({ c, w }: { c: ClientView; w: ClientWorkView | undefined }) 
         {facts.map(([value, label]) => (
           <div key={label} className="flex min-w-0 flex-col-reverse justify-end">
             <dt className="text-[14.5px] leading-snug text-muted">{label}</dt>
-            <dd className="text-[24px] leading-[1.3] font-medium tracking-[-0.04em]">{value}</dd>
+            <dd className="font-display text-[24px] leading-[1.3] font-medium tracking-[-0.04em]">{value}</dd>
           </div>
         ))}
       </dl>

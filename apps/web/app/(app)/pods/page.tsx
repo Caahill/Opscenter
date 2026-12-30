@@ -47,7 +47,7 @@ export default async function PodsPage({ searchParams }: { searchParams: Promise
       <Card className="mt-2 px-0">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3 px-[22px]">
           <div>
-            <h2 className="text-[18px] font-semibold tracking-[-0.02em]">{date === today ? 'Today' : weekday}</h2>
+            <h2 className="font-display text-[18px] font-semibold tracking-[-0.02em]">{date === today ? 'Today' : weekday}</h2>
             <p className="mt-0.5 text-[15.5px] text-muted">
               {formatDay(date)}.{date === today && open ? ` The green line is now, ${formatPodTime(new Date(at))}.` : ''} Click an empty time to book it.
             </p>

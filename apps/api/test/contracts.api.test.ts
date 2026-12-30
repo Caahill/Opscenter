@@ -1,5 +1,5 @@
 // Contracts (PRD 4.9, 29 Dec 2026): a won quotation makes one, it is emailed by contact id, the signed PDF
-// comes back, and the invoice request starts from it. Same access as the quotation. Invented data only.
+// comes back or the client signs through the private link, and the invoice request starts from it. Same access as the quotation. Invented data only.
 import { FakeGmailClient, mimeToGmailPayload, parseGmailMessage } from '@opshub/integrations';
 import type { BillingRequestDetailView, ContractView, QuoteClientOption, QuoteTemplateView, QuoteView } from '@opshub/shared';
 import { PDFDocument } from 'pdf-lib';
@@ -122,7 +122,7 @@ describe('contracts', () => {
 
     const res = await post(SALES, `${url}/send`);
     expect(res.status, JSON.stringify(res.body)).toBe(200);
-    expect(res.body).toMatchObject({ status: 'SENT', sentByName: 'Cora Sales', can: ['UPLOAD', 'REOPEN', 'CANCEL'] });
+    expect(res.body).toMatchObject({ status: 'SENT', sentByName: 'Cora Sales', can: ['LINK', 'UPLOAD', 'REOPEN', 'CANCEL'] });
     const mail = gmail.sent.at(-1)!;
     const parsed = parseGmailMessage({ id: mail.id, threadId: mail.threadId, payload: mimeToGmailPayload(mail.raw) });
     expect(parsed.to).toEqual([{ name: null, address: s.email }]);
@@ -227,6 +227,134 @@ describe('contracts', () => {
     }
     // Sent keeps the terms it went out with.
     expect((await get(SALES, url)).body).toMatchObject({ clauses: CLAUSES });
+  });
+
+  // ---- Signing online through the private link ----
+
+  const open = (token: string) => ctx.http().post('/api/v1/sign/contract').send({ token });
+  const sign = (token: string, extra: object = {}) => ctx.http().post('/api/v1/sign').send({ token, name: 'Sana Signer', jobTitle: 'Director', agree: true, strokes: null, ...extra });
+  const clientPdf = (token: string) =>
+    ctx.http().post('/api/v1/sign/pdf').send({ token }).buffer(true).parse((r, cb) => {
+      const chunks: Buffer[] = [];
+      r.on('data', (c: Buffer) => chunks.push(c));
+      r.on('end', () => cb(null, Buffer.concat(chunks)));
+    });
+  /** The secret from the link in the last email that went out. */
+  const lastLink = () => {
+    const mail = gmail.sent.at(-1)!;
+    const text = parseGmailMessage({ id: mail.id, threadId: mail.threadId, payload: mimeToGmailPayload(mail.raw) }).text;
+    return /\/sign#([\w-]{43})(?:\s|$)/.exec(text)![1]!;
+  };
+  async function sent() {
+    const s = await won();
+    const url = `/api/v1/contracts/${s.contractId}`;
+    await patch(SALES, url, { clauses: CLAUSES });
+    expect((await post(SALES, `${url}/send`)).status).toBe(200);
+    return { ...s, url, token: lastLink() };
+  }
+  const NO_LINK = { code: 'NOT_FOUND', message: 'Signing link not found' };
+
+  it('the client reads and signs through the link, with no sign-in; the PDF sent stays as it was', async () => {
+    const s = await sent();
+    const view = await open(s.token);
+    expect(view.status).toBe(200);
+    // Only what the page needs: no prices, contact, ids or anything about us.
+    expect(view.body).toEqual({ number: expect.stringMatching(/^C-/), companyName: s.companyName, services: ['SEO Plan', 'Landing page'], signed: false, signedOn: null, linkExpiresAt: expect.any(String) });
+    const before = (await download(SALES, `${s.url}/pdf`)).body as Buffer;
+    const shown = await clientPdf(s.token);
+    expect(shown.headers['content-type']).toBe('application/pdf');
+    expect(shown.headers['cache-control']).toContain('no-store');
+    expect(shown.body as Buffer).toEqual(before);
+
+    for (const bad of [{ agree: false }, { name: ' ' }, { name: 'सना' }, { strokes: [] }, { strokes: [[[0, 999]]] }]) expect((await sign(s.token, bad)).status, JSON.stringify(bad)).toBe(400);
+    expect((await open(s.token)).body).toMatchObject({ signed: false });
+
+    const done = await sign(s.token, { strokes: [[[10, 100], [200, 40], [400, 150]], [[500, 100]]] });
+    expect(done.status, JSON.stringify(done.body)).toBe(200);
+    expect(done.body).toMatchObject({ signed: true, signedOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+    const c = (await get(SALES, s.url)).body as ContractView;
+    expect(c).toMatchObject({ status: 'SIGNED', signedOnline: true, signedUploadedByName: null, signLinkExpiresAt: null, can: ['INVOICE'] });
+    // What was sent is untouched; the signed copy is the same pages plus one.
+    expect((await download(SALES, `${s.url}/pdf`)).body as Buffer).toEqual(before);
+    const copy = (await clientPdf(s.token)).body as Buffer;
+    expect((await download('PM_OWN', `${s.url}/signed`)).body as Buffer).toEqual(copy);
+    expect((await PDFDocument.load(copy)).getPageCount()).toBe((await PDFDocument.load(before)).getPageCount() + 1);
+    // Nobody can swap what the client signed.
+    expect((await signed(SALES, s.contractId)).status).toBe(422);
+    const told = await ctx.prisma.notification.findMany({ where: { kind: 'CONTRACT', link: `/contracts/${s.contractId}` }, include: { user: { select: { email: true } } } });
+    expect(told.map((t) => t.user.email).sort()).toEqual([AS.PM_OWN, SALES].sort());
+    expect(JSON.stringify(told)).not.toContain(s.token);
+  });
+
+  it('two clicks at once sign it once', async () => {
+    const s = await sent();
+    const all = await Promise.all([sign(s.token), sign(s.token, { name: 'Someone Else' }), sign(s.token)]);
+    for (const r of all) expect(r.body, JSON.stringify(r.body)).toMatchObject({ signed: true });
+    const first = (await clientPdf(s.token)).body as Buffer;
+    expect((await sign(s.token, { name: 'Later Person' })).body).toMatchObject({ signed: true });
+    expect((await clientPdf(s.token)).body as Buffer).toEqual(first);
+    expect(await ctx.prisma.notification.count({ where: { kind: 'CONTRACT', link: `/contracts/${s.contractId}` } })).toBe(2);
+  });
+
+  it('a wrong, old, replaced or cancelled link gets the same answer everywhere', async () => {
+    const dead = async (token: string, why: string) => {
+      for (const r of [await open(token), await sign(token), await ctx.http().post('/api/v1/sign/pdf').send({ token })]) {
+        expect(r.status, why).toBe(404);
+        expect(r.body.error, why).toMatchObject(NO_LINK);
+      }
+    };
+    await dead('x'.repeat(43), 'made up');
+    expect((await open('short')).status).toBe(400);
+    expect(JSON.stringify((await open('short-secret')).body)).not.toContain('short-secret');
+
+    const s = await sent();
+    // A new link replaces the old one. Only the people who act on the contract can send it.
+    for (const who of [SALES2, 'PM_OTHER']) expect((await post(who, `${s.url}/link`)).status, who).toBe(404);
+    for (const who of [MGR, ...OTHERS]) expect((await post(who, `${s.url}/link`)).status, who).toBe(403);
+    expect((await open(s.token)).status).toBe(200);
+    expect((await post('PM_OWN', `${s.url}/link`)).body).toMatchObject({ status: 'SENT', signLinkExpiresAt: expect.any(String) });
+    const second = lastLink();
+    expect(second).not.toBe(s.token);
+    await dead(s.token, 'replaced');
+    // If the email cannot go out, the link the client has keeps working.
+    const real = gmail.send.bind(gmail);
+    gmail.send = () => Promise.reject(new Error('mail is down'));
+    try {
+      expect((await post(SALES, `${s.url}/link`)).status).toBeGreaterThanOrEqual(500);
+    } finally {
+      gmail.send = real;
+    }
+    expect((await open(second)).status).toBe(200);
+    // Run out.
+    await ctx.prisma.contract.update({ where: { id: s.contractId }, data: { signLinkExpiresAt: new Date(Date.now() - 1000) } });
+    await dead(second, 'run out');
+    // Back to draft and sent again: only the newest link works.
+    await post(SALES, `${s.url}/link`);
+    const third = lastLink();
+    await post(SALES, `${s.url}/reopen`);
+    await dead(third, 'back to draft');
+    expect((await post(SALES, `${s.url}/link`)).status).toBe(422);
+    await post(SALES, `${s.url}/send`);
+    const fourth = lastLink();
+    expect((await open(fourth)).status).toBe(200);
+    await dead(third, 'sent again');
+    await post(SALES, `${s.url}/cancel`, { reason: 'Not now' });
+    await dead(fourth, 'cancelled');
+    // Signed by hand and uploaded: the link has done its job.
+    const u = await sent();
+    await signed(SALES, u.contractId);
+    await dead(u.token, 'uploaded');
+  });
+
+  it('the secret is stored only as a hash and is hidden from people who see masked mail', async () => {
+    const s = await sent();
+    const row = await ctx.prisma.contract.findUniqueOrThrow({ where: { id: s.contractId } });
+    expect(JSON.stringify(row)).not.toContain(s.token);
+    const mail = await ctx.prisma.communication.findUniqueOrThrow({ where: { id: row.communicationId! } });
+    expect(mail.bodyMasked).toContain('[signing link hidden]');
+    expect(mail.bodyMasked).not.toContain(s.token);
+    expect(mail.bodyMasked).not.toContain('sign#');
+    for (const who of ['ADMIN', SALES, MGR]) expect(JSON.stringify((await get(who, s.url)).body), who).not.toContain(s.token);
   });
 
   it('says the period in words', () => {
