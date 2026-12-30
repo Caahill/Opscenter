@@ -1,7 +1,7 @@
 // Home for a Team Leader (redesign, 30 Dec 2026): who completed their Daily Log, who has too much,
 // leave waiting for them, and clients to watch. Their team only; the API decides who that is.
 import { addDays, dayDate, isWorkingDay, ymd, type CapacityView, type ContentMonthView, type LeaveView, type MeView, type MemberCapacityView, type MisPersonView, type MyNudgesView, type RankingRunView, type TlDashboardView, type WorkLogView } from '@opshub/shared';
-import { Avatar, Button, Card, BigNumber, Ticks } from '@opshub/ui';
+import { Avatar, Button, Card, BigNumber } from '@opshub/ui';
 import Link from 'next/link';
 import { Icon } from '@/components/icons';
 import { doneUnits, isDone, units, waitingDays } from '@/features/content/content-parts';
@@ -44,18 +44,13 @@ function TooMuch({ members, teamId }: { members: MemberCapacityView[]; teamId: s
       </div>
       <ul className="mt-5 grid gap-2.5">
         {members.map((m) => {
-          const given = Math.round((m.assignedH / scale) * 40);
+          const given = Math.round((m.assignedH / scale) * 100);
           return (
             <li key={m.userId} className="grid grid-cols-[minmax(0,110px)_minmax(0,1fr)_40px] items-center gap-2 text-[15px]">
               <span className="truncate">{m.name}</span>
-              <Ticks
-                height={23}
-                spread
-                groups={[
-                  { count: given, className: m.over ? 'bg-error-bright' : 'bg-leaf' },
-                  { count: 40 - given, className: 'bg-tick-dark' },
-                ]}
-              />
+              <span aria-hidden className="h-3 overflow-hidden rounded-full bg-tick-dark">
+                <span className={`block h-full rounded-full ${m.over ? 'bg-error-bright' : 'bg-leaf'}`} style={{ width: `${given}%` }} />
+              </span>
               <span className={`text-right tabular-nums ${m.over ? 'text-error-bright' : m.assignedH ? 'text-leaf' : 'text-white/80'}`}>
                 {oneDecimal(m.assignedH)}h{m.over ? <span className="sr-only"> over by {oneDecimal(m.assignedH - m.availableH)}h</span> : null}
               </span>

@@ -63,7 +63,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
                 </Field>
               ) : null}
               <Field label="Send to">{c.contactLabel ?? 'Not picked yet'}</Field>
-              <Field label="Starts">{c.startsOn ? day(c.startsOn) : 'When signed'}</Field>
+              <Field label="Starts">{c.startsOn ? day(c.startsOn) : 'When the client signs'}</Field>
               <Field label="Runs for">{c.months ? `${c.months} month${c.months === 1 ? '' : 's'}` : 'No set length'}</Field>
               {c.sentAt ? (
                 <Field label="Emailed">

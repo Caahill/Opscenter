@@ -1,5 +1,5 @@
 // Contract PDF (PRD 4.9): the won quotation's services, prices, scope and terms, then the contract terms
-// and a place for both sides to sign. Same look and parts as the quotation PDF.
+// and a place for the client to sign. Same look and parts as the quotation PDF.
 import { createHash } from 'node:crypto';
 import { SIGN_BOX, type QuoteSection } from '@opshub/shared';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
@@ -20,35 +20,28 @@ const GAP = 24;
 export function periodText(c: Pick<ContractPdfInput, 'startsOn' | 'months' | 'items'>): string[] {
   const monthly = c.items.some((i) => i.unit === 'MONTHLY');
   return [
-    c.startsOn ? `Starts on ${pdfDate(c.startsOn)}.` : 'Starts on the day both sides have signed.',
+    c.startsOn ? `Starts on ${pdfDate(c.startsOn)}.` : 'Starts on the day the client signs.',
     c.months ? `Runs for ${c.months} month${c.months === 1 ? '' : 's'}.` : monthly ? 'Monthly services run until either side ends them.' : 'Runs until the services are delivered.',
   ];
 }
 
-/** Two columns: SySpree on the left, the client on the right. */
-function signatures(w: Writer, c: ContractPdfInput) {
+/** Only the client signs (Vedika, 30 Dec 2026): by hand here, or online on a page of its own. */
+function signature(w: Writer, c: ContractPdfInput) {
   const colW = (W - 2 * M - GAP) / 2;
-  const cols = [
-    { x: M, party: `For ${SYSPREE.name}`, name: '' },
-    { x: M + colW + GAP, party: `For ${c.companyName}`, name: c.contactName ?? '' },
-  ];
   // Kept together on one page.
-  w.room(190);
-  w.heading('Signatures');
-  const top = w.y;
-  for (const col of cols) {
-    w.y = top;
-    for (const l of w.wrap(col.party, colW, 9.5, w.bold)) {
-      w.text(l, col.x, 9.5, { font: w.bold });
-      w.y -= 12;
-    }
-    w.y = top - 66;
-    for (const [label, value] of [['Signature', ''], ['Name', col.name], ['Title', ''], ['Date', '']] as const) {
-      if (value) w.text(w.wrap(value, colW - 60, 9)[0] ?? '', col.x + 56, 9);
-      w.text(label, col.x, 8.5, { color: MUTED });
-      w.page.drawLine({ start: { x: col.x + 52, y: w.y - 3 }, end: { x: col.x + colW, y: w.y - 3 }, thickness: 0.7, color: MUTED });
-      w.y -= 24;
-    }
+  w.room(200);
+  w.heading('Signature');
+  for (const l of w.wrap(`For ${c.companyName}`, W - 2 * M, 9.5, w.bold)) {
+    w.text(l, M, 9.5, { font: w.bold });
+    w.y -= 12;
+  }
+  w.text('Sign here by hand, or online with the link in our email. An online signature is on its own last page.', M, 8.5, { color: MUTED });
+  w.y -= 48;
+  for (const [label, value] of [['Signature', ''], ['Name', c.contactName ?? ''], ['Title', ''], ['Date', '']] as const) {
+    if (value) w.text(w.wrap(value, colW - 60, 9)[0] ?? '', M + 56, 9);
+    w.text(label, M, 8.5, { color: MUTED });
+    w.page.drawLine({ start: { x: M + 52, y: w.y - 3 }, end: { x: M + colW, y: w.y - 3 }, thickness: 0.7, color: MUTED });
+    w.y -= 24;
   }
 }
 
@@ -77,7 +70,7 @@ export async function buildContractPdf(c: ContractPdfInput): Promise<Uint8Array>
   }
   serviceTerms(w, c.items);
 
-  signatures(w, c);
+  signature(w, c);
   footers(w, c.number);
   return doc.save();
 }

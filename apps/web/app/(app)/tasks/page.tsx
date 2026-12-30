@@ -21,7 +21,7 @@ import {
   type TeamView,
   type UserView,
 } from '@opshub/shared';
-import { Button, Card, BigNumber, EmptyState, Input, NativeSelect, PageHeader, Ticks } from '@opshub/ui';
+import { Button, Card, BigNumber, EmptyState, Input, NativeSelect, PageHeader } from '@opshub/ui';
 import { Icon } from '@/components/icons';
 import Link from 'next/link';
 import { api } from '@/lib/api';
@@ -55,7 +55,6 @@ function inFocus(t: TaskView, f: Focus, today: string): boolean {
 
 /** "Due date" groups read as urgency on this page. */
 const GROUP_BY_LABEL = (g: TaskGroupBy) => (g === 'due' ? 'Urgency' : TASK_GROUP_BY_LABELS[g]);
-const TICK: Record<string, string> = { overdue: 'bg-error-solid', today: 'bg-warning', week: 'bg-warning', closed: 'bg-success', DONE: 'bg-success', STOPPED: 'bg-error-solid', URGENT: 'bg-error-solid', HIGH: 'bg-warning' };
 
 type Params = { search?: string; department?: string; assignee?: string; priority?: string; show?: string; sort?: string; group?: string; focus?: string };
 
@@ -266,7 +265,6 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                   <BigNumber value={g.tasks.length} height={27} />
                   <span className="font-display text-[18px] font-semibold tracking-[-0.02em]">{g.key === 'overdue' ? 'Late' : g.label}</span>
                   <Icon name="chevron" size={16} className="text-muted transition-transform group-open:hidden" />
-                  <Ticks groups={[{ count: g.tasks.length, className: TICK[g.key] ?? 'bg-subtle' }]} height={26} width={3.5} gap={3.5} max={60} className="ml-auto max-sm:hidden" />
                 </summary>
                 {g.tasks.length ? (
                   <div className={`${HUB_GRID} hidden h-[37px] items-center border-b border-border bg-canvas px-[22px] text-[13px] font-medium text-muted lg:grid`} aria-hidden>

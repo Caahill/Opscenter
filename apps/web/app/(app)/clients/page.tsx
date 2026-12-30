@@ -1,5 +1,5 @@
 import { CLIENT_STATUS_LABELS, MARKETS, dayDate, type ClientView, type ClientWorkView, type MeView } from '@opshub/shared';
-import { Avatar, Button, Card, Chip, BigNumber, EmptyState, Ticks } from '@opshub/ui';
+import { Avatar, Button, Card, Chip, BigNumber, EmptyState } from '@opshub/ui';
 import Link from 'next/link';
 import { pillFilter, pillTab } from '@/components/pills';
 import { hrs } from '@/features/daily-log/hrs';
@@ -73,16 +73,7 @@ function ClientCard({ c, w }: { c: ClientView; w: ClientWorkView | undefined }) 
           )}
         </div>
       </div>
-      <Ticks
-        className="mt-[30px]"
-        height={64}
-        spread={open > 30}
-        groups={[
-          { count: overdue, className: 'bg-error-solid' },
-          { count: Math.max(0, open - overdue), className: 'bg-primary' },
-        ]}
-      />
-      <dl className="mt-[22px] grid grid-cols-3 gap-2 border-t border-border pt-5">
+      <dl className="mt-7 grid grid-cols-3 gap-2 border-t border-border pt-5">
         {facts.map(([value, label]) => (
           <div key={label} className="flex min-w-0 flex-col-reverse justify-end">
             <dt className="text-[14.5px] leading-snug text-muted">{label}</dt>
@@ -174,17 +165,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
               <ClientCard key={c.id} c={c} w={byId.get(c.id)} />
             ))}
           </ul>
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-2 text-[15.5px]">
-            <p className="text-muted">Each line is one open task.{clients.length >= 500 ? ' First 500 clients. Search to narrow the list.' : ''}</p>
-            <p className="flex items-center gap-5">
-              <span className="inline-flex items-center gap-2">
-                <span aria-hidden className="size-3.5 rounded-full bg-primary" /> Open
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <span aria-hidden className="size-3.5 rounded-full bg-error-solid" /> Overdue
-              </span>
-            </p>
-          </div>
+          {clients.length >= 500 ? <p className="mt-2 px-2 text-[15.5px] text-muted">First 500 clients. Search to narrow the list.</p> : null}
         </>
       ) : (
         <Card>

@@ -6,7 +6,7 @@ From Vedika's redesign, 30 Dec 2026. It replaces the earlier ClickUp-style guide
 ## The idea
 
 Calm grey page, large soft cards close together, near-black for what matters, one bright green for "good" and
-"go". Numbers that matter are large. Lists of things are drawn as thin upright lines, one line per thing.
+"go". Numbers that matter are large. No rows of thin upright lines (taken out on 30 Dec 2026).
 
 ## Colour
 
@@ -24,7 +24,7 @@ Calm grey page, large soft cards close together, near-black for what matters, on
 | `border` | `#dcdee4` | Lines between rows |
 | `leaf` | `#74f08c` | Bright green: main action on a dark card, done, free. Text on it is `leaf-ink` |
 | `leaf-soft` | `#a3f6b1` | A quiet good state |
-| `success` | `#1e9e48` | Green lines and rings on a light card |
+| `success` | `#1e9e48` | Green bars and rings on a light card |
 | `warning-soft`, `warning-ink` | `#f3e0ae`, `#4a3300` | Partly done, needs a look |
 | `error-soft`, `error-ink` | `#ffd3d6`, `#7d0f1e` | Missing |
 | `error-solid` | `#cf3140` | Count badges |
@@ -66,9 +66,9 @@ Manrope for text. **Space Grotesk for big letters**: page titles, card titles an
 - **Inputs** are white, 44px, fully rounded, with a `border-strong` outline.
 - **Tables** have a white header row and a line between rows. No zebra stripes.
 - **BigNumber**, in the big-letter font, for the few figures a page is about.
-- **Ticks**: one line per item, in groups. Done is green and tallest, in progress amber, not started grey and
-  shortest. Always write the same numbers next to it.
-- **MovementBars**: up above the middle, down below it, on one scale.
+- **Bars** for a share of hours (Capacity, Who has too much, the day in Pods): one solid rounded bar, with the same numbers
+  written next to it.
+- **MovementBars**: one solid bar up above the middle, down below it, on one scale.
 - **Ring** for the share of a day. **Avatar** for initials.
 - **Empty states** say what will show here and what to do, in one or two lines.
 

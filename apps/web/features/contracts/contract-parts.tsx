@@ -149,7 +149,7 @@ function DraftForm({ contract: c }: { contract: ContractView }) {
       <label className="text-[13px] text-muted">
         Start date
         <Input type="date" aria-label="Start date" value={f.startsOn} onChange={(e) => set({ startsOn: e.target.value })} />
-        <span className="text-[12px]">Leave empty to start when signed.</span>
+        <span className="text-[12px]">Leave empty to start when the client signs.</span>
       </label>
       <label className="text-[13px] text-muted">
         Number of months

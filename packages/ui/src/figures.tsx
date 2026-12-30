@@ -1,4 +1,4 @@
-// The redesign's figures: large numbers, tick bars and rings (docs/DESIGN.md). Plain CSS and SVG, so
+// The redesign's figures: large numbers and rings (docs/DESIGN.md). Plain CSS and SVG, so
 // they work in server components.
 import type { ReactNode } from 'react';
 import { cn } from './utils';
@@ -16,33 +16,6 @@ export function BigNumber({ value, height = 42, unit, className }: { value: numb
         </span>
       ) : null}
     </span>
-  );
-}
-
-export interface TickGroup {
-  count: number;
-  /** A Tailwind background class, e.g. bg-success. */
-  className: string;
-  /** Height of these ticks as a percentage of the bar (100 by default). */
-  heightPct?: number;
-}
-
-/**
- * One thin upright line per item, in coloured groups. `spread` fills the width; otherwise lines keep
- * a fixed gap. Always decorative: the same numbers are written next to it.
- */
-export function Ticks({ groups, height = 46, width = 4, gap = 7, spread = false, max = 120, className }: { groups: TickGroup[]; height?: number; width?: number; gap?: number; spread?: boolean; max?: number; className?: string }) {
-  const total = groups.reduce((n, g) => n + g.count, 0);
-  // Very long lists are drawn to scale, never dropping a group that has something in it.
-  const scale = total > max ? max / total : 1;
-  return (
-    <div aria-hidden className={cn('flex max-w-full items-end overflow-hidden', spread ? 'justify-between' : '', className)} style={{ height, gap: spread ? 1 : gap }}>
-      {groups.flatMap((g, gi) =>
-        Array.from({ length: g.count > 0 ? Math.max(1, Math.round(g.count * scale)) : 0 }, (_, i) => (
-          <span key={`${gi}-${i}`} className={cn('shrink-0 rounded-full', g.className)} style={{ width, height: `${g.heightPct ?? 100}%` }} />
-        )),
-      )}
-    </div>
   );
 }
 

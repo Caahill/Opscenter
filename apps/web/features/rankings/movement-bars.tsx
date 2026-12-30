@@ -1,4 +1,4 @@
-// Keyword movement as mirrored bars (PRD 6.4): three thin lines up and three down per row, on one
+// Keyword movement as mirrored bars (PRD 6.4): one bar up and one down per row, on one
 // scale. Used on Rankings and, with `dark`, on the Home card.
 export interface MovementRow {
   label: string;
@@ -13,12 +13,10 @@ const MIDDLE = 8;
 /** Something that moved always shows, however small. */
 const SMALLEST = 6;
 
-function Lines({ size, className, up }: { size: number; className: string; up: boolean }) {
+function Bar({ size, className, up }: { size: number; className: string; up: boolean }) {
   return (
-    <span aria-hidden className={`flex justify-center gap-[1.5px] sm:gap-[3.5px] ${up ? 'items-end' : 'items-start'}`}>
-      {[0, 1, 2].map((i) => (
-        <span key={i} className={`w-[2px] sm:w-[2.5px] ${className}`} style={{ height: size }} />
-      ))}
+    <span aria-hidden className={`flex justify-center px-px ${up ? 'items-end' : 'items-start'}`}>
+      <span className={`w-full max-w-[14px] rounded-[3px] ${className}`} style={{ height: size }} />
     </span>
   );
 }
@@ -32,8 +30,8 @@ export function MovementBars({ rows, dark = false, height = 286, label = 'Keywor
       {rows.map((r, i) => (
         <li key={`${r.label}-${i}`} className="group relative min-w-0 max-w-[56px] flex-1 hover:opacity-80">
           <span className="grid h-full" style={{ gridTemplateRows: `${half}px ${half}px`, rowGap: MIDDLE }}>
-            <Lines up size={size(r.up)} className={dark ? 'bg-leaf' : 'bg-success'} />
-            <Lines up={false} size={size(r.down)} className={dark ? 'bg-white/75' : 'bg-primary'} />
+            <Bar up size={size(r.up)} className={dark ? 'bg-leaf' : 'bg-success'} />
+            <Bar up={false} size={size(r.down)} className={dark ? 'bg-white/75' : 'bg-primary'} />
           </span>
           <span className="sr-only">
             {r.label}: {r.up} up, {r.down} down{r.note ? `, ${r.note}` : ''}

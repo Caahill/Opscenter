@@ -360,6 +360,7 @@ describe('contracts', () => {
   it('says the period in words', () => {
     const items = (unit: 'MONTHLY' | 'ONE_TIME') => [{ name: 'x', description: null, unit, price: '1', timeline: [] }];
     expect(periodText({ startsOn: new Date('2027-01-01T00:00:00Z'), months: 1, items: items('MONTHLY') })).toEqual(['Starts on 01 Jan 2027.', 'Runs for 1 month.']);
+    expect(periodText({ startsOn: null, months: null, items: items('MONTHLY') })[0]).toBe('Starts on the day the client signs.');
     expect(periodText({ startsOn: null, months: null, items: items('MONTHLY') })[1]).toBe('Monthly services run until either side ends them.');
     expect(periodText({ startsOn: null, months: null, items: items('ONE_TIME') })[1]).toBe('Runs until the services are delivered.');
   });
