@@ -352,7 +352,7 @@ export async function MyDay({ me, mine, nudges: n, heading, hasWork, as = 'h1' }
             <TaskCard title="This week" hint={plural(mine.week.length, 'task')} list={mine.week} empty="Nothing else this week." href="/my-tasks" />
           </div>
         ) : null}
-        <AskBox capacity={can('capacity.read')} />
+        <AskBox capacity={can('capacity.read') && !me.roles.every((r) => r === 'TEAM_MEMBER')} />
       </div>
       <div className="flex min-w-0 flex-col gap-2">
         <div className="grid gap-2 sm:grid-cols-[209fr_190fr]">

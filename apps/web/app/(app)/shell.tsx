@@ -30,7 +30,7 @@ interface NavItem {
   icon: IconName;
   /** Shown only if /me lists this permission. Navigation only; the API still enforces access. */
   needs?: string;
-  /** Left out for people who are only Team Members: My tasks already shows the same work (PRD 1.5). */
+  /** Left out for people who are only Team Members: My tasks and Home already show it (PRD 1.5, 3.3). */
   notForMembers?: boolean;
 }
 
@@ -57,7 +57,7 @@ const GROUPS: NavGroup[] = [
       { href: '/tasks', label: 'Tasks', icon: 'list', needs: 'task.read', notForMembers: true },
       { href: '/boards', label: 'Boards', icon: 'boards', needs: 'board.read' },
       { href: '/planner', label: 'Planner', icon: 'planner', needs: 'planner.read' },
-      { href: '/capacity', label: 'Capacity', icon: 'capacity', needs: 'capacity.read' },
+      { href: '/capacity', label: 'Capacity', icon: 'capacity', needs: 'capacity.read', notForMembers: true },
       { href: '/team-dashboard', label: 'Team dashboard', icon: 'pulse', needs: 'mis.read' },
       { href: '/team-mis', label: 'Team MIS', icon: 'mis', needs: 'mis.read' },
       { href: '/leave', label: 'Leave', icon: 'leave', needs: 'leave.read' },
@@ -329,7 +329,7 @@ export function Shell({
             <Icon name="menu" size={19} />
           </Button>
           <div className="hidden min-w-0 flex-1 sm:block">
-            <QuickSearch pages={searchPages} canClients={me.permissions.includes('client.read')} canTasks={me.permissions.includes('task.read')} can={{ capacity: me.permissions.includes('capacity.read'), log: me.permissions.includes('worklog.write') }} />
+            <QuickSearch pages={searchPages} canClients={me.permissions.includes('client.read')} canTasks={me.permissions.includes('task.read')} can={{ capacity: !memberOnly && me.permissions.includes('capacity.read'), log: me.permissions.includes('worklog.write') }} />
           </div>
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             {devAuth ? (
