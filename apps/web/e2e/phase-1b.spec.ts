@@ -33,8 +33,9 @@ test('PRD 1.1: a PM moves a project between stages and the move is logged', asyn
   await column.scrollIntoViewIfNeeded();
   await card.hover();
   await page.mouse.down();
+  const from = (await card.boundingBox())!;
   const box = (await column.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
+  await page.mouse.move(box.x + box.width / 2, from.y + from.height / 2, { steps: 12 });
   await page.mouse.up();
   await expect(column.getByText(client.companyName)).toBeVisible();
   await api.post(`/api/v1/projects/${project.id}/stop`, { data: { reason: 'SCOPE_CANCELLED', note: 'e2e cleanup' } });
@@ -58,8 +59,10 @@ test('PRD 1.1: a Team Member of a team without a leader sees its clients and mov
   // In steps like a hand: dragTo jumps in one move, and the browser may never report passing over the column.
   await card.hover();
   await page.mouse.down();
+  // At the card's own height: the middle of a long column can be off the screen.
+  const from = (await card.boundingBox())!;
   const box = (await page.getByTestId('board-column').nth(1).boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
+  await page.mouse.move(box.x + box.width / 2, from.y + from.height / 2, { steps: 12 });
   await page.mouse.up();
   const anyway = page.getByRole('alertdialog').getByRole('button', { name: 'Move anyway' });
   const moved = page.getByTestId('board-column').nth(1).getByText(client.companyName);
