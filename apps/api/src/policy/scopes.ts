@@ -2,7 +2,7 @@
 // rule 5). A viewer holding several scopes gets the union (OR).
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@opshub/db';
-import type { Scope } from '@opshub/policy';
+import { OPEN_TEAM_DEPARTMENTS, type Scope } from '@opshub/policy';
 import type { AuthedViewer } from '../common/request';
 import { Errors } from '../common/errors';
 import { PrismaService } from '../prisma/prisma.service';
@@ -58,6 +58,8 @@ export class ScopeService {
         or.push({ teamId: { in: teamIds } }, { tasks: { some: { OR: [{ teamId: { in: teamIds } }, { assigneeId: v.userId }] } } });
       }
       if (s === 'ASSIGNED') or.push({ tasks: { some: { assigneeId: v.userId } } });
+      // The project's own team only: a task passed to the team does not open the whole client.
+      if (s === 'OPEN_TEAMS') or.push({ team: { is: { AND: [teamsOf(v.userId), { department: { in: [...OPEN_TEAM_DEPARTMENTS] } }] } } });
       if (s === 'BILLING') or.push({ id: { in: await this.billingProjectIds() } });
     }
     return or.length ? { OR: or } : NOTHING;

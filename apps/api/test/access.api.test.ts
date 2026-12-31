@@ -86,7 +86,7 @@ const ROUTES: RouteCase[] = [
   { method: 'post', path: '/api/v1/projects', allowed: PMS, body: {} },
   { method: 'get', path: async (c) => `/api/v1/projects/${await demoSeo(c)}`, allowed: NOT_HR },
   { method: 'patch', path: async (c) => `/api/v1/projects/${await demoSeo(c)}`, allowed: ['ADMIN', 'PM_OWN'], hidden: ['PM_OTHER'], body: { health: 'ON_TRACK' } },
-  { method: 'post', path: async (c) => `/api/v1/projects/${await demoSeo(c)}/move-stage`, allowed: ['ADMIN', 'PM_OWN'], hidden: ['PM_OTHER'], body: { stageId: 'not-a-stage' } },
+  { method: 'post', path: async (c) => `/api/v1/projects/${await demoSeo(c)}/move-stage`, allowed: ['ADMIN', 'PM_OWN', 'TEAM_LEADER', 'TEAM_MEMBER'], hidden: ['PM_OTHER'], body: { stageId: 'not-a-stage' } },
   // A valid stop body would stop the demo project; scope for stop is covered in work.api.test.
   { method: 'post', path: async (c) => `/api/v1/projects/${await demoSeo(c)}/stop`, allowed: PMS, body: {} },
   // Add-on requests (PRD 4.7): anyone on the project; the handler list is Admin (and reminder people).

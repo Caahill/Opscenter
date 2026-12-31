@@ -29,6 +29,7 @@ describe('action grants', () => {
   it('unions scopes across roles', () => {
     expect(scopesFor(['TEAM_MEMBER', 'TEAM_LEADER'], 'client.read').sort()).toEqual([
       'ASSIGNED',
+      'OPEN_TEAMS',
       'OWN_TEAM',
     ]);
     expect(permissionsFor(['HR'])).toEqual(['user.read', 'team.read', 'worklog.write', 'leave.read', 'leave.manage', 'leave.request', 'leave.approve', 'holiday.manage', 'capacity.read', 'dashboard.hr', 'recruit.read', 'recruit.manage', 'pods.read', 'pods.book']);
@@ -64,7 +65,7 @@ describe('department boards (22 Dec 2026)', () => {
     expect(scopesFor(['ADMIN'], 'board.read')).toEqual(['ALL']);
     expect(scopesFor(['PM'], 'board.read')).toEqual(['ALL']);
     expect(scopesFor(['TEAM_LEADER'], 'board.read')).toEqual(['OWN_TEAM']);
-    expect(scopesFor(['TEAM_MEMBER'], 'board.read')).toEqual(['ASSIGNED']);
+    expect(scopesFor(['TEAM_MEMBER'], 'board.read')).toEqual(['ASSIGNED', 'OPEN_TEAMS']);
     expect(scopesFor(['ACCOUNTS'], 'board.read')).toEqual([]);
     expect(scopesFor(['HR'], 'board.read')).toEqual([]);
     // Accounts still reads projects for billing.
@@ -189,6 +190,22 @@ describe('sanitizeForLog', () => {
         nested: { password: 'x', note: 'call +91 98200 12345' },
       }),
     ).toEqual({ userId: 'u1', nested: { note: 'call [phone hidden]' } });
+  });
+});
+
+describe('teams without a Team Leader (PRD access matrix, 31 Dec 2026)', () => {
+  it('opens own-team clients to SEO, Advanced SEO and Web members only', () => {
+    for (const d of ['SEO', 'ADVANCED_SEO', 'WEB_DEV'] as const) {
+      expect(scopesFor(['TEAM_MEMBER'], 'client.read', [d]), d).toEqual(['ASSIGNED', 'OPEN_TEAMS']);
+      expect(scopesFor(['TEAM_MEMBER'], 'project.move', [d]), d).toEqual(['OPEN_TEAMS']);
+    }
+    for (const d of ['PRE_SALES', 'SOCIAL_MEDIA', 'CONTENT'] as const) {
+      expect(scopesFor(['TEAM_MEMBER'], 'client.read', [d]), d).toEqual(['ASSIGNED']);
+      expect(scopesFor(['TEAM_MEMBER', 'TEAM_LEADER'], 'project.move', [d]), d).toEqual([]);
+    }
+    expect(scopesFor(['PM'], 'project.move')).toEqual(['OWN_CLIENTS']);
+    for (const role of ['ACCOUNTS', 'HR'] as const) expect(scopesFor([role], 'project.move'), role).toEqual([]);
+    expect(scopesFor(['TEAM_MEMBER'], 'project.manage', ['SEO'])).toEqual([]);
   });
 });
 

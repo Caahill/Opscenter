@@ -478,6 +478,7 @@ This is the most important part of the system. Every rule below must have an aut
 | `OWN_CLIENTS` | Clients and projects where `pmId = user.id` |
 | `OWN_TEAM` | Projects and tasks where `teamId` = user's team (Team Leader) |
 | `ASSIGNED` | Tasks where `assigneeId = user.id`, plus their parent project in read-only summary |
+| `OPEN_TEAMS` | Projects whose own team is one the user belongs to or leads, in SEO, ADVANCED_SEO or WEB_DEV (`OPEN_TEAM_DEPARTMENTS`), and their clients (31 Dec 2026). These teams have no Team Leader, so members hold it for `client.read`, `project.read`, `board.read` and `project.move`. The access guard drops it for anyone else. `move-stage` needs `project.move`; into a STOPPED stage it also needs `project.manage`. `GET /boards/:department` lists the cards the viewer may move in `movableIds` |
 | `BILLING` | Billing requests and their client company name (Accounts) |
 | `PEOPLE` | Users and leave (HR) |
 | `SEO_TEAMS` | Ranking checks of the departments (SEO, ADVANCED_SEO) of the teams the user belongs to or leads. A Team Leader or Member of any other team holds nothing through it: the access guard drops it, so the route returns 403 and `/me` leaves out `rankings.read` (PRD 6.4) |

@@ -42,6 +42,9 @@ export function ScrollRow({
     if (el) el.scrollBy({ left: dir * Math.max(200, el.clientWidth * 0.7), behavior: 'smooth' });
   };
 
+  // A card being dragged over an arrow scrolls the row, so it can reach columns that are off screen.
+  const dragScroll = (dir: 1 | -1) => ref.current?.scrollBy({ left: dir * 24, behavior: 'instant' });
+
   const scrollerClass = `relative flex overflow-x-auto scroll-smooth scroll-px-16 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${className}`;
   // The arrow sits on a tile of its own, over whatever is cut off on that side.
   const edge = 'absolute inset-y-0 z-10 flex w-11 bg-card sm:w-[60px]';
@@ -59,14 +62,14 @@ export function ScrollRow({
         </div>
       )}
       {left ? (
-        <div className={`${edge} left-0 pr-2`}>
+        <div className={`${edge} left-0 pr-2`} onDragOver={() => dragScroll(-1)}>
           <button type="button" aria-label="Scroll left" onClick={() => nudge(-1)} className={tile}>
             <Icon name="chevron" size={18} className="rotate-180" />
           </button>
         </div>
       ) : null}
       {right ? (
-        <div className={`${edge} right-0 pl-2`}>
+        <div className={`${edge} right-0 pl-2`} onDragOver={() => dragScroll(1)}>
           <button type="button" aria-label="Scroll right" onClick={() => nudge(1)} className={tile}>
             <Icon name="chevron" size={18} />
           </button>

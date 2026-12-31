@@ -178,6 +178,11 @@ export class ProjectsService {
     ]);
     if (!target) throw Errors.validation('stageId: not a stage of this project pipeline');
     if (target.id === current.id) return this.detail(v, scopesFor(v.roles, 'project.read'), id);
+    // The team moves cards between working stages; ending the work stays with the client's PM and Admin (PRD 1.1).
+    if (target.statusType === 'STOPPED') {
+      const manages = await this.prisma.project.count({ where: { AND: [{ id }, await this.scopes.projectWhere(v, scopesFor(v.roles, 'project.manage'))] } });
+      if (!manages) throw Errors.forbidden('Only the PM or an Admin can stop a client');
+    }
 
     const forward = target.order > current.order;
     const incomplete = forward

@@ -11,7 +11,7 @@ import { EXTRA_ACCESS, type Department, type Role } from '@opshub/shared';
  * SOCIAL_TEAM: the Social Media team only. Every client's posts in the Social Media Tracker (PRD 1.5).
  * Dropped for a Team Leader or Member in any other team.
  */
-export const SCOPES = ['ALL', 'OWN_CLIENTS', 'OWN_TEAM', 'ASSIGNED', 'BILLING', 'PEOPLE', 'SEO_TEAMS', 'SALES_TEAM', 'SOCIAL_TEAM'] as const;
+export const SCOPES = ['ALL', 'OWN_CLIENTS', 'OWN_TEAM', 'ASSIGNED', 'BILLING', 'PEOPLE', 'SEO_TEAMS', 'SALES_TEAM', 'SOCIAL_TEAM', 'OPEN_TEAMS'] as const;
 export type Scope = (typeof SCOPES)[number];
 
 export const ACTIONS = [
@@ -27,6 +27,8 @@ export const ACTIONS = [
   'credential.reveal',
   'project.read',
   'project.manage',
+  // Move a client's card between board stages (PRD 1.1, 31 Dec 2026). Stopping still needs project.manage.
+  'project.move',
   // Department boards (PRD 1.1). Separate from project.read so Accounts, who reads projects only for
   // billing, does not get the delivery boards (decided by Vedika on 22 Dec 2026).
   'board.read',
@@ -125,7 +127,7 @@ export const ACTIONS = [
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
-type Grants = Partial<Record<Action, Scope>>;
+type Grants = Partial<Record<Action, Scope | readonly Scope[]>>;
 
 /** Actions an extra access also grants, so the person can see what they work on. */
 const EXTRA_IMPLIES: Partial<Record<string, Action[]>> = { 'nda.make': ['nda.read'], 'quote.followup': ['quote.read', 'addon.handle'] };
@@ -152,6 +154,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'addon.request': 'OWN_CLIENTS',
     'board.read': 'ALL',
     'project.manage': 'OWN_CLIENTS',
+    'project.move': 'OWN_CLIENTS',
     // "Create and assign tasks: any team".
     'task.read': 'ALL',
     'task.create': 'ALL',
@@ -202,6 +205,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'project.read': 'OWN_TEAM',
     'addon.request': 'OWN_TEAM',
     'board.read': 'OWN_TEAM',
+    'project.move': 'OPEN_TEAMS',
     'task.read': 'OWN_TEAM',
     'task.create': 'OWN_TEAM',
     'task.update': 'OWN_TEAM',
@@ -246,12 +250,14 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'pods.book': 'ASSIGNED',
     'user.read': 'ALL',
     'team.read': 'ALL',
-    'client.read': 'ASSIGNED',
+    // Teams without a Team Leader see every client of their own team (OPEN_TEAMS, 31 Dec 2026).
+    'client.read': ['ASSIGNED', 'OPEN_TEAMS'],
     'credential.read': 'ASSIGNED',
     'credential.reveal': 'ASSIGNED',
-    'project.read': 'ASSIGNED',
+    'project.read': ['ASSIGNED', 'OPEN_TEAMS'],
     'addon.request': 'ASSIGNED',
-    'board.read': 'ASSIGNED',
+    'board.read': ['ASSIGNED', 'OPEN_TEAMS'],
+    'project.move': 'OPEN_TEAMS',
     'task.read': 'ASSIGNED',
     // Subtasks of their own tasks only (enforced in the task service).
     'task.create': 'ASSIGNED',
@@ -328,6 +334,12 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
 /** Departments whose teams see the ranking dashboard (PRD 6.4). */
 export const SEO_DEPARTMENTS = ['SEO', 'ADVANCED_SEO'] as const satisfies readonly Department[];
 
+/**
+ * Teams that work without a Team Leader (PRD access matrix, 31 Dec 2026): everyone in them sees all of
+ * their own team's clients, projects and board, and moves the cards. Fields stay masked as for any member.
+ */
+export const OPEN_TEAM_DEPARTMENTS = ['SEO', 'ADVANCED_SEO', 'WEB_DEV'] as const satisfies readonly Department[];
+
 /** The viewer's SEO departments among the departments of the teams they lead or belong to. */
 export function seoDepartmentsOf(teamDepartments: readonly Department[]): Department[] {
   return SEO_DEPARTMENTS.filter((d) => teamDepartments.includes(d));
@@ -342,11 +354,12 @@ export function scopesFor(roles: readonly Role[], action: Action, teamDepartment
   const out = new Set<Scope>();
   for (const role of roles) {
     const scope = ROLE_GRANTS[role]?.[action];
-    if (scope) out.add(scope);
+    for (const s of scope ? [scope].flat() : []) out.add(s);
   }
   if (teamDepartments && out.has('SEO_TEAMS') && seoDepartmentsOf(teamDepartments).length === 0) out.delete('SEO_TEAMS');
   if (teamDepartments && out.has('SALES_TEAM') && !teamDepartments.includes('PRE_SALES')) out.delete('SALES_TEAM');
   if (teamDepartments && out.has('SOCIAL_TEAM') && !teamDepartments.includes('SOCIAL_MEDIA')) out.delete('SOCIAL_TEAM');
+  if (teamDepartments && out.has('OPEN_TEAMS') && !OPEN_TEAM_DEPARTMENTS.some((d) => teamDepartments.includes(d))) out.delete('OPEN_TEAMS');
   // Access Admin gave this one person (only actions listed in EXTRA_ACCESS can be given this way).
   if (extraAccess?.includes(action) && (EXTRA_ACCESS as readonly string[]).includes(action)) out.add('ALL');
   // An extra access can bring the reading it needs (an NDA maker sees the NDA requests).

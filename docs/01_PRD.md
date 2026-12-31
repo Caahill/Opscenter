@@ -88,7 +88,8 @@ Six roles, enforced on the server. Client contact data and project value are Pro
 | Client contact names, emails, phone numbers | Full | Full | Masked | Masked | Billing contact only | None |
 | Project value, package price, retainer fee | Full | Full | None | None | Amount on billing requests only | None |
 | Website / hosting / ad account credentials | Full | Full | Per-task grant from PM | Per-task grant from PM | None | None |
-| Department boards (added 22 Dec 2026) | All | All | Own team | Own tasks' projects | None | None |
+| Department boards (added 22 Dec 2026) | All | All | Own team | Own tasks' projects; SEO, Advanced SEO and Web: own team | None | None |
+| Move a client between board stages (31 Dec 2026) | Yes | Own clients | SEO, Advanced SEO and Web: own team | SEO, Advanced SEO and Web: own team | No | No |
 | Create and edit projects | Yes | Yes | No | No | No | No |
 | Create and assign tasks | Yes | Any team | Own team | No (subtasks only) | No | No |
 | Set priority and weekly plan | Yes | Yes | Own team | No | No | No |
@@ -102,6 +103,8 @@ Six roles, enforced on the server. Client contact data and project value are Pro
 | Dashboard | Company overview | Own projects | Own team | Own tasks | Billing | Leave |
 | Ranking dashboard (keyword positions) | All SEO and Advanced SEO clients | All SEO and Advanced SEO clients | Own department's clients, SEO and Advanced SEO teams only | Own department's clients, SEO and Advanced SEO teams only | None | None |
 | Users, roles, pipelines, integrations | Yes | No | No | No | No | No |
+
+**Teams without a Team Leader (31 Dec 2026, asked for by Vedika).** SEO, Advanced SEO and Web have no Team Leader, so everyone in them sees all the clients, projects and the board of their own team, not only those they have a task on. Contact details, project value and logins stay hidden as for any Team Member. Members of other teams still see only clients they have a task on.
 
 A person can hold more than one role (for example PM and Team Leader), and can be in more than one team (a main team where their hours count, plus other teams; added 22 Dec 2026). Permissions are the union of the roles, but unmasked client data shows only on projects where that person is the assigned PM.
 
@@ -198,6 +201,7 @@ P0 ships in v1, P1 follows soon after, P2 is designed for but not built. Each re
 
 1. **P0 Department boards.** One board per department showing projects by stage, with list, board and calendar views. Filters: PM, assignee, client market, health, priority, package.
     - Accept when a PM can see all 9 department pipelines from the baseline and move a project between stages, with the move logged.
+    - **Edit board** (31 Dec 2026, asked for by Vedika) turns on dragging a card to another column; Done turns it off. Each card also gets a "Move to" list for the keyboard and phones. The button shows only to people who can move a card on that board. Moving a client to a stopped stage stays with the client's PM and Admin.
 2. **P0 Client 360 page.** One page per client showing every linked project, open tasks, recent communications, billing requests and renewal dates. Duplicate clients (23 Dec 2026): Admin merges two records of one client after a preview of what moves; everything goes to the client that is kept and the other record is deleted.
     - Accept when a client with SEO, Google Ads and AMC shows all three projects on one page.
 3. **P0 Hand-off between departments.** Onboarding hands a client to one or more departments; Web Development hands a live site to AMC. Hand-off creates the new project, carries over files and history, and notifies the receiving Team Leader.

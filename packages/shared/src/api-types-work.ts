@@ -260,6 +260,8 @@ export interface BoardView {
   department: Department;
   pipelineVersion: number;
   columns: BoardColumnView[];
+  /** Projects on this board the viewer may move to another stage. */
+  movableIds: string[];
 }
 
 export interface Client360View {
