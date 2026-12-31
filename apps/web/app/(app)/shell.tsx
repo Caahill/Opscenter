@@ -30,6 +30,8 @@ interface NavItem {
   icon: IconName;
   /** Shown only if /me lists this permission. Navigation only; the API still enforces access. */
   needs?: string;
+  /** Left out for people who are only Team Members: My tasks already shows the same work (PRD 1.5). */
+  notForMembers?: boolean;
 }
 
 interface NavGroup {
@@ -52,7 +54,7 @@ const GROUPS: NavGroup[] = [
   {
     title: 'Work',
     items: [
-      { href: '/tasks', label: 'Tasks', icon: 'list', needs: 'task.read' },
+      { href: '/tasks', label: 'Tasks', icon: 'list', needs: 'task.read', notForMembers: true },
       { href: '/boards', label: 'Boards', icon: 'boards', needs: 'board.read' },
       { href: '/planner', label: 'Planner', icon: 'planner', needs: 'planner.read' },
       { href: '/capacity', label: 'Capacity', icon: 'capacity', needs: 'capacity.read' },
@@ -161,9 +163,10 @@ export function Shell({
     return () => clearTimeout(t);
   }, [toast]);
   const isAdmin = me.roles.includes('ADMIN');
+  const memberOnly = me.roles.length > 0 && me.roles.every((r) => r === 'TEAM_MEMBER');
   const allowed = (i: NavItem) =>
     (!isAdmin || (i.href !== '/daily-log' && i.href !== '/team-dashboard' && i.href !== '/team-mis')) &&
-    (!i.needs || me.permissions.includes(i.needs));
+    (!i.needs || me.permissions.includes(i.needs)) && !(i.notForMembers && memberOnly);
   const admin = ADMIN.filter(allowed);
 
   async function logout() {
