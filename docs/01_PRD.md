@@ -352,7 +352,7 @@ P0 ships in v1, P1 follows soon after, P2 is designed for but not built. Each re
 
 ### 5. Internal chat
 
-1. **P0 Direct and group chat.** One-to-one chat, team channels per department, and an automatic channel per project with its members.
+1. **P0 Direct and group chat.** One-to-one chat, team channels per department, and groups people make themselves (**New group**). Projects do not get a channel of their own (taken out by Vedika on 31 Dec 2026, because the list was too long); an old project channel stays only where somebody wrote in it.
 2. **P0 Context links.** Mention a user, task, project or client in chat; the link opens the record with the viewer's own permissions applied.
 3. **P0 Notifications.** In-app, email digest and mobile push for mentions, assignments, due dates, client messages and billing requests, with per-user settings.
 4. **P1 Chat search and file sharing.** Search chat history and share files into a task.
