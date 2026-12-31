@@ -74,7 +74,7 @@ export function ComposeForm({ clients, mailboxes, templates, initialClientId, me
   return (
     <Card>
       <form onSubmit={submit} className="grid gap-4" aria-label="New message">
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className={`grid gap-3 ${me.permissions.includes('inbox.whatsapp') ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
           <div className="grid gap-1.5">
             <FieldLabel htmlFor="compose-client">Client</FieldLabel>
             <NativeSelect id="compose-client" required value={clientId} onChange={(e) => setClientId(e.target.value)}>
@@ -86,16 +86,18 @@ export function ComposeForm({ clients, mailboxes, templates, initialClientId, me
               ))}
             </NativeSelect>
           </div>
-          <div className="grid gap-1.5">
-            <FieldLabel id="compose-channel-label">Send by</FieldLabel>
-            <div role="radiogroup" aria-labelledby="compose-channel-label" className="inline-flex w-fit gap-0.5">
-              {(['EMAIL', 'WHATSAPP'] as const).map((c) => (
-                <Button key={c} type="button" role="radio" aria-checked={form.channel === c} variant={form.channel === c ? 'default' : 'ghost'} size="sm" className="shadow-none" onClick={() => setChannel(c)}>
-                  {c === 'EMAIL' ? 'Email' : 'WhatsApp'}
-                </Button>
-              ))}
+          {me.permissions.includes('inbox.whatsapp') ? (
+            <div className="grid gap-1.5">
+              <FieldLabel id="compose-channel-label">Send by</FieldLabel>
+              <div role="radiogroup" aria-labelledby="compose-channel-label" className="inline-flex w-fit gap-0.5">
+                {(['EMAIL', 'WHATSAPP'] as const).map((c) => (
+                  <Button key={c} type="button" role="radio" aria-checked={form.channel === c} variant={form.channel === c ? 'default' : 'ghost'} size="sm" className="shadow-none" onClick={() => setChannel(c)}>
+                    {c === 'EMAIL' ? 'Email' : 'WhatsApp'}
+                  </Button>
+                ))}
+              </div>
             </div>
-          </div>
+          ) : null}
           {form.channel === 'EMAIL' ? (
             <div className="grid gap-1.5">
               <FieldLabel htmlFor="compose-from">From</FieldLabel>

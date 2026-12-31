@@ -77,7 +77,16 @@ beforeAll(async () => {
 afterAll(() => ctx.close());
 
 describe('PRD 5.1 channels', () => {
-  it('a project channel exists for its PM, team, leader and assignees, and nobody else', async () => {
+  it('projects get no channel of their own, and an empty old one stays out of the list', async () => {
+    expect(await projectChannel(emails.ana)).toBeUndefined();
+    expect(await ctx.prisma.chatChannel.count({ where: { projectId: crew.projectId } })).toBe(0);
+    await ctx.prisma.chatChannel.create({ data: { kind: 'PROJECT', projectId: crew.projectId, name: `Chat Co ${RUN} · SEO` } });
+    expect(await projectChannel(emails.ana)).toBeUndefined();
+  });
+
+  it('an old project channel with messages shows to its PM, team, leader and assignees, and nobody else', async () => {
+    const old = await ctx.prisma.chatChannel.findUniqueOrThrow({ where: { projectId: crew.projectId } });
+    await ctx.prisma.chatMessage.create({ data: { channelId: old.id, authorId: crew.lead, body: 'Kick-off notes', mentions: [] } });
     for (const email of [emails.pm, emails.lead, emails.ana, emails.ben, emails.outsider]) {
       expect(await projectChannel(email), email).toBeTruthy();
     }

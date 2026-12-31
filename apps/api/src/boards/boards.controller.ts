@@ -1,6 +1,6 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import type { Prisma } from '@opshub/db';
-import { present, type Scope } from '@opshub/policy';
+import { present, scopesFor, type Scope } from '@opshub/policy';
 import { BoardQuery, DEPARTMENTS, type BoardQuery as Board, type Department } from '@opshub/shared';
 import { CurrentViewer, GrantedScopes, Requires } from '../auth/access.decorators';
 import { CatalogService } from '../catalog/catalog.controller';
@@ -64,6 +64,13 @@ export class BoardsController {
         : {}),
     };
     const rows = await this.projects.list(v, s, where, { includeClosed: q.includeClosed });
+    const moveScopes = scopesFor(v.roles, 'project.move');
+    const movable = moveScopes.length
+      ? await this.prisma.project.findMany({
+          where: { AND: [{ id: { in: rows.map((r) => r.row.id) }, statusType: { not: 'STOPPED' } }, await this.scopes.projectWhere(v, moveScopes)] },
+          select: { id: true },
+        })
+      : [];
 
     const columns = pipeline.stages.map((st) => ({ stage: st, items: [] as typeof rows }));
     const byName = new Map(columns.map((c) => [c.stage.name.toLowerCase(), c]));
@@ -80,6 +87,7 @@ export class BoardsController {
     return present(BoardDto, {
       department: dept,
       pipelineVersion: pipeline.version,
+      movableIds: movable.map((m) => m.id),
       columns: columns.map((c) =>
         present(BoardColumnDto, {
           stageId: c.stage.id,

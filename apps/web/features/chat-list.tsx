@@ -54,7 +54,8 @@ export function ChatList({
         </label>
         <Input id="chat-search" placeholder="Search chats" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="mt-3.5 flex flex-wrap gap-1.5" role="group" aria-label="Show">
-          {FILTERS.map((f) => (
+          {/* Projects shows only while an old project chat is still in the list. */}
+          {FILTERS.filter((f) => f.id !== 'PROJECT' || channels.some((c) => c.kind === 'PROJECT')).map((f) => (
             <button
               key={f.id}
               type="button"

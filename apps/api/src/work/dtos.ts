@@ -572,6 +572,7 @@ export const BoardDto = defineDto('Board', {
   department: 'board.department',
   pipelineVersion: 'board.pipelineVersion',
   columns: 'board.columns',
+  movableIds: 'board.movableIds',
 });
 
 export const Client360Dto = defineDto('Client', {

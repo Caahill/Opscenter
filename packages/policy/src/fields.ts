@@ -337,6 +337,7 @@ export const FIELD_POLICY = {
   'boardCount.open': CLIENT_DIRECTORY,
   'board.pipelineVersion': CLIENT_DIRECTORY,
   'board.columns': CLIENT_DIRECTORY,
+  'board.movableIds': CLIENT_DIRECTORY,
   'boardColumn.stageId': CLIENT_DIRECTORY,
   'boardColumn.stageName': CLIENT_DIRECTORY,
   'boardColumn.statusType': CLIENT_DIRECTORY,

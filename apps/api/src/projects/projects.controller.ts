@@ -57,7 +57,7 @@ export class ProjectsController {
 
   @Post(':id/move-stage')
   @HttpCode(200)
-  @Requires('project.manage')
+  @Requires('project.move')
   move(@CurrentViewer() v: AuthedViewer, @GrantedScopes() s: Scope[], @Param('id') id: string, @Body(new ZodPipe(MoveStageInput)) body: MoveStage) {
     return this.projects.moveStage(v, s, id, body);
   }

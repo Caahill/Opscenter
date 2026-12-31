@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { Icon } from '@/components/icons';
 import { pillFilter } from '@/components/pills';
 
-export function WhenFilters({ formId, ranges, channel, from, to, startOpen }: { formId: string; ranges: Array<{ label: string; href: string; on: boolean }>; channel: string; from: string; to: string; startOpen: boolean }) {
+export function WhenFilters({ formId, ranges, channel, whatsapp, from, to, startOpen }: { formId: string; ranges: Array<{ label: string; href: string; on: boolean }>; channel: string; whatsapp: boolean; from: string; to: string; startOpen: boolean }) {
   const [open, setOpen] = useState(startOpen);
   return (
     <Card className="px-[22px] py-3.5">
@@ -24,17 +24,19 @@ export function WhenFilters({ formId, ranges, channel, from, to, startOpen }: { 
         </Button>
       </div>
       <div id="search-more" className={open ? 'mt-4 grid items-end gap-3 border-t border-border pt-4 sm:grid-cols-[180px_180px_180px_auto] sm:justify-start' : 'hidden'}>
-        <div className="grid gap-1.5">
-          <FieldLabel htmlFor="search-channel">Channel</FieldLabel>
-          <NativeSelect id="search-channel" form={formId} name="channel" defaultValue={channel} aria-label="Channel">
-            <option value="">Any channel</option>
-            {CHANNELS.map((c) => (
-              <option key={c} value={c}>
-                {c === 'EMAIL' ? 'Email' : 'WhatsApp'}
-              </option>
-            ))}
-          </NativeSelect>
-        </div>
+        {whatsapp ? (
+          <div className="grid gap-1.5">
+            <FieldLabel htmlFor="search-channel">Channel</FieldLabel>
+            <NativeSelect id="search-channel" form={formId} name="channel" defaultValue={channel} aria-label="Channel">
+              <option value="">Any channel</option>
+              {CHANNELS.map((c) => (
+                <option key={c} value={c}>
+                  {c === 'EMAIL' ? 'Email' : 'WhatsApp'}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
+        ) : null}
         <div className="grid gap-1.5">
           <FieldLabel htmlFor="search-from">From</FieldLabel>
           <Input id="search-from" form={formId} type="date" name="from" defaultValue={from} aria-label="From date" />

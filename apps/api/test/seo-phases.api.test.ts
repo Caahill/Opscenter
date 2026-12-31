@@ -115,13 +115,59 @@ describe('PRD 1.1 Phases: SEO boxes', () => {
     expect((await detail(q.id)).stageName).toBe('Stop Work');
   });
 
-  it('lets only the PM or Admin move a card', async () => {
+  it('lets the PM, Admin and the project team move a card, and nobody else', async () => {
     const p = await seoProject();
     const to = stage(p, 'Consultation');
-    for (const who of ['PM_OTHER', 'TEAM_LEADER', 'TEAM_MEMBER', 'ACCOUNTS', 'HR'] as const) {
+    for (const who of ['PM_OTHER', 'ACCOUNTS', 'HR'] as const) {
       expect([403, 404], who).toContain((await post(who, `/api/v1/projects/${p.id}/move-stage`, { stageId: to.id })).status);
     }
-    expect((await post('ADMIN', `/api/v1/projects/${p.id}/move-stage`, { stageId: to.id, override: true })).status).toBe(200);
+    const back = stage(p, 'Access');
+    for (const who of ['ADMIN', 'PM_OWN', 'TEAM_LEADER', 'TEAM_MEMBER'] as const) {
+      expect((await post(who, `/api/v1/projects/${p.id}/move-stage`, { stageId: to.id, override: true })).status, who).toBe(200);
+      const log = await ctx.prisma.activityLog.findFirstOrThrow({ where: { projectId: p.id, kind: 'STAGE_MOVED' }, orderBy: { at: 'desc' } });
+      expect(log.actorId, who).toBe(await ctx.userId(AS[who]));
+      expect((await post(who, `/api/v1/projects/${p.id}/move-stage`, { stageId: back.id, override: true })).status, who).toBe(200);
+    }
+  });
+
+  it('keeps stopping a client with the PM and Admin', async () => {
+    const p = await seoProject();
+    for (const who of ['TEAM_LEADER', 'TEAM_MEMBER'] as const) {
+      const res = await post(who, `/api/v1/projects/${p.id}/move-stage`, { stageId: stage(p, 'Stop Work').id, stopReason: 'CLIENT_CHURNED', override: true });
+      expect(res.status, who).toBe(403);
+      expect((await post(who, `/api/v1/projects/${p.id}/stop`, { reason: 'CLIENT_CHURNED' })).status, who).toBe(403);
+    }
+    expect((await detail(p.id)).statusType).not.toBe('STOPPED');
+  });
+
+  it('shows a member of SEO, Advanced SEO or Web every client of their own team, without a task on it', async () => {
+    const p = await seoProject('SEO', null);
+    const { clientId } = await ctx.prisma.project.findUniqueOrThrow({ where: { id: p.id } });
+    const ids = async (who: Who) => ((await get(who, '/api/v1/clients')).body as Array<{ id: string }>).map((c) => c.id);
+    const movable = async (who: Who) => (await get(who, '/api/v1/boards/SEO')).body.movableIds as string[];
+    expect(await ids('TEAM_MEMBER')).toContain(clientId);
+    expect((await get('TEAM_MEMBER', `/api/v1/projects/${p.id}`)).status).toBe(200);
+    for (const who of ['ADMIN', 'PM_OWN', 'TEAM_LEADER', 'TEAM_MEMBER'] as const) expect(await movable(who), who).toContain(p.id);
+    expect(await movable('PM_OTHER')).not.toContain(p.id);
+
+    // The same project in another team: Web members and Social members see nothing of it.
+    const seoTeam = (await ctx.prisma.project.findUniqueOrThrow({ where: { id: p.id } })).teamId;
+    const social = await ctx.prisma.team.create({ data: { name: `Social ${RUN}`, department: 'SOCIAL_MEDIA' } });
+    await ctx.prisma.project.update({ where: { id: p.id }, data: { teamId: social.id } });
+    expect(await ids('TEAM_MEMBER')).not.toContain(clientId);
+    expect((await get('TEAM_MEMBER', `/api/v1/projects/${p.id}`)).status).toBe(404);
+    expect((await post('TEAM_MEMBER', `/api/v1/projects/${p.id}/move-stage`, { stageId: stage(p, 'Consultation').id })).status).toBe(404);
+
+    // A Social member keeps the old rule: only clients they have a task on, and no moving.
+    const me = await ctx.prisma.user.findUniqueOrThrow({ where: { email: AS.TEAM_MEMBER } });
+    const other = `social.${RUN}@dev.local`;
+    await ctx.prisma.user.create({ data: { email: other, name: 'Social Example', roles: ['TEAM_MEMBER'], teamId: social.id } });
+    const cookie = await ctx.cookieFor(other);
+    const list = (await ctx.http().get('/api/v1/clients').set('Cookie', cookie)).body as Array<{ id: string }>;
+    expect(list.map((c) => c.id)).not.toContain(clientId);
+    expect((await ctx.http().post(`/api/v1/projects/${p.id}/move-stage`).set('Cookie', cookie).send({ stageId: stage(p, 'Consultation').id })).status).toBe(403);
+    expect(me.teamId).not.toBe(social.id);
+    await ctx.prisma.project.update({ where: { id: p.id }, data: { teamId: seoTeam } });
   });
 });
 

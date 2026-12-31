@@ -44,18 +44,21 @@ export class ChatService {
     return { statusType: OPEN, OR: [{ pmId: v.userId }, { teamId: { in: teamIds } }, { tasks: { some: { assigneeId: v.userId } } }] };
   }
 
-  /** Team and project channels exist for everyone who belongs to them (created on first look). */
+  /**
+   * Team channels exist for everyone in the team (created on first look). Projects no longer get one:
+   * people make their own groups. Old project channels stay only where somebody wrote in them.
+   */
   private async ensureChannels(v: AuthedViewer) {
     const teamIds = await this.scopes.teamIds(v);
     const teams = await this.prisma.team.findMany({ where: { id: { in: teamIds } } });
-    const projects = await this.prisma.project.findMany({ where: await this.projectWhere(v), include: { client: { select: { companyName: true } } }, take: 200 });
     await this.prisma.chatChannel.createMany({
-      data: [
-        ...teams.map((t) => ({ kind: 'TEAM', teamId: t.id, name: t.name })),
-        ...projects.map((p) => ({ kind: 'PROJECT', projectId: p.id, name: `${p.client.companyName} · ${DEPARTMENT_LABELS[p.department]}` })),
-      ],
+      data: teams.map((t) => ({ kind: 'TEAM', teamId: t.id, name: t.name })),
       skipDuplicates: true,
     });
+    const used = await this.prisma.chatChannel.findMany({ where: { projectId: { not: null }, messages: { some: {} } }, select: { projectId: true } });
+    const projects = used.length
+      ? await this.prisma.project.findMany({ where: { AND: [{ id: { in: used.map((c) => c.projectId!) } }, await this.projectWhere(v)] }, select: { id: true } })
+      : [];
     return { teamIds, projectIds: projects.map((p) => p.id) };
   }
 

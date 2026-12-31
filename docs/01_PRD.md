@@ -88,12 +88,13 @@ Six roles, enforced on the server. Client contact data and project value are Pro
 | Client contact names, emails, phone numbers | Full | Full | Masked | Masked | Billing contact only | None |
 | Project value, package price, retainer fee | Full | Full | None | None | Amount on billing requests only | None |
 | Website / hosting / ad account credentials | Full | Full | Per-task grant from PM | Per-task grant from PM | None | None |
-| Department boards (added 22 Dec 2026) | All | All | Own team | Own tasks' projects | None | None |
+| Department boards (added 22 Dec 2026) | All | All | Own team | Own tasks' projects; SEO, Advanced SEO and Web: own team | None | None |
+| Move a client between board stages (31 Dec 2026) | Yes | Own clients | SEO, Advanced SEO and Web: own team | SEO, Advanced SEO and Web: own team | No | No |
 | Create and edit projects | Yes | Yes | No | No | No | No |
 | Create and assign tasks | Yes | Any team | Own team | No (subtasks only) | No | No |
 | Set priority and weekly plan | Yes | Yes | Own team | No | No | No |
 | Update task status and progress | Yes | Yes | Own team | Own tasks | No | No |
-| Client email and WhatsApp threads | Full | Full, unmasked | Linked projects, masked | Linked tasks, masked | Billing threads, masked | None |
+| Client email and WhatsApp threads | Full | Full, unmasked | Linked projects, masked | Linked tasks, masked; SEO, Advanced SEO and Web: their team's client emails, masked, without billing, quotation and contract threads (31 Dec 2026) | Billing threads, masked | None |
 | Send to client | Yes | Yes | Yes, from shared mailbox | Only if PM enables per project | Billing only | No |
 | Billing requests | View | Create | Flag as billable (Pre-Sales: ask for invoices) | Flag as billable (Pre-Sales: ask for invoices) | Process | None |
 | Leave records | View | View availability | View own team availability | Own only, plus who in their team is out today (names only) | Own only (22 Dec 2026) | Full |
@@ -102,6 +103,8 @@ Six roles, enforced on the server. Client contact data and project value are Pro
 | Dashboard | Company overview | Own projects | Own team | Own tasks | Billing | Leave |
 | Ranking dashboard (keyword positions) | All SEO and Advanced SEO clients | All SEO and Advanced SEO clients | Own department's clients, SEO and Advanced SEO teams only | Own department's clients, SEO and Advanced SEO teams only | None | None |
 | Users, roles, pipelines, integrations | Yes | No | No | No | No | No |
+
+**Teams without a Team Leader (31 Dec 2026, asked for by Vedika).** SEO, Advanced SEO and Web have no Team Leader, so everyone in them sees all the clients, projects and the board of their own team, not only those they have a task on. Contact details, project value and logins stay hidden as for any Team Member. Members of other teams still see only clients they have a task on.
 
 A person can hold more than one role (for example PM and Team Leader), and can be in more than one team (a main team where their hours count, plus other teams; added 22 Dec 2026). Permissions are the union of the roles, but unmasked client data shows only on projects where that person is the assigned PM.
 
@@ -198,6 +201,7 @@ P0 ships in v1, P1 follows soon after, P2 is designed for but not built. Each re
 
 1. **P0 Department boards.** One board per department showing projects by stage, with list, board and calendar views. Filters: PM, assignee, client market, health, priority, package.
     - Accept when a PM can see all 9 department pipelines from the baseline and move a project between stages, with the move logged.
+    - **Edit board** (31 Dec 2026, asked for by Vedika) turns on dragging a card to another column; Done turns it off. Each card also gets a "Move to" list for the keyboard and phones. The button shows only to people who can move a card on that board. Moving a client to a stopped stage stays with the client's PM and Admin.
 2. **P0 Client 360 page.** One page per client showing every linked project, open tasks, recent communications, billing requests and renewal dates. Duplicate clients (23 Dec 2026): Admin merges two records of one client after a preview of what moves; everything goes to the client that is kept and the other record is deleted.
     - Accept when a client with SEO, Google Ads and AMC shows all three projects on one page.
 3. **P0 Hand-off between departments.** Onboarding hands a client to one or more departments; Web Development hands a live site to AMC. Hand-off creates the new project, carries over files and history, and notifies the receiving Team Leader.
@@ -206,7 +210,7 @@ P0 ships in v1, P1 follows soon after, P2 is designed for but not built. Each re
     - Accept when starting a project from a package creates its setup tasks, and each monthly cycle creates that month's tasks on the cycle date.
 5. **P0 Task management.** Tasks with type, assignee, priority, due date, estimate hours, progress %, status, checklist, subtasks, attachments, comments, dependencies and a billable flag.
     - Accept when a Team Member can update status and progress from their My Tasks view in two clicks or fewer.
-    - **Task hub** (added Dec 2026, replaces the ClickUp list view): a Tasks page listing every task the viewer may see across departments, grouped by status, filtered by search, department, assignee, priority and open or closed, and sorted by priority, due date or newest. Status edits inline for everyone; owner, priority and due date edit inline for Team Leaders, PMs and Admin. Accounts and HR have no task access, as before.
+    - **Task hub** (added Dec 2026, replaces the ClickUp list view): a Tasks page listing every task the viewer may see across departments, grouped by status, filtered by search, department, assignee, priority and open or closed, and sorted by priority, due date or newest. Status edits inline for everyone; owner, priority and due date edit inline for Team Leaders, PMs and Admin. Accounts and HR have no task access, as before. Team Members do not have Tasks in the menu, because My tasks already shows their work (decided by Vedika on 31 Dec 2026); search still lists their matching tasks there.
     - **My tasks and team queue** (added Dec 2026, matches SySpree's Loop task app, approved by Vedika on 10 Dec 2026): My tasks opens on a band with overdue and due-this-week counts, and tabs **To do**, **Team queue**, **I assigned** and **Done** (closed in the last 30 days), with Overdue, Due soon, In progress and Waiting filters.
         - *Rule change 1, giving tasks:* anyone with a task role (Team Member, Team Leader, PM, Admin) may give a top-level task on any open project to any active person or to a whole team (`task.assign`). A Team Member's task defaults to themselves. Only the person who gave a task may hand it to someone else or to a team (`POST /tasks/:id/reassign`); Team Members still change only status and progress on tasks they hold. People also see the tasks they gave (**I assigned**).
         - *Rule change 2, team queue:* a task given to a team waits unassigned, and every member and the leader of that team is notified. The first person in that team to press **Take it** gets it (`task.claim`, own team only); anyone after sees who took it. The giver is notified. The taker may give it back to the queue. History records each step.
@@ -273,7 +277,7 @@ P0 ships in v1, P1 follows soon after, P2 is designed for but not built. Each re
     - Accept when a client change request becomes a task on the right project with the original message attached, in 3 clicks or fewer and no copy-paste.
 5. **P0 Masking.** For every role except PM and Admin, client email addresses and phone numbers are masked everywhere: thread headers, recipient fields, message bodies, signatures, search results, exports and notifications. The sender shows as company and contact role, e.g. "Vastrado · Marketing contact". Replies are addressed by role; the server fills in the real address.
     - Accept when a Team Member cannot see a client address or number in the UI, the API response, the page source or a downloaded file.
-6. **P0 WhatsApp channel (official API).** Connect a SySpree number on the WhatsApp Business Platform Cloud API. One-to-one client chats appear in the same inbox, with the same linking, triage and masking as email.
+6. **P0 WhatsApp channel (official API).** Connect a SySpree number on the WhatsApp Business Platform Cloud API. One-to-one client chats appear in the same inbox, with the same linking, triage and masking as email. **Not for every team (31 Dec 2026, asked for by Vedika):** people in SEO, Advanced SEO and Web write to clients by email only. WhatsApp is not on New message, the Inbox or Search for them, and the server refuses to send it. A WhatsApp message a PM links to one of their tasks still shows on that task. PMs, Admin, Accounts and the other teams keep WhatsApp.
 7. **P0 WhatsApp client groups (decision needed, see Open questions).** Meta's Groups API supports receiving group messages but only for Official Business Accounts, only for groups the business creates, and caps groups at 8 participants. Existing client groups made in the WhatsApp app cannot be connected. v1 therefore supports:
     - **Route A, target:** SySpree gets OBA status, Ops Hub creates one group per client (client contacts plus PM and up to 2 team members), clients join by invite link, and all messages flow into the inbox.
     - **Route B, interim:** team forwards client group messages to the SySpree business number, or uploads a WhatsApp chat export; Ops Hub parses sender, time, text and media and runs the same triage.
@@ -288,7 +292,7 @@ P0 ships in v1, P1 follows soon after, P2 is designed for but not built. Each re
     - **Out today** (added after the team testing round, Nov 2026): everyone sees which people in their own team are away today, with half days marked. Names only: never the kind or reason. TLs, PMs, HR and Admin also see everyone within their existing leave scope.
     - **Leave requests** (Vedika, 22 Dec 2026): anyone can ask for leave from the Leave page with dates or a half day, the kind (Planned, Sick, Other), a reason (HR and Admin only) and who covers their work (optional). The person's Team Leader approves first, then HR. A Team Leader's, PM's, HR's or Admin's own request, and one from someone with no Team Leader, goes straight to HR. HR and Admin may decide at either step; nobody decides their own request. Each step tells the next approver, and the person hears the outcome, with an optional note on a rejection. While a request waits it does not reduce hours, appear in Out today or start the leave impact alert; the planner marks those days "Leave requested". The person may cancel a request that is waiting, or approved leave that has not started. Accounts may request and see their own leave.
 2. **P0 Leave impact alert.** When leave is entered, the member's Team Leader and the PMs of affected projects get a list of tasks due during the leave, with a one-click reassign. Others are told too, with names and dates only (Vedika, 17 Dec 2026): when someone in Sales is away, only the Sales team; when anyone else is away, Admin, every PM and the SEO, Advanced SEO, Content and Web teams, never Sales.
-3. **P0 Capacity view.** For PMs and TLs: per member and per team, assigned estimate hours against available hours per week, with over-capacity shown in red. Assigning a task to an over-capacity member shows a warning.
+3. **P0 Capacity view.** For PMs and TLs: per member and per team, assigned estimate hours against available hours per week, with over-capacity shown in red. Assigning a task to an over-capacity member shows a warning. Team Members do not have Capacity in the menu; Home shows their own free hours (decided by Vedika on 31 Dec 2026).
 4. **P1 Holiday calendars.** Office holidays per location (India first) reduce capacity for everyone.
 5. **P2 Skill-based suggestions.** Suggest an assignee by skill and free capacity.
 
@@ -352,7 +356,7 @@ P0 ships in v1, P1 follows soon after, P2 is designed for but not built. Each re
 
 ### 5. Internal chat
 
-1. **P0 Direct and group chat.** One-to-one chat, team channels per department, and an automatic channel per project with its members.
+1. **P0 Direct and group chat.** One-to-one chat, team channels per department, and groups people make themselves (**New group**). Projects do not get a channel of their own (taken out by Vedika on 31 Dec 2026, because the list was too long); an old project channel stays only where somebody wrote in it.
 2. **P0 Context links.** Mention a user, task, project or client in chat; the link opens the record with the viewer's own permissions applied.
 3. **P0 Notifications.** In-app, email digest and mobile push for mentions, assignments, due dates, client messages and billing requests, with per-user settings.
 4. **P1 Chat search and file sharing.** Search chat history and share files into a task.

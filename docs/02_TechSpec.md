@@ -478,9 +478,12 @@ This is the most important part of the system. Every rule below must have an aut
 | `OWN_CLIENTS` | Clients and projects where `pmId = user.id` |
 | `OWN_TEAM` | Projects and tasks where `teamId` = user's team (Team Leader) |
 | `ASSIGNED` | Tasks where `assigneeId = user.id`, plus their parent project in read-only summary |
+| `OPEN_TEAMS` | Projects whose own team is one the user belongs to or leads, in SEO, ADVANCED_SEO or WEB_DEV (`OPEN_TEAM_DEPARTMENTS`), and their clients (31 Dec 2026). These teams have no Team Leader, so members hold it for `client.read`, `project.read`, `board.read`, `project.move` and `inbox.read` (whole email threads on the team's projects, or unlinked in a shared mailbox; threads with a quotation, contract, invoice or billing message are left out). The access guard drops it for anyone else. `move-stage` needs `project.move`; into a STOPPED stage it also needs `project.manage`. `GET /boards/:department` lists the cards the viewer may move in `movableIds` |
 | `BILLING` | Billing requests and their client company name (Accounts) |
 | `PEOPLE` | Users and leave (HR) |
 | `SEO_TEAMS` | Ranking checks of the departments (SEO, ADVANCED_SEO) of the teams the user belongs to or leads. A Team Leader or Member of any other team holds nothing through it: the access guard drops it, so the route returns 403 and `/me` leaves out `rankings.read` (PRD 6.4) |
+
+Action `inbox.whatsapp` (31 Dec 2026) is needed on top of `inbox.send` to send a WhatsApp message. `scopesFor` drops it for a Team Leader or Member whose teams are all in `EMAIL_ONLY_DEPARTMENTS` (SEO, ADVANCED_SEO, WEB_DEV).
 
 A PM sees unmasked client data only inside `OWN_CLIENTS`. On another PM's client they see masked data, matching the PRD edge case.
 
@@ -594,7 +597,7 @@ REST, JSON, versioned under `/api/v1`. OpenAPI generated from NestJS decorators.
 
 **Added in Phase 1F:**
 - Chat (everyone signed in; what they can open is membership, below): `GET /chat/channels`, `POST /chat/direct` `{userId}`, `GET /chat/channels/:id/messages?before=&limit=`, `POST /chat/channels/:id/messages` `{body}`, `POST /chat/channels/:id/read`, `GET /chat/mention-options?q=`.
-  - Membership is derived. A project channel belongs to the project's PM, its team and team leader, and anyone assigned a task on it, while the project is open. A team channel belongs to the team and its leader. A direct message belongs to its two people. Admin has no special access to channels; nobody reads a channel they are not in. Channels outside a person's membership answer 404.
+  - Membership is derived. Project channels are no longer created (31 Dec 2026, PRD 5.1); `GET /chat/channels` lists an old one only when it has a message. A project channel belongs to the project's PM, its team and team leader, and anyone assigned a task on it, while the project is open. A team channel belongs to the team and its leader. A direct message belongs to its two people. Admin has no special access to channels; nobody reads a channel they are not in. Channels outside a person's membership answer 404.
   - Mentions are tokens in the body: `@[Label](user:<id>)` or `#[Label](task|project|client:<id>)`. On every read, and in each live event, the label is replaced by what that reader may see, using their own scopes. Where they cannot open the record it reads "no access" and has no link. The typeahead offers only records the writer can open.
   - On write, the text around tokens goes through `maskBody`. A token label that `maskBody` would change is dropped. Mentioned members get a `MENTION` alert that names the channel but not the text.
 - Notifications: `GET /notifications/settings`, `PUT /notifications/settings` `{preferences: [{category, email, push}]}`, `POST` and `DELETE /notifications/push-subscriptions`, `POST /notifications/test` (always pushed, whatever the settings). New alerts: `ASSIGNED` (task create or reassign, planner moves), `CLIENT_MESSAGE` (to the client's PM, one per thread, with the contact label and masked subject), `MENTION`, `DUE` (worker, 08:30 IST).

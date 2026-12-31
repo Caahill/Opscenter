@@ -58,6 +58,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         key={`${sp.channel}-${sp.from}-${sp.to}`}
         formId="mail-search"
         channel={sp.channel ?? ''}
+        whatsapp={me.permissions.includes('inbox.whatsapp')}
         from={sp.from ?? ''}
         to={sp.to ?? ''}
         startOpen={Boolean(sp.more || sp.channel || sp.to || (sp.from && !ranges.some((r) => r.from === sp.from)))}

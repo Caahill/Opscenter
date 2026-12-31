@@ -23,7 +23,7 @@ body::before {
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(520px 520px at 0% 100%, rgb(116 240 140 / 0.62) 0%, rgb(116 240 140 / 0.3) 38%, rgb(116 240 140 / 0) 72%),
+    radial-gradient(520px 520px at 0% 100%, rgb(183 228 195 / 0.62) 0%, rgb(183 228 195 / 0.3) 38%, rgb(183 228 195 / 0) 72%),
     radial-gradient(520px 300px at 190px 0%, rgb(255 255 255 / 0.95) 0%, rgb(255 255 255 / 0) 100%);
 }
 

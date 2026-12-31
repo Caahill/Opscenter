@@ -93,7 +93,7 @@ function SuggestedNext({ n, open }: { n: MyNudgesView; open: MisDayView[] }) {
   return (
     <section aria-label="Suggested next" data-testid="needs-action" className="flex min-h-[306px] flex-col items-center rounded-section bg-leafy px-4 pt-[22px] pb-[22px] text-center text-leaf-ink">
       <h2 className="text-[16.5px] font-semibold tracking-[-0.02em]">Suggested next</h2>
-      <span aria-hidden className="mt-4 size-[62px] shrink-0 rounded-full bg-[radial-gradient(circle_at_35%_30%,#ffffff_0%,#ffffff_30%,#c8f8d0_100%)] shadow-[0_8px_16px_-4px_rgb(11_42_20/0.25)]" />
+      <span aria-hidden className="mt-4 size-[62px] shrink-0 rounded-full bg-[radial-gradient(circle_at_35%_30%,#ffffff_0%,#ffffff_30%,#e3f5e8_100%)] shadow-[0_8px_16px_-4px_rgb(11_42_20/0.25)]" />
       <p className="mt-4 mb-4 max-w-[180px] text-[15.5px] leading-[1.35] font-medium">{s.text}</p>
       <Button asChild className="mt-auto">
         <Link href={s.href}>{s.label}</Link>
@@ -163,7 +163,7 @@ function Blogs({ c }: { c: ContentMonthView }) {
   const month = part(`${c.month}-01`, { month: 'long' });
   const waiting = blogs.filter((b) => waitingDays(b) >= 5).length;
   return (
-    <section aria-labelledby="home-blogs" className="flex min-h-[372px] flex-col rounded-section bg-card bg-[radial-gradient(70%_60%_at_100%_0%,rgb(116_240_140/0.55)_0%,rgb(116_240_140/0)_100%)] p-[22px]">
+    <section aria-labelledby="home-blogs" className="flex min-h-[372px] flex-col rounded-section bg-card bg-[radial-gradient(70%_60%_at_100%_0%,rgb(183_228_195/0.55)_0%,rgb(183_228_195/0)_100%)] p-[22px]">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 id="home-blogs" className="font-display text-[20px] font-semibold tracking-[-0.025em]">
@@ -352,7 +352,7 @@ export async function MyDay({ me, mine, nudges: n, heading, hasWork, as = 'h1' }
             <TaskCard title="This week" hint={plural(mine.week.length, 'task')} list={mine.week} empty="Nothing else this week." href="/my-tasks" />
           </div>
         ) : null}
-        <AskBox capacity={can('capacity.read')} />
+        <AskBox capacity={can('capacity.read') && !me.roles.every((r) => r === 'TEAM_MEMBER')} />
       </div>
       <div className="flex min-w-0 flex-col gap-2">
         <div className="grid gap-2 sm:grid-cols-[209fr_190fr]">

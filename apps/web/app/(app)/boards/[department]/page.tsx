@@ -57,7 +57,6 @@ export default async function BoardPage({ params, searchParams }: { params: Prom
       ? api<TaskView[]>(`/tasks?department=${dept}&open=true&dueFrom=${from}&dueTo=${to}`).catch(() => [] as TaskView[])
       : Promise.resolve([] as TaskView[]),
   ]);
-  const canMove = me.permissions.includes('project.manage');
   const pms = users.filter((u) => u.roles.includes('PM'));
   const link = (patch: Record<string, string | null>) => {
     const qs = new URLSearchParams(filterQs);
@@ -200,7 +199,7 @@ export default async function BoardPage({ params, searchParams }: { params: Prom
           </noscript>
         </AutoFilterForm>
 
-        {view === 'board' ? <BoardColumns board={board} canMove={canMove} /> : null}
+        {view === 'board' ? <BoardColumns board={board} canStop={me.permissions.includes('project.manage')} /> : null}
         {view === 'list' ? <BoardList board={board} /> : null}
         {view === 'calendar' ? (
           <BoardCalendar

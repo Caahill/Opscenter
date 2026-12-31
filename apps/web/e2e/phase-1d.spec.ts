@@ -86,7 +86,11 @@ test('PRD 2.5: a Team Member sees no client address or number in the UI, the pag
   const text = await api.text();
   for (const secret of ['priya@demo.example.com', '98200 12345', '9820012345']) expect(text).not.toContain(secret);
   // A thread not linked to their work does not exist for them.
-  expect((await page.request.get('/api/v1/inbox/threads/demo-thread-banner')).status()).toBe(404);
+  // SEO members read their team's client emails (31 Dec 2026), masked; billing threads stay closed.
+  const banner = await page.request.get('/api/v1/inbox/threads/demo-thread-banner');
+  expect(banner.status()).toBe(200);
+  expect(await banner.text()).not.toMatch(/priya@|98200|@demo\.example\.com|Hunter2/);
+  expect((await page.request.get('/api/v1/inbox/threads/demo-thread-renewal-2023')).status()).toBe(404);
 });
 
 test('PRD 2.3: an unknown sender waits in Unmatched until a PM links them to the client', async ({ page }) => {
@@ -169,4 +173,23 @@ test('a new message is highlighted until the thread is opened, then looks like t
   await expect(page.getByTestId('message').filter({ hasText: 'Please call back.' })).not.toHaveAttribute('data-unread', 'true');
   await page.goto('/inbox');
   await expect(page.getByTestId('thread-row').filter({ hasText: subject })).not.toHaveAttribute('data-unread', 'true');
+});
+
+test('PRD 2.6: SEO, Advanced SEO and Web write to clients by email only; a PM keeps WhatsApp', async ({ page, browser }) => {
+  await signIn(page, 'member.seo@dev.local');
+  await page.goto('/inbox/compose');
+  await expect(page.getByLabel('Subject')).toBeVisible();
+  await expect(page.locator('main').getByText('WhatsApp')).toHaveCount(0);
+  await page.goto('/inbox');
+  await expect(page.getByRole('navigation', { name: 'Inbox folders' }).getByRole('link', { name: 'All', exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Inbox folders' }).getByText('WhatsApp')).toHaveCount(0);
+  await page.goto('/search?more=1');
+  await expect(page.getByLabel('From date')).toBeVisible();
+  await expect(page.getByLabel('Channel')).toHaveCount(0);
+
+  const pmPage = await (await browser.newContext()).newPage();
+  await signIn(pmPage, 'pm@dev.local');
+  await pmPage.goto('/inbox/compose');
+  await expect(pmPage.getByRole('radio', { name: 'WhatsApp' })).toBeVisible();
+  await pmPage.context().close();
 });

@@ -30,6 +30,8 @@ interface NavItem {
   icon: IconName;
   /** Shown only if /me lists this permission. Navigation only; the API still enforces access. */
   needs?: string;
+  /** Left out for people who are only Team Members: My tasks and Home already show it (PRD 1.5, 3.3). */
+  notForMembers?: boolean;
 }
 
 interface NavGroup {
@@ -52,10 +54,10 @@ const GROUPS: NavGroup[] = [
   {
     title: 'Work',
     items: [
-      { href: '/tasks', label: 'Tasks', icon: 'list', needs: 'task.read' },
+      { href: '/tasks', label: 'Tasks', icon: 'list', needs: 'task.read', notForMembers: true },
       { href: '/boards', label: 'Boards', icon: 'boards', needs: 'board.read' },
       { href: '/planner', label: 'Planner', icon: 'planner', needs: 'planner.read' },
-      { href: '/capacity', label: 'Capacity', icon: 'capacity', needs: 'capacity.read' },
+      { href: '/capacity', label: 'Capacity', icon: 'capacity', needs: 'capacity.read', notForMembers: true },
       { href: '/team-dashboard', label: 'Team dashboard', icon: 'pulse', needs: 'mis.read' },
       { href: '/team-mis', label: 'Team MIS', icon: 'mis', needs: 'mis.read' },
       { href: '/leave', label: 'Leave', icon: 'leave', needs: 'leave.read' },
@@ -161,9 +163,10 @@ export function Shell({
     return () => clearTimeout(t);
   }, [toast]);
   const isAdmin = me.roles.includes('ADMIN');
+  const memberOnly = me.roles.length > 0 && me.roles.every((r) => r === 'TEAM_MEMBER');
   const allowed = (i: NavItem) =>
     (!isAdmin || (i.href !== '/daily-log' && i.href !== '/team-dashboard' && i.href !== '/team-mis')) &&
-    (!i.needs || me.permissions.includes(i.needs));
+    (!i.needs || me.permissions.includes(i.needs)) && !(i.notForMembers && memberOnly);
   const admin = ADMIN.filter(allowed);
 
   async function logout() {
@@ -326,7 +329,7 @@ export function Shell({
             <Icon name="menu" size={19} />
           </Button>
           <div className="hidden min-w-0 flex-1 sm:block">
-            <QuickSearch pages={searchPages} canClients={me.permissions.includes('client.read')} canTasks={me.permissions.includes('task.read')} can={{ capacity: me.permissions.includes('capacity.read'), log: me.permissions.includes('worklog.write') }} />
+            <QuickSearch pages={searchPages} canClients={me.permissions.includes('client.read')} canTasks={me.permissions.includes('task.read')} can={{ capacity: !memberOnly && me.permissions.includes('capacity.read'), log: me.permissions.includes('worklog.write') }} />
           </div>
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             {devAuth ? (

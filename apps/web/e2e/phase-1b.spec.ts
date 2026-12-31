@@ -25,17 +25,54 @@ test('PRD 1.1: a PM moves a project between stages and the move is logged', asyn
 
   // The board drag does the same.
   await page.goto('/boards/WEB_DEV');
+  await page.getByRole('button', { name: 'Edit board' }).click();
   const card = page.getByTestId('board-card').filter({ hasText: client.companyName });
-  const column = page.getByTestId('board-column').filter({ hasText: 'Client design approval' });
+  const column = page.getByRole('region', { name: 'Client design approval', exact: true });
   // With a real mouse, not dragTo: the "Good morning" card may lie over the column, and dropping there
   // has to work anyway (dragTo refuses to start when anything covers the target).
   await column.scrollIntoViewIfNeeded();
   await card.hover();
   await page.mouse.down();
+  const from = (await card.boundingBox())!;
   const box = (await column.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
+  await page.mouse.move(box.x + box.width / 2, from.y + from.height / 2, { steps: 12 });
   await page.mouse.up();
   await expect(column.getByText(client.companyName)).toBeVisible();
+  await api.post(`/api/v1/projects/${project.id}/stop`, { data: { reason: 'SCOPE_CANCELLED', note: 'e2e cleanup' } });
+});
+
+test('PRD 1.1: a Team Member of a team without a leader sees its clients and moves them, but cannot stop one', async ({ page }) => {
+  const api = await apiAs(PM);
+  const client = await createClient(api, 'E2E Team Mover');
+  const project = await createProject(api, client.id, 'SEO');
+  await signIn(page, MEMBER);
+  await page.goto(`/clients?search=${encodeURIComponent(client.companyName)}`);
+  await expect(page.getByRole('link', { name: client.companyName, exact: true })).toBeVisible();
+
+  await page.goto('/boards/SEO');
+  const card = page.getByTestId('board-card').filter({ hasText: client.companyName });
+  await expect(card).toHaveAttribute('draggable', 'false');
+  await page.getByRole('button', { name: 'Edit board' }).click();
+  const list = page.getByLabel(`Move ${client.companyName} to`);
+  await expect(list.locator('option', { hasText: 'Stop Work' })).toHaveCount(0);
+
+  // In steps like a hand: dragTo jumps in one move, and the browser may never report passing over the column.
+  await card.hover();
+  await page.mouse.down();
+  // At the card's own height: the middle of a long column can be off the screen.
+  const from = (await card.boundingBox())!;
+  const box = (await page.getByTestId('board-column').nth(1).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, from.y + from.height / 2, { steps: 12 });
+  await page.mouse.up();
+  const anyway = page.getByRole('alertdialog').getByRole('button', { name: 'Move anyway' });
+  const moved = page.getByTestId('board-column').nth(1).getByText(client.companyName);
+  await expect(anyway.or(moved).first()).toBeVisible();
+  if (await anyway.isVisible()) await anyway.click();
+  await expect(moved).toBeVisible();
+  await list.selectOption({ label: 'Consultation' });
+  await expect(anyway.or(page.getByRole('region', { name: 'Consultation', exact: true }).getByText(client.companyName)).first()).toBeVisible();
+  if (await anyway.isVisible()) await anyway.click();
+  await expect(page.getByRole('region', { name: 'Consultation', exact: true }).getByText(client.companyName)).toBeVisible();
   await api.post(`/api/v1/projects/${project.id}/stop`, { data: { reason: 'SCOPE_CANCELLED', note: 'e2e cleanup' } });
 });
 

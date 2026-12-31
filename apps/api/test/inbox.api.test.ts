@@ -248,6 +248,12 @@ describe('compose by contact id (TechSpec 5.5)', () => {
     expect((await post('TEAM_MEMBER', '/api/v1/inbox/send', body)).status).toBe(403);
     await ctx.http().patch(`/api/v1/projects/${seo.id}`).set('Cookie', await as('PM_OWN')).send({ memberSendEnabled: true }).expect(200);
     expect((await post('TEAM_MEMBER', '/api/v1/inbox/send', body)).status).toBe(201);
+    // PRD 2.6: SEO writes to clients by email only, even with client email turned on.
+    for (const who of ['TEAM_MEMBER', 'TEAM_LEADER'] as const) {
+      const wa = await post(who, '/api/v1/inbox/send', { ...body, channel: 'WHATSAPP' });
+      expect(wa.status, who).toBe(403);
+      expect(wa.body.error.message, who).toBe('Your team writes to clients by email only');
+    }
     await ctx.http().patch(`/api/v1/projects/${seo.id}`).set('Cookie', await as('PM_OWN')).send({ memberSendEnabled: false }).expect(200);
   });
 
@@ -316,7 +322,11 @@ describe('search (PRD 2.2, TechSpec 10)', () => {
     const keys = member.body.communications.map((c: { threadKey: string }) => c.threadKey);
     expect(keys).toContain('demo-thread-faq');
     expect(keys).not.toContain('demo-thread-banner');
-    expect((await get('TEAM_MEMBER', '/api/v1/search?q=Diwali%20banner')).body.communications).toEqual([]);
+    // SEO has no Team Leader, so its members find their team's client emails, never the billing ones or WhatsApp.
+    const banner = (await get('TEAM_MEMBER', '/api/v1/search?q=Diwali%20banner')).body.communications as Array<{ threadKey: string; channel: string }>;
+    expect(banner.map((c) => c.threadKey)).toContain('demo-thread-banner');
+    expect(banner.every((c) => c.channel === 'EMAIL')).toBe(true);
+    expect((await get('TEAM_MEMBER', '/api/v1/search?q=Demo%20renewal')).body.communications.map((c: { threadKey: string }) => c.threadKey)).not.toContain('demo-thread-renewal-2023');
     expect((await get('PM_OWN', '/api/v1/search?q=Hunter2')).body.communications).toEqual([]);
     // HR has no client data at all: the result fields are not even sent.
     const hr = await get('HR', '/api/v1/search?q=Demo');
@@ -372,7 +382,7 @@ describe('read state', () => {
     const thread = (await get('PM_OWN', `/api/v1/inbox/threads/${key}`)).body.messages as Array<{ id: string; unread: boolean; direction: string }>;
     expect(thread.filter((m) => m.unread).map((m) => m.id)).toEqual([reply!.id]);
     expect(thread.filter((m) => m.direction === 'OUTBOUND').every((m) => !m.unread)).toBe(true);
-    expect((await post('TEAM_MEMBER', `/api/v1/inbox/threads/${key}/read`)).status).toBe(404);
+    expect((await post('HR', `/api/v1/inbox/threads/${key}/read`)).status).toBe(403);
   });
 });
 
@@ -385,7 +395,43 @@ describe('masked views (PRD 2.5)', () => {
     expect(m.body).toContain('Please add the new FAQ section');
     expect(m.body).toContain('[phone hidden]');
     expect(JSON.stringify(res.body)).not.toMatch(/priya@|98200|@demo\.example\.com/);
-    expect((await get('TEAM_MEMBER', '/api/v1/inbox/threads/demo-thread-banner')).status).toBe(404);
+    expect((await get('TEAM_MEMBER', '/api/v1/inbox/threads/demo-thread-renewal-2023')).status).toBe(404);
+  });
+
+  it("SEO, Advanced SEO and Web members see their team's client emails, masked, without money threads or personal mailboxes", async () => {
+    const sees = async (cookie: string, key: string) => (await ctx.http().get(`/api/v1/inbox/threads/${encodeURIComponent(key)}`).set('Cookie', cookie)).status;
+    const member = await as('TEAM_MEMBER');
+    const plain = (await deliver('priya@demo.example.com', `Team mail ${RUN}`, 'Call me on +91 98200 12345 or priya@demo.example.com'))!;
+    expect(await sees(member, plain.threadKey)).toBe(200);
+    const body = JSON.stringify((await get('TEAM_MEMBER', `/api/v1/inbox/threads/${encodeURIComponent(plain.threadKey)}`)).body);
+    expect(body).not.toMatch(/priya@|98200|@demo\.example\.com/);
+    expect((await get('TEAM_MEMBER', '/api/v1/inbox/threads?view=all')).body.threads.map((t: { threadKey: string }) => t.threadKey)).toContain(plain.threadKey);
+
+    // Money: by subject, by category, and the thread of a quotation the client was sent.
+    const invoice = (await deliver('priya@demo.example.com', `Invoice for August ${RUN}`, 'Attached'))!;
+    const billed = (await deliver('priya@demo.example.com', `About the retainer ${RUN}`, 'Hello'))!;
+    await ctx.prisma.communication.update({ where: { id: billed.id }, data: { category: 'BILLING' } });
+    const quoted = (await deliver('priya@demo.example.com', `Our plan ${RUN}`, 'Hello'))!;
+    const project = await ctx.prisma.project.findFirstOrThrow({ where: { clientId: demoId, department: 'SEO' } });
+    const bill = await ctx.prisma.billingRequest.create({ data: { clientId: demoId, projectId: project.id, reason: 'ADDITIONAL_TASK', description: `Test ${RUN}`, amount: 1, raisedById: await ctx.userId(AS.PM_OWN), communicationId: quoted.id } });
+    for (const m of [invoice, billed, quoted]) expect(await sees(member, m.threadKey), m.subject ?? '').toBe(404);
+    await ctx.prisma.billingRequest.delete({ where: { id: bill.id } });
+
+    // A PM's personal mailbox stays with the PM until the mail is linked to the team's project.
+    const personal = (await deliver('priya@demo.example.com', `To Pavan only ${RUN}`, 'Hello'))!;
+    await ctx.prisma.communication.update({ where: { id: personal.id }, data: { mailboxId: 'demo-mailbox-pavan' } });
+    expect(await sees(member, personal.threadKey)).toBe(404);
+    await ctx.prisma.communication.update({ where: { id: personal.id }, data: { projectId: project.id } });
+    expect(await sees(member, personal.threadKey)).toBe(200);
+
+    // Reading does not give sending: that is still the PM's switch per client.
+    expect((await post('TEAM_MEMBER', '/api/v1/inbox/send', { channel: 'EMAIL', mode: 'REPLY', replyToId: plain.id, toSender: true, body: 'Hi' })).status).toBe(403);
+
+    // Another team's member sees none of it.
+    const social = await ctx.prisma.team.create({ data: { name: `Social inbox ${RUN}`, department: 'SOCIAL_MEDIA' } });
+    const email = `social.inbox.${RUN}@dev.local`;
+    await ctx.prisma.user.create({ data: { email, name: 'Social Example', roles: ['TEAM_MEMBER'], teamId: social.id } });
+    expect(await sees(await ctx.cookieFor(email), plain.threadKey)).toBe(404);
   });
 
   it('the client’s PM sees the original, and the view is audit logged', async () => {
@@ -443,7 +489,8 @@ describe('masked views (PRD 2.5)', () => {
     const ok = await get('PM_OWN', `/api/v1/inbox/messages/${msg.id}/attachments/0`);
     expect(ok.status).toBe(200);
     expect(ok.headers['content-disposition']).toContain('attachment; filename="brief.pdf"');
-    expect((await get('TEAM_MEMBER', `/api/v1/inbox/messages/${msg.id}/attachments/0`)).status).toBe(404);
+    expect((await get('TEAM_MEMBER', `/api/v1/inbox/messages/${msg.id}/attachments/0`)).status).toBe(200);
+    expect((await get('ACCOUNTS', `/api/v1/inbox/messages/${msg.id}/attachments/0`)).status).toBe(404);
   });
 });
 

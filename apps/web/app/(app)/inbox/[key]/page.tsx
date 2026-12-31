@@ -89,7 +89,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ key: st
               </MessageCard>
             );
           })}
-          {clientId && can('inbox.send') ? (
+          {clientId && can('inbox.send') && (thread.channel === 'EMAIL' || can('inbox.whatsapp')) ? (
             <ReplyBox thread={thread} replyTo={lastInbound} contacts={contacts} mailboxes={mailboxes} templates={settings.whatsappTemplates} />
           ) : null}
           {isDevAuth() && thread.messages.some((m) => m.direction === 'INBOUND') && !thread.threadKey.startsWith('wa-group:') ? (

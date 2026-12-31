@@ -29,6 +29,7 @@ describe('action grants', () => {
   it('unions scopes across roles', () => {
     expect(scopesFor(['TEAM_MEMBER', 'TEAM_LEADER'], 'client.read').sort()).toEqual([
       'ASSIGNED',
+      'OPEN_TEAMS',
       'OWN_TEAM',
     ]);
     expect(permissionsFor(['HR'])).toEqual(['user.read', 'team.read', 'worklog.write', 'leave.read', 'leave.manage', 'leave.request', 'leave.approve', 'holiday.manage', 'capacity.read', 'dashboard.hr', 'recruit.read', 'recruit.manage', 'pods.read', 'pods.book']);
@@ -64,7 +65,7 @@ describe('department boards (22 Dec 2026)', () => {
     expect(scopesFor(['ADMIN'], 'board.read')).toEqual(['ALL']);
     expect(scopesFor(['PM'], 'board.read')).toEqual(['ALL']);
     expect(scopesFor(['TEAM_LEADER'], 'board.read')).toEqual(['OWN_TEAM']);
-    expect(scopesFor(['TEAM_MEMBER'], 'board.read')).toEqual(['ASSIGNED']);
+    expect(scopesFor(['TEAM_MEMBER'], 'board.read')).toEqual(['ASSIGNED', 'OPEN_TEAMS']);
     expect(scopesFor(['ACCOUNTS'], 'board.read')).toEqual([]);
     expect(scopesFor(['HR'], 'board.read')).toEqual([]);
     // Accounts still reads projects for billing.
@@ -120,7 +121,10 @@ describe('inbox (PRD access matrix: client email and WhatsApp threads)', () => {
   it('reads: PM all, TL linked projects, Member linked tasks, Accounts billing threads', () => {
     expect(scopesFor(['PM'], 'inbox.read')).toEqual(['ALL']);
     expect(scopesFor(['TEAM_LEADER'], 'inbox.read')).toEqual(['OWN_TEAM']);
-    expect(scopesFor(['TEAM_MEMBER'], 'inbox.read')).toEqual(['ASSIGNED']);
+    expect(scopesFor(['TEAM_MEMBER'], 'inbox.read', ['SOCIAL_MEDIA'])).toEqual(['ASSIGNED']);
+    // SEO, Advanced SEO and Web have no Team Leader: their own team's client emails too (31 Dec 2026).
+    expect(scopesFor(['TEAM_MEMBER'], 'inbox.read', ['SEO'])).toEqual(['ASSIGNED', 'OPEN_TEAMS']);
+    expect(scopesFor(['TEAM_MEMBER'], 'inbox.send', ['SEO'])).toEqual(['ASSIGNED']);
     expect(scopesFor(['ACCOUNTS'], 'inbox.read')).toEqual(['BILLING']);
   });
 
@@ -189,6 +193,35 @@ describe('sanitizeForLog', () => {
         nested: { password: 'x', note: 'call +91 98200 12345' },
       }),
     ).toEqual({ userId: 'u1', nested: { note: 'call [phone hidden]' } });
+  });
+});
+
+describe('teams without a Team Leader (PRD access matrix, 31 Dec 2026)', () => {
+  it('opens own-team clients to SEO, Advanced SEO and Web members only', () => {
+    for (const d of ['SEO', 'ADVANCED_SEO', 'WEB_DEV'] as const) {
+      expect(scopesFor(['TEAM_MEMBER'], 'client.read', [d]), d).toEqual(['ASSIGNED', 'OPEN_TEAMS']);
+      expect(scopesFor(['TEAM_MEMBER'], 'project.move', [d]), d).toEqual(['OPEN_TEAMS']);
+    }
+    for (const d of ['PRE_SALES', 'SOCIAL_MEDIA', 'CONTENT'] as const) {
+      expect(scopesFor(['TEAM_MEMBER'], 'client.read', [d]), d).toEqual(['ASSIGNED']);
+      expect(scopesFor(['TEAM_MEMBER', 'TEAM_LEADER'], 'project.move', [d]), d).toEqual([]);
+    }
+    expect(scopesFor(['PM'], 'project.move')).toEqual(['OWN_CLIENTS']);
+    for (const role of ['ACCOUNTS', 'HR'] as const) expect(scopesFor([role], 'project.move'), role).toEqual([]);
+    expect(scopesFor(['TEAM_MEMBER'], 'project.manage', ['SEO'])).toEqual([]);
+  });
+});
+
+describe('inbox.whatsapp (PRD 2.6, 31 Dec 2026)', () => {
+  it('is off for SEO, Advanced SEO and Web people, and on for everyone else who writes to clients', () => {
+    for (const role of ['TEAM_MEMBER', 'TEAM_LEADER'] as const) {
+      for (const d of ['SEO', 'ADVANCED_SEO', 'WEB_DEV'] as const) expect(permissionsFor([role], [d]), `${role} ${d}`).not.toContain('inbox.whatsapp');
+      for (const d of ['SOCIAL_MEDIA', 'PRE_SALES', 'GOOGLE_ADS'] as const) expect(permissionsFor([role], [d]), `${role} ${d}`).toContain('inbox.whatsapp');
+      expect(permissionsFor([role], ['SEO', 'SOCIAL_MEDIA'])).toContain('inbox.whatsapp');
+    }
+    expect(permissionsFor(['PM', 'TEAM_MEMBER'], ['SEO'])).toContain('inbox.whatsapp');
+    for (const role of ['ADMIN', 'PM', 'ACCOUNTS'] as const) expect(permissionsFor([role]), role).toContain('inbox.whatsapp');
+    expect(permissionsFor(['HR'])).not.toContain('inbox.whatsapp');
   });
 });
 

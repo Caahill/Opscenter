@@ -1,26 +1,38 @@
 'use client';
-import type { BoardView, ProjectView } from '@opshub/shared';
-import { BigNumber } from '@opshub/ui';
+import type { BoardColumnView, BoardView, ProjectView } from '@opshub/shared';
+import { BigNumber, Button, NativeSelect } from '@opshub/ui';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { HealthChip, StatusChip } from '@/components/chips';
 import { useStageMove } from '@/features/projects/stage-move';
 import { siteLabel } from '@/lib/format';
 import { ScrollRow } from './scroll-row';
 
-function ProjectCard({ p, canMove, onDragStart }: { p: ProjectView; canMove: boolean; onDragStart: () => void }) {
+interface CardProps {
+  p: ProjectView;
+  /** Edit is on and the viewer may move this card. */
+  editing: boolean;
+  /** Stages this card can go to, for the "Move to" list (keyboard and phone; drag works with a mouse). */
+  targets: BoardColumnView[];
+  onDragStart: () => void;
+  onDragEnd: () => void;
+  onMove: (stageId: string) => void;
+}
+
+function ProjectCard({ p, editing, targets, onDragStart, onDragEnd, onMove }: CardProps) {
   // PRD 1.1 Phases: cards lead with the client's website; the card opens the client's phase dashboard.
   const site = siteLabel(p.clientWebsite);
-  return (
+  const card = (
     <Link
       href={`/projects/${p.id}`}
-      draggable={canMove}
+      draggable={editing}
       onDragStart={(e) => {
         e.dataTransfer.setData('text/plain', p.id);
         onDragStart();
       }}
+      onDragEnd={onDragEnd}
       data-testid="board-card"
-      className="block rounded-xl bg-canvas p-3.5 transition-shadow hover:shadow-md"
+      className={`block rounded-xl bg-canvas p-3.5 transition-shadow hover:shadow-md ${editing ? 'cursor-grab ring-1 ring-border-strong active:cursor-grabbing' : ''}`}
     >
       {site ? (
         <>
@@ -42,17 +54,51 @@ function ProjectCard({ p, canMove, onDragStart }: { p: ProjectView; canMove: boo
       </p>
     </Link>
   );
+  if (!editing) return card;
+  return (
+    <div>
+      {card}
+      <NativeSelect value="" onChange={(e) => onMove(e.target.value)} aria-label={`Move ${p.clientName ?? 'this client'} to`} wrapperClassName="mt-1.5">
+        <option value="">Move to...</option>
+        {targets.map((t) => (
+          <option key={t.stageId} value={t.stageId}>
+            {t.stageName}
+          </option>
+        ))}
+      </NativeSelect>
+    </div>
+  );
 }
 
-/** Board view. PMs and Admin drag a card to another column to move its stage (logged by the API). */
-export function BoardColumns({ board, canMove }: { board: BoardView; canMove: boolean }) {
+/**
+ * Board view. Edit turns on dragging a card to another column (logged by the API); `movableIds` says
+ * which cards the viewer may move. Stopped columns only take cards from the PM and Admin (`canStop`).
+ */
+export function BoardColumns({ board, canStop }: { board: BoardView; canStop: boolean }) {
   const { move, error, dialogs } = useStageMove();
-  const [dragging, setDragging] = useState<string | null>(null);
+  // A ref, not state: a quick drop can arrive before React has drawn again.
+  const dragging = useRef<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const movable = new Set(board.movableIds);
+  const takes = (c: BoardColumnView) => canStop || c.statusType !== 'STOPPED';
+
+  function moveTo(id: string, c: BoardColumnView | undefined) {
+    const card = board.columns.flatMap((col) => col.projects).find((p) => p.id === id);
+    if (c && card && movable.has(id) && takes(c) && !c.projects.includes(card)) void move(id, { stageId: c.stageId, name: c.stageName, statusType: c.statusType });
+  }
 
   return (
     <>
       {dialogs}
+      {movable.size ? (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-[14.5px] text-muted">{editing ? 'Drag a client to another column, or pick the column under the card. Each move is saved with your name.' : ''}</p>
+          <Button variant={editing ? 'default' : 'outline'} size="sm" aria-pressed={editing} onClick={() => setEditing((e) => !e)}>
+            {editing ? 'Done' : 'Edit board'}
+          </Button>
+        </div>
+      ) : null}
       {error ? <p className="mb-3 text-[14px] text-error">{error}</p> : null}
       <ScrollRow className="gap-2">
         {board.columns.map((c, i) => (
@@ -61,18 +107,17 @@ export function BoardColumns({ board, canMove }: { board: BoardView; canMove: bo
             aria-label={c.stageName}
             data-testid="board-column"
             onDragOver={(e) => {
-              if (!canMove || !dragging) return;
+              if (!dragging.current || !takes(c)) return;
               e.preventDefault();
               setOver(c.stageId);
             }}
             onDragLeave={() => setOver((o) => (o === c.stageId ? null : o))}
             onDrop={(e) => {
               e.preventDefault();
-              const id = e.dataTransfer.getData('text/plain');
+              const id = dragging.current;
               setOver(null);
-              setDragging(null);
-              const card = board.columns.flatMap((col) => col.projects).find((p) => p.id === id);
-              if (id && card && card.stageId !== c.stageId) void move(id, { stageId: c.stageId, name: c.stageName, statusType: c.statusType });
+              dragging.current = null;
+              if (id) moveTo(id, c);
             }}
             className={`flex min-h-[414px] w-[257px] shrink-0 flex-col rounded-section p-[18px] ${over === c.stageId ? 'bg-leaf-soft' : 'bg-surface'}`}
           >
@@ -86,7 +131,20 @@ export function BoardColumns({ board, canMove }: { board: BoardView; canMove: bo
             <BigNumber value={c.projects.length} height={30} className="mt-6 mb-4" />
             <div className="flex flex-1 flex-col gap-2">
               {c.projects.map((p) => (
-                <ProjectCard key={p.id} p={p} canMove={canMove} onDragStart={() => setDragging(p.id)} />
+                <ProjectCard
+                  key={p.id}
+                  p={p}
+                  editing={editing && movable.has(p.id)}
+                  targets={board.columns.filter((t) => t.stageId !== c.stageId && takes(t))}
+                  onDragStart={() => {
+                    dragging.current = p.id;
+                  }}
+                  onDragEnd={() => {
+                    dragging.current = null;
+                    setOver(null);
+                  }}
+                  onMove={(stageId) => moveTo(p.id, board.columns.find((t) => t.stageId === stageId))}
+                />
               ))}
               {c.projects.length === 0 ? (
                 <div className="flex flex-1 flex-col items-center justify-center gap-1 px-3 pb-10 text-center text-[15.5px] text-muted">

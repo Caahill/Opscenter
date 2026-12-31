@@ -2,7 +2,7 @@
 // rule 5). A viewer holding several scopes gets the union (OR).
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@opshub/db';
-import type { Scope } from '@opshub/policy';
+import { OPEN_TEAM_DEPARTMENTS, type Scope } from '@opshub/policy';
 import type { AuthedViewer } from '../common/request';
 import { Errors } from '../common/errors';
 import { PrismaService } from '../prisma/prisma.service';
@@ -58,6 +58,8 @@ export class ScopeService {
         or.push({ teamId: { in: teamIds } }, { tasks: { some: { OR: [{ teamId: { in: teamIds } }, { assigneeId: v.userId }] } } });
       }
       if (s === 'ASSIGNED') or.push({ tasks: { some: { assigneeId: v.userId } } });
+      // The project's own team only: a task passed to the team does not open the whole client.
+      if (s === 'OPEN_TEAMS') or.push({ team: { is: { AND: [teamsOf(v.userId), { department: { in: [...OPEN_TEAM_DEPARTMENTS] } }] } } });
       if (s === 'BILLING') or.push({ id: { in: await this.billingProjectIds() } });
     }
     return or.length ? { OR: or } : NOTHING;
@@ -139,15 +141,51 @@ export class ScopeService {
         out.taskIds = tasks.map((t) => t.id);
       }
       if (s === 'BILLING') out.billing = true;
+      if (s === 'OPEN_TEAMS') out.threadKeys = await this.openTeamThreads(v);
     }
     if (!out.all) {
       const anchors = this.messageRules(out);
       if (anchors.length) {
         const rows = await this.prisma.communication.findMany({ where: { channel: 'EMAIL', OR: anchors }, select: { threadKey: true }, distinct: ['threadKey'] });
-        out.threadKeys = rows.map((r) => r.threadKey);
+        out.threadKeys = [...new Set([...out.threadKeys, ...rows.map((r) => r.threadKey)])];
       }
     }
     return out;
+  }
+
+  /**
+   * Email threads of the clients of a team without a Team Leader (PRD 2.5, 31 Dec 2026): on the team's
+   * projects, or not linked to a project yet and in a shared mailbox. Threads about money stay out:
+   * quotations, contracts, invoices and anything marked billing (project value is hidden from the team).
+   */
+  private async openTeamThreads(v: AuthedViewer): Promise<string[]> {
+    const projects = await this.prisma.project.findMany({ where: await this.projectWhere(v, ['OPEN_TEAMS']), select: { id: true, clientId: true } });
+    if (!projects.length) return [];
+    const clientIds = [...new Set(projects.map((p) => p.clientId))];
+    const sent = { where: { clientId: { in: clientIds }, communicationId: { not: null } }, select: { communicationId: true } };
+    const [quotes, contracts, bills] = await Promise.all([this.prisma.quotation.findMany(sent), this.prisma.contract.findMany(sent), this.prisma.billingRequest.findMany(sent)]);
+    const money = await this.prisma.communication.findMany({
+      where: {
+        clientId: { in: clientIds },
+        OR: [
+          { category: 'BILLING' },
+          { id: { in: [...quotes, ...contracts, ...bills].map((r) => r.communicationId!) } },
+          ...['invoice', 'quotation'].map((word) => ({ subject: { contains: word, mode: 'insensitive' as const } })),
+        ],
+      },
+      select: { threadKey: true },
+      distinct: ['threadKey'],
+    });
+    const rows = await this.prisma.communication.findMany({
+      where: {
+        channel: 'EMAIL',
+        threadKey: { notIn: money.map((m) => m.threadKey) },
+        OR: [{ projectId: { in: projects.map((p) => p.id) } }, { projectId: null, clientId: { in: clientIds }, mailbox: { ownerUserId: null } }],
+      },
+      select: { threadKey: true },
+      distinct: ['threadKey'],
+    });
+    return rows.map((r) => r.threadKey);
   }
 
   /** Per-message rules for viewers without ALL. */
