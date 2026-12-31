@@ -50,15 +50,17 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
     api<ThreadListView>(`/inbox/threads?${qs}`),
     api<InboxSettingsView>('/inbox/settings').catch(() => null),
   ]);
-  const notConnected = settings ? [settings.gmailMode !== 'live' ? 'Gmail' : null, settings.whatsappMode !== 'live' ? 'WhatsApp' : null].filter((n): n is string => Boolean(n)) : [];
   const can = (p: string) => me.permissions.includes(p);
+  // SEO, Advanced SEO and Web work by email only (PRD 2.6), so WhatsApp is not mentioned to them.
+  const whatsapp = can('inbox.whatsapp');
+  const notConnected = settings ? [settings.gmailMode !== 'live' ? 'Gmail' : null, whatsapp && settings.whatsappMode !== 'live' ? 'WhatsApp' : null].filter((n): n is string => Boolean(n)) : [];
   // Undefined values are dropped here: URLSearchParams would turn them into the text "undefined".
   const href = (patch: Record<string, string | undefined>) => {
     const merged: Record<string, string | undefined> = { view, channel, ...patch };
     const next = new URLSearchParams(Object.entries(merged).filter((e): e is [string, string] => Boolean(e[1])));
     return `/inbox?${next}`;
   };
-  const importLink = can('inbox.import') ? (
+  const importLink = whatsapp && can('inbox.import') ? (
     <Link href="/inbox/import" className={cn(buttonVariants({ variant: 'outline' }), 'min-h-10 w-full px-3')}>
       Import a chat export
     </Link>
@@ -83,19 +85,23 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
                 <Folder key={v.key} href={href({ view: v.key, before: undefined })} icon={v.icon} label={v.label} on={view === v.key} />
               ))}
             </ul>
-            <p className="mt-5 mb-2 px-3 text-[13px] font-medium tracking-[0.06em] text-muted uppercase">Channels</p>
-            <ul className="flex flex-wrap gap-0.5 lg:grid">
-              {CHANNELS.map((c) => (
-                <Folder
-                  key={c.key}
-                  href={href({ channel: channel === c.key ? undefined : c.key, before: undefined })}
-                  icon={c.icon}
-                  label={c.label}
-                  on={channel === c.key}
-                  chip={notConnected.includes(c.source) ? 'Off' : undefined}
-                />
-              ))}
-            </ul>
+            {whatsapp ? (
+              <>
+                <p className="mt-5 mb-2 px-3 text-[13px] font-medium tracking-[0.06em] text-muted uppercase">Channels</p>
+                <ul className="flex flex-wrap gap-0.5 lg:grid">
+                  {CHANNELS.map((c) => (
+                    <Folder
+                      key={c.key}
+                      href={href({ channel: channel === c.key ? undefined : c.key, before: undefined })}
+                      icon={c.icon}
+                      label={c.label}
+                      on={channel === c.key}
+                      chip={notConnected.includes(c.source) ? 'Off' : undefined}
+                    />
+                  ))}
+                </ul>
+              </>
+            ) : null}
           </nav>
           {notConnected.length ? (
             <div role="status" className="mt-6 rounded-section bg-warning-soft p-[18px] text-warning-ink lg:mt-auto" data-testid="inbox-not-connected">
@@ -136,7 +142,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
               </span>
               <p className="mt-4 font-display text-[28px] leading-[1.3] font-medium tracking-[-0.05em] sm:text-[32px]">{view === 'triage' ? 'Nothing waiting for a decision' : 'No messages here'}</p>
               <p className="mt-2 max-w-[400px] text-[15.5px] leading-[1.4] text-muted">
-                {view === 'triage' ? 'Every client message has been dealt with.' : 'Client emails and WhatsApp messages you can see will appear here, matched to the client.'}
+                {view === 'triage' ? 'Every client message has been dealt with.' : `Client emails${whatsapp ? ' and WhatsApp messages' : ''} you can see will appear here, matched to the client.`}
               </p>
               <p className="mt-5 flex items-center gap-2.5 text-[14.5px] text-muted">
                 <Icon name="users" size={15} className="shrink-0" /> Addresses and numbers are shown only to the client&apos;s PM and Admin.

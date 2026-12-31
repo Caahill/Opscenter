@@ -483,6 +483,8 @@ This is the most important part of the system. Every rule below must have an aut
 | `PEOPLE` | Users and leave (HR) |
 | `SEO_TEAMS` | Ranking checks of the departments (SEO, ADVANCED_SEO) of the teams the user belongs to or leads. A Team Leader or Member of any other team holds nothing through it: the access guard drops it, so the route returns 403 and `/me` leaves out `rankings.read` (PRD 6.4) |
 
+Action `inbox.whatsapp` (31 Dec 2026) is needed on top of `inbox.send` to send a WhatsApp message. `scopesFor` drops it for a Team Leader or Member whose teams are all in `EMAIL_ONLY_DEPARTMENTS` (SEO, ADVANCED_SEO, WEB_DEV).
+
 A PM sees unmasked client data only inside `OWN_CLIENTS`. On another PM's client they see masked data, matching the PRD edge case.
 
 ### 5.3 Field policy table

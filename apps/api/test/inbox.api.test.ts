@@ -248,6 +248,12 @@ describe('compose by contact id (TechSpec 5.5)', () => {
     expect((await post('TEAM_MEMBER', '/api/v1/inbox/send', body)).status).toBe(403);
     await ctx.http().patch(`/api/v1/projects/${seo.id}`).set('Cookie', await as('PM_OWN')).send({ memberSendEnabled: true }).expect(200);
     expect((await post('TEAM_MEMBER', '/api/v1/inbox/send', body)).status).toBe(201);
+    // PRD 2.6: SEO writes to clients by email only, even with client email turned on.
+    for (const who of ['TEAM_MEMBER', 'TEAM_LEADER'] as const) {
+      const wa = await post(who, '/api/v1/inbox/send', { ...body, channel: 'WHATSAPP' });
+      expect(wa.status, who).toBe(403);
+      expect(wa.body.error.message, who).toBe('Your team writes to clients by email only');
+    }
     await ctx.http().patch(`/api/v1/projects/${seo.id}`).set('Cookie', await as('PM_OWN')).send({ memberSendEnabled: false }).expect(200);
   });
 

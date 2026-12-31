@@ -170,3 +170,22 @@ test('a new message is highlighted until the thread is opened, then looks like t
   await page.goto('/inbox');
   await expect(page.getByTestId('thread-row').filter({ hasText: subject })).not.toHaveAttribute('data-unread', 'true');
 });
+
+test('PRD 2.6: SEO, Advanced SEO and Web write to clients by email only; a PM keeps WhatsApp', async ({ page, browser }) => {
+  await signIn(page, 'member.seo@dev.local');
+  await page.goto('/inbox/compose');
+  await expect(page.getByLabel('Subject')).toBeVisible();
+  await expect(page.locator('main').getByText('WhatsApp')).toHaveCount(0);
+  await page.goto('/inbox');
+  await expect(page.getByRole('navigation', { name: 'Inbox folders' }).getByRole('link', { name: 'All', exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Inbox folders' }).getByText('WhatsApp')).toHaveCount(0);
+  await page.goto('/search?more=1');
+  await expect(page.getByLabel('From date')).toBeVisible();
+  await expect(page.getByLabel('Channel')).toHaveCount(0);
+
+  const pmPage = await (await browser.newContext()).newPage();
+  await signIn(pmPage, 'pm@dev.local');
+  await pmPage.goto('/inbox/compose');
+  await expect(pmPage.getByRole('radio', { name: 'WhatsApp' })).toBeVisible();
+  await pmPage.context().close();
+});

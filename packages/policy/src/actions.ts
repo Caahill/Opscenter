@@ -57,6 +57,8 @@ export const ACTIONS = [
   'inbox.link',
   'inbox.send',
   'inbox.import',
+  // WhatsApp with clients (PRD 2.6, 31 Dec 2026): not for SEO, Advanced SEO and Web, who use email only.
+  'inbox.whatsapp',
   'mailbox.manage',
   'billing.read',
   'billing.create',
@@ -173,6 +175,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'inbox.link': 'ALL',
     'inbox.send': 'ALL',
     'inbox.import': 'ALL',
+    'inbox.whatsapp': 'ALL',
     // "Billing requests: create" on their own clients; amounts are PM_OWN only (fields.ts).
     'billing.read': 'OWN_CLIENTS',
     'billing.create': 'OWN_CLIENTS',
@@ -225,6 +228,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'inbox.triage': 'OWN_TEAM',
     'inbox.send': 'OWN_TEAM',
     'inbox.import': 'OWN_TEAM',
+    'inbox.whatsapp': 'OWN_TEAM',
     'dashboard.tl': 'OWN_TEAM',
     'worklog.write': 'ASSIGNED',
     // Team MIS for their own team (Loop gives it to the Ops Manager; Admin has it for everyone).
@@ -272,6 +276,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     // "Linked tasks, masked"; sending only where the PM enabled it per project (PRD OQ10).
     'inbox.read': 'ASSIGNED',
     'inbox.send': 'ASSIGNED',
+    'inbox.whatsapp': 'ASSIGNED',
     'worklog.write': 'ASSIGNED',
     'rankings.read': 'SEO_TEAMS',
     'rankings.report': 'SEO_TEAMS',
@@ -299,6 +304,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     // Billing threads only, masked; replies from shared mailboxes.
     'inbox.read': 'BILLING',
     'inbox.send': 'BILLING',
+    'inbox.whatsapp': 'BILLING',
     // "Billing requests: process"; renewal alerts for every retainer and AMC (PRD 4.3).
     'billing.read': 'BILLING',
     'billing.update': 'BILLING',
@@ -340,6 +346,9 @@ export const SEO_DEPARTMENTS = ['SEO', 'ADVANCED_SEO'] as const satisfies readon
  */
 export const OPEN_TEAM_DEPARTMENTS = ['SEO', 'ADVANCED_SEO', 'WEB_DEV'] as const satisfies readonly Department[];
 
+/** Teams that write to clients by email only, never WhatsApp (PRD 2.6, 31 Dec 2026). */
+export const EMAIL_ONLY_DEPARTMENTS = ['SEO', 'ADVANCED_SEO', 'WEB_DEV'] as const satisfies readonly Department[];
+
 /** The viewer's SEO departments among the departments of the teams they lead or belong to. */
 export function seoDepartmentsOf(teamDepartments: readonly Department[]): Department[] {
   return SEO_DEPARTMENTS.filter((d) => teamDepartments.includes(d));
@@ -360,6 +369,11 @@ export function scopesFor(roles: readonly Role[], action: Action, teamDepartment
   if (teamDepartments && out.has('SALES_TEAM') && !teamDepartments.includes('PRE_SALES')) out.delete('SALES_TEAM');
   if (teamDepartments && out.has('SOCIAL_TEAM') && !teamDepartments.includes('SOCIAL_MEDIA')) out.delete('SOCIAL_TEAM');
   if (teamDepartments && out.has('OPEN_TEAMS') && !OPEN_TEAM_DEPARTMENTS.some((d) => teamDepartments.includes(d))) out.delete('OPEN_TEAMS');
+  // Someone who also works in another team keeps WhatsApp for that team's clients.
+  if (action === 'inbox.whatsapp' && teamDepartments?.length && teamDepartments.every((d) => (EMAIL_ONLY_DEPARTMENTS as readonly Department[]).includes(d))) {
+    out.delete('OWN_TEAM');
+    out.delete('ASSIGNED');
+  }
   // Access Admin gave this one person (only actions listed in EXTRA_ACCESS can be given this way).
   if (extraAccess?.includes(action) && (EXTRA_ACCESS as readonly string[]).includes(action)) out.add('ALL');
   // An extra access can bring the reading it needs (an NDA maker sees the NDA requests).

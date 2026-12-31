@@ -13,6 +13,7 @@ import { ENV, type Env } from '../config/env';
 import { CryptoService } from '../crypto/crypto.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ScopeService } from '../policy/scopes';
+import { teamsOf } from '../policy/team-membership';
 import type { IncomingFile } from '../projects/projects.service';
 import { StorageService } from '../storage/storage.service';
 import { COMM_INCLUDE, SendResultDto } from './dtos';
@@ -65,7 +66,14 @@ export class SendService {
     throw Errors.forbidden('You cannot message this client');
   }
 
+  /** SEO, Advanced SEO and Web write to clients by email only (PRD 2.6). */
+  private async assertWhatsApp(v: AuthedViewer) {
+    const teams = await this.prisma.team.findMany({ where: teamsOf(v.userId), select: { department: true } });
+    if (!scopesFor(v.roles, 'inbox.whatsapp', teams.map((t) => t.department)).length) throw Errors.forbidden('Your team writes to clients by email only');
+  }
+
   async send(v: AuthedViewer, scopes: Scope[], input: SendMessageInput, files: IncomingFile[] = []) {
+    if (input.channel === 'WHATSAPP') await this.assertWhatsApp(v);
     const commId = await this.deliver(v, scopes, input, files);
     const row = await this.prisma.communication.findUniqueOrThrow({ where: { id: commId }, include: COMM_INCLUDE });
     return present(SendResultDto, { message: (await this.messages.present(v, [row]))[0]! });

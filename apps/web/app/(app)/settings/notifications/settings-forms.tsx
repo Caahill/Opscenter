@@ -10,7 +10,7 @@ const ABOUT: Record<NotificationPreferenceView['category'], string> = {
   MENTION: 'Someone types @ and your name',
   ASSIGNMENT: 'A new task lands on your list',
   DUE: 'Work that needs finishing',
-  CLIENT_MESSAGE: 'New client email or WhatsApp',
+  CLIENT_MESSAGE: 'New client message',
   BILLING: 'Payment and renewal updates',
   TEAM: 'Who is out and when',
   OTHER: 'All other alerts',

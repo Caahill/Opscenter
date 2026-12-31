@@ -209,6 +209,19 @@ describe('teams without a Team Leader (PRD access matrix, 31 Dec 2026)', () => {
   });
 });
 
+describe('inbox.whatsapp (PRD 2.6, 31 Dec 2026)', () => {
+  it('is off for SEO, Advanced SEO and Web people, and on for everyone else who writes to clients', () => {
+    for (const role of ['TEAM_MEMBER', 'TEAM_LEADER'] as const) {
+      for (const d of ['SEO', 'ADVANCED_SEO', 'WEB_DEV'] as const) expect(permissionsFor([role], [d]), `${role} ${d}`).not.toContain('inbox.whatsapp');
+      for (const d of ['SOCIAL_MEDIA', 'PRE_SALES', 'GOOGLE_ADS'] as const) expect(permissionsFor([role], [d]), `${role} ${d}`).toContain('inbox.whatsapp');
+      expect(permissionsFor([role], ['SEO', 'SOCIAL_MEDIA'])).toContain('inbox.whatsapp');
+    }
+    expect(permissionsFor(['PM', 'TEAM_MEMBER'], ['SEO'])).toContain('inbox.whatsapp');
+    for (const role of ['ADMIN', 'PM', 'ACCOUNTS'] as const) expect(permissionsFor([role]), role).toContain('inbox.whatsapp');
+    expect(permissionsFor(['HR'])).not.toContain('inbox.whatsapp');
+  });
+});
+
 describe('rankings.read (PRD 6.4)', () => {
   it('goes to Admin and PMs for every client, and to SEO and Advanced SEO teams only', () => {
     expect(scopesFor(['ADMIN'], 'rankings.read')).toEqual(['ALL']);
