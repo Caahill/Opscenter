@@ -137,11 +137,11 @@ const ROUTES: RouteCase[] = [
   { method: 'get', path: '/api/v1/inbox/threads', allowed: NOT_HR },
   { method: 'get', path: '/api/v1/inbox/settings', allowed: NOT_HR },
   // Untriaged Demo Co mail: the SEO TL works for Demo Co; the Member only sees mail on their tasks.
-  { method: 'get', path: '/api/v1/inbox/threads/demo-thread-banner', allowed: ['ADMIN', 'PM_OWN', 'PM_OTHER', 'TEAM_LEADER'], hidden: ['TEAM_MEMBER', 'ACCOUNTS'] },
+  { method: 'get', path: '/api/v1/inbox/threads/demo-thread-banner', allowed: DELIVERY, hidden: ['ACCOUNTS'] },
   { method: 'get', path: '/api/v1/inbox/threads/demo-thread-faq', allowed: DELIVERY, hidden: ['ACCOUNTS'] },
   { method: 'get', path: '/api/v1/inbox/threads/demo-thread-renewal-2023', allowed: ['ADMIN', 'PM_OWN', 'PM_OTHER', 'TEAM_LEADER', 'ACCOUNTS'], hidden: ['TEAM_MEMBER'] },
   { method: 'get', path: '/api/v1/inbox/unmatched', allowed: PMS },
-  { method: 'post', path: '/api/v1/inbox/threads/demo-thread-banner/read', allowed: PLANNERS, hidden: ['TEAM_MEMBER', 'ACCOUNTS'] },
+  { method: 'post', path: '/api/v1/inbox/threads/demo-thread-banner/read', allowed: DELIVERY, hidden: ['ACCOUNTS'] },
   { method: 'post', path: async (c) => `/api/v1/inbox/messages/${await bannerMessage(c)}/triage`, allowed: PLANNERS, body: {} },
   { method: 'post', path: async (c) => `/api/v1/inbox/messages/${await unmatchedMessage(c)}/link`, allowed: PMS, body: {} },
   { method: 'post', path: '/api/v1/inbox/send', allowed: NOT_HR, body: {} },

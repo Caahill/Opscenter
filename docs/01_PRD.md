@@ -94,7 +94,7 @@ Six roles, enforced on the server. Client contact data and project value are Pro
 | Create and assign tasks | Yes | Any team | Own team | No (subtasks only) | No | No |
 | Set priority and weekly plan | Yes | Yes | Own team | No | No | No |
 | Update task status and progress | Yes | Yes | Own team | Own tasks | No | No |
-| Client email and WhatsApp threads | Full | Full, unmasked | Linked projects, masked | Linked tasks, masked | Billing threads, masked | None |
+| Client email and WhatsApp threads | Full | Full, unmasked | Linked projects, masked | Linked tasks, masked; SEO, Advanced SEO and Web: their team's client emails, masked, without billing, quotation and contract threads (31 Dec 2026) | Billing threads, masked | None |
 | Send to client | Yes | Yes | Yes, from shared mailbox | Only if PM enables per project | Billing only | No |
 | Billing requests | View | Create | Flag as billable (Pre-Sales: ask for invoices) | Flag as billable (Pre-Sales: ask for invoices) | Process | None |
 | Leave records | View | View availability | View own team availability | Own only, plus who in their team is out today (names only) | Own only (22 Dec 2026) | Full |

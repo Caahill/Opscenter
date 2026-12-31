@@ -86,7 +86,11 @@ test('PRD 2.5: a Team Member sees no client address or number in the UI, the pag
   const text = await api.text();
   for (const secret of ['priya@demo.example.com', '98200 12345', '9820012345']) expect(text).not.toContain(secret);
   // A thread not linked to their work does not exist for them.
-  expect((await page.request.get('/api/v1/inbox/threads/demo-thread-banner')).status()).toBe(404);
+  // SEO members read their team's client emails (31 Dec 2026), masked; billing threads stay closed.
+  const banner = await page.request.get('/api/v1/inbox/threads/demo-thread-banner');
+  expect(banner.status()).toBe(200);
+  expect(await banner.text()).not.toMatch(/priya@|98200|@demo\.example\.com|Hunter2/);
+  expect((await page.request.get('/api/v1/inbox/threads/demo-thread-renewal-2023')).status()).toBe(404);
 });
 
 test('PRD 2.3: an unknown sender waits in Unmatched until a PM links them to the client', async ({ page }) => {

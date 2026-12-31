@@ -121,7 +121,10 @@ describe('inbox (PRD access matrix: client email and WhatsApp threads)', () => {
   it('reads: PM all, TL linked projects, Member linked tasks, Accounts billing threads', () => {
     expect(scopesFor(['PM'], 'inbox.read')).toEqual(['ALL']);
     expect(scopesFor(['TEAM_LEADER'], 'inbox.read')).toEqual(['OWN_TEAM']);
-    expect(scopesFor(['TEAM_MEMBER'], 'inbox.read')).toEqual(['ASSIGNED']);
+    expect(scopesFor(['TEAM_MEMBER'], 'inbox.read', ['SOCIAL_MEDIA'])).toEqual(['ASSIGNED']);
+    // SEO, Advanced SEO and Web have no Team Leader: their own team's client emails too (31 Dec 2026).
+    expect(scopesFor(['TEAM_MEMBER'], 'inbox.read', ['SEO'])).toEqual(['ASSIGNED', 'OPEN_TEAMS']);
+    expect(scopesFor(['TEAM_MEMBER'], 'inbox.send', ['SEO'])).toEqual(['ASSIGNED']);
     expect(scopesFor(['ACCOUNTS'], 'inbox.read')).toEqual(['BILLING']);
   });
 

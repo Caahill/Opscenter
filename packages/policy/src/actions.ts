@@ -274,7 +274,7 @@ export const ROLE_GRANTS: Record<Role, Grants> = {
     'leave.request': 'ASSIGNED',
     'capacity.read': 'ASSIGNED',
     // "Linked tasks, masked"; sending only where the PM enabled it per project (PRD OQ10).
-    'inbox.read': 'ASSIGNED',
+    'inbox.read': ['ASSIGNED', 'OPEN_TEAMS'],
     'inbox.send': 'ASSIGNED',
     'inbox.whatsapp': 'ASSIGNED',
     'worklog.write': 'ASSIGNED',
